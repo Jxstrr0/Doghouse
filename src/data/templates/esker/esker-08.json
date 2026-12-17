@@ -1,0 +1,110 @@
+{
+  "about": "A winter well with two shallow water sands under a shallow shoe, then gas and a small oil pay.",
+  "id": "esker-08",
+  "region": "esker",
+  "operator": "redCoulee",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 3000,
+  "shoeFt": 350,
+  "startDepthFt": 350,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      12,
+      1,
+      2
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 600,
+      "porePpg": 8.6,
+      "fracPpg": 12.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 600,
+      "baseFt": 660,
+      "porePpg": 8.9,
+      "fracPpg": 12.4,
+      "cPerm": 0.015,
+      "fluid": "water",
+      "hazard": "shallowWater"
+    },
+    {
+      "rock": "shale",
+      "topFt": 660,
+      "baseFt": 1100,
+      "porePpg": 8.8,
+      "fracPpg": 12.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1100,
+      "baseFt": 1180,
+      "porePpg": 9.0,
+      "fracPpg": 12.6,
+      "cPerm": 0.015,
+      "fluid": "water",
+      "hazard": "shallowWater"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1180,
+      "baseFt": 2300,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2300,
+      "baseFt": 2400,
+      "porePpg": 9.6,
+      "fracPpg": 13.2,
+      "cPerm": 0.02,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2400,
+      "baseFt": 2750,
+      "porePpg": 9.4,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2750,
+      "baseFt": 2900,
+      "porePpg": 9.8,
+      "fracPpg": 13.4,
+      "cPerm": 0.03,
+      "fluid": "oil"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2900,
+      "baseFt": 3400,
+      "porePpg": 9.6,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    }
+  ]
+}

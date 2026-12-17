@@ -1,0 +1,137 @@
+{
+  "about": "A deep oil well for the double: a shallow water flow, hard rock in the middle, casing above the deep gas, then the oil pay.",
+  "id": "esker-06",
+  "region": "esker",
+  "operator": "gullwing",
+  "rig": "double",
+  "bit": "pdc",
+  "tdFt": 6500,
+  "shoeFt": 800,
+  "startDepthFt": 800,
+  "startMudPpg": 9.6,
+  "casingAboveLayer": [
+    8
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      11,
+      12,
+      1,
+      2,
+      3
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1000,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1000,
+      "baseFt": 1100,
+      "porePpg": 9.1,
+      "fracPpg": 12.8,
+      "cPerm": 0.015,
+      "fluid": "water",
+      "hazard": "shallowWater"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1100,
+      "baseFt": 2600,
+      "porePpg": 9.1,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "coal",
+      "topFt": 2600,
+      "baseFt": 2660,
+      "porePpg": 9.2,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 2660,
+      "baseFt": 3900,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 3900,
+      "baseFt": 4050,
+      "porePpg": 9.4,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 4050,
+      "baseFt": 4400,
+      "porePpg": 9.8,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4400,
+      "baseFt": 5300,
+      "porePpg": 10.2,
+      "fracPpg": 14.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 5300,
+      "baseFt": 5450,
+      "porePpg": 10.8,
+      "fracPpg": 13.8,
+      "cPerm": 0.03,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 5450,
+      "baseFt": 6000,
+      "porePpg": 10.6,
+      "fracPpg": 14.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 6000,
+      "baseFt": 6200,
+      "porePpg": 11.2,
+      "fracPpg": 14.0,
+      "cPerm": 0.03,
+      "fluid": "oil"
+    },
+    {
+      "rock": "shale",
+      "topFt": 6200,
+      "baseFt": 7200,
+      "porePpg": 11.0,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    }
+  ]
+}

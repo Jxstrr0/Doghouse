@@ -11,7 +11,16 @@ import type { ContractType } from './plan';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
-export type RigId = 'single';
+export type RigId = 'single' | 'double';
+export const RIG_IDS: readonly RigId[] = ['single', 'double'];
+
+/** The operators that hire Sundog's rigs (docs/NAMES.md). */
+export const OPERATORS = ['gullwing', 'redCoulee', 'copperline', 'skarholt', 'ossara'] as const;
+export type OperatorId = (typeof OPERATORS)[number];
+
+/** A layer's special trouble, beyond kicks and losses (docs/rules/ESKER.md). */
+export const HAZARDS = ['shallowWater'] as const;
+export type Hazard = (typeof HAZARDS)[number];
 
 export interface RockSpec {
   /** ft/hr for a new PDC at 40 klb and 180 rpm. */
@@ -57,6 +66,8 @@ export interface RegionSpec {
   offsetPpg: number;
   /** Chance that a well flagged with a possible transition zone really has one. */
   transitionChance: number;
+  /** The range of well depths (TD) the region's templates may reach, ft. */
+  depthFt: [number, number];
 }
 
 export const REGIONS = regionsJson as unknown as Record<string, RegionSpec>;
@@ -76,11 +87,19 @@ export interface WellLayer {
   fluid?: FormationFluid;
   /** Its own c_loss, if not the rock type's. */
   cLoss?: number;
+  /** A special trouble this layer may bring (docs/rules/ESKER.md). */
+  hazard?: Hazard;
 }
 
 export interface WellSpec {
   id: string;
   region: string;
+  /** The operator that hired the rig (career wells; the hand-made wells have none). */
+  operator?: OperatorId;
+  /** The lease and location, as on the sign at the lease road: "06-14". */
+  lease?: string;
+  /** The template a career well was generated from (src/sim/templates.ts). */
+  template?: string;
   rig: RigId;
   bit: BitType;
   tdFt: number;

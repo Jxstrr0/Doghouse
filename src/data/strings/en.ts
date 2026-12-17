@@ -373,6 +373,15 @@ export const en = {
   'plan.budgetNote.footage': 'Sundog pays for everything out of the footage fee. Spend past it and the well loses money.',
   'plan.budgetNote.turnkey': 'Sundog pays for everything out of the turnkey price. A lost well pays nothing.',
   'plan.spud': 'Spud the well',
+  // Operators and rigs (docs/NAMES.md, src/data/rigs.json)
+  'operator.gullwing': 'Gullwing Petroleum',
+  'operator.redCoulee': 'Red Coulee Resources',
+  'operator.copperline': 'Copperline Gas',
+  'operator.skarholt': 'Skarholt Offshore',
+  'operator.ossara': 'Ossara National Oil',
+  'well.career': '{operator} {lease}',
+  'rig.single': 'Single',
+  'rig.double': 'Double',
   // Career names (src/game/career.ts)
   'career.rank.relief': 'Relief driller',
   'career.rank.driller': 'Driller',

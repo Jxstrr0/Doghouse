@@ -1,0 +1,111 @@
+{
+  "about": "A gas sand that wants a weight-up before the oil pay, and a shallow water sand under the shoe.",
+  "id": "esker-02",
+  "region": "esker",
+  "operator": "redCoulee",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 3500,
+  "shoeFt": 450,
+  "startDepthFt": 450,
+  "startMudPpg": 9.6,
+  "casingAboveLayer": [],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      10,
+      11,
+      12,
+      1,
+      2,
+      3
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 900,
+      "porePpg": 8.7,
+      "fracPpg": 12.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 900,
+      "baseFt": 980,
+      "porePpg": 9.0,
+      "fracPpg": 12.6,
+      "cPerm": 0.015,
+      "fluid": "water",
+      "hazard": "shallowWater"
+    },
+    {
+      "rock": "shale",
+      "topFt": 980,
+      "baseFt": 2100,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "coal",
+      "topFt": 2100,
+      "baseFt": 2150,
+      "porePpg": 9.1,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 2150,
+      "baseFt": 2850,
+      "porePpg": 9.3,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2850,
+      "baseFt": 2980,
+      "porePpg": 10.2,
+      "fracPpg": 13.2,
+      "cPerm": 0.025,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2980,
+      "baseFt": 3250,
+      "porePpg": 9.8,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 3250,
+      "baseFt": 3420,
+      "porePpg": 10.0,
+      "fracPpg": 13.4,
+      "cPerm": 0.03,
+      "fluid": "oil"
+    },
+    {
+      "rock": "shale",
+      "topFt": 3420,
+      "baseFt": 3900,
+      "porePpg": 9.8,
+      "fracPpg": 14.2,
+      "cPerm": 0
+    }
+  ]
+}

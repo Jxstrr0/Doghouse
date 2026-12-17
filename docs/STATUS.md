@@ -5,7 +5,7 @@ milestones in four phases, depth first, so Esker Plains reaches release
 quality before a second region is built. Each milestone ends with a release
 Kelbo can test on his phone.
 
-## Milestone 1: sim core and portrait gauges (in progress)
+## Milestone 1: sim core and portrait gauges (done, 0.1.1.1)
 
 - [x] Repo scaffold: Vite, TypeScript, three, CLAUDE.md rules, the PR check
 - [x] Seeded RNG and `src/sim/well.ts` (hydrostatic, ECD, kick and loss tests),
@@ -33,13 +33,34 @@ Kelbo can test on his phone.
       Cloudflare Web Analytics site (Frontier Lab's spot was freed for it);
       the beacon tag sits at the end of `index.html`.
 
+## Milestone 2: first playable tour (done, 0.2.0.0)
+
+- [x] The fluid column (`src/sim/column.ts`): mud, kick fluids and slugs
+      moving round the hole, driving the pit, kicks, losses and a
+      closed-well shut-in, with sim invariants tested every step
+- [x] Forecast and truth: the well file is the forecast, the true rock is
+      drawn per seed (Esker Plains ±0.2 ppg, a possible transition zone)
+- [x] Intermediate casing on the practice well and leak-off tests, poor
+      cement, a shoe that can break down
+- [x] The kill sheet (KMW, ICP, FCP, strokes, MAASP; plan v2's worked
+      example in the tests), slow pump rates, and both kill methods (wait and
+      weight, driller's), with the toolpush coaching the choke
+- [x] The Kill tab and full kill sheet, the SPP target band, kick grades on
+      the end card, half-percent choke steps
+- [x] The guided first tour: a short well where the toolpush stops the clock
+      at the first connection, drilling break, flow, kill sheet and dead well;
+      a Next well choice on the pause card; trapped pressure called as such
+- [x] Free synth sound: alarms, radio click and machinery hum, with Alarms,
+      Radio and Machinery sliders on the pause card
+- [x] The layout check in the PR check: every screen at 360 × 560, nothing
+      clipped at 100%, 150% and 200% text, with the big-text layout; test
+      scenes (`?scene=kill`, `killSheet`, `done`) for screens deep in a tour
+- [x] The CREW lamp, dark until milestone 6
+
 ## Next milestones (plan v2)
 
 **Foundation**
 
-2. First playable tour: forecast and truth, kicks, flow checks, shut-in,
-   both kill methods with the kill sheet, losses, the guided first tour,
-   free synth alarms, the layout check and sim invariants.
 3. Saves: the `DOG1:` code, tour autosave, three slots, save versions with
    fixtures, save safety.
 

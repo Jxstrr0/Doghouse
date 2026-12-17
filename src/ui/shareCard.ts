@@ -122,27 +122,35 @@ export function drawShareCard(view: ReportView): HTMLCanvasElement {
   x.fillText(fit(x, view.heroNote, inner - 72), PAD + 36, y + 286);
   y += heroH + 30;
 
-  // Four tiles: depth, rig time, kicks, biggest gain.
-  const gap = 30;
-  const tileW = (inner - gap) / 2;
-  const tileH = 150;
+  // The drilling curve, when the tour has a log: you against par.
+  if (view.curve) {
+    drawCurve(x, view.curve, PAD, y, inner, 250, col, font);
+    y += 250 + 30;
+  }
+
+  // Four tiles: depth, rig time, kicks, biggest gain. One row under a curve, two rows without one.
+  const gap = view.curve ? 20 : 30;
+  const perRow = view.curve ? 4 : 2;
+  const tileW = (inner - gap * (perRow - 1)) / perRow;
+  const tileH = view.curve ? 120 : 150;
+  const small = view.curve !== null;
   view.tiles.slice(0, 4).forEach(([label, value], i) => {
-    const left = PAD + (i % 2) * (tileW + gap);
-    const top = y + Math.floor(i / 2) * (tileH + gap);
+    const left = PAD + (i % perRow) * (tileW + gap);
+    const top = y + Math.floor(i / perRow) * (tileH + gap);
     rounded(x, left, top, tileW, tileH, 20);
     x.strokeStyle = col.line;
     x.lineWidth = 2;
     x.stroke();
     x.fillStyle = col.dim;
-    x.font = `500 32px ${font}`;
-    x.fillText(fit(x, label, tileW - 56), left + 28, top + 52);
+    x.font = `500 ${small ? 26 : 32}px ${font}`;
+    x.fillText(fit(x, label, tileW - 44), left + 22, top + (small ? 42 : 52));
     x.fillStyle = col.text;
-    x.font = `800 64px ${font}`;
-    x.fillText(fit(x, value, tileW - 56), left + 28, top + 122);
+    x.font = `800 ${small ? 46 : 64}px ${font}`;
+    x.fillText(fit(x, value, tileW - 44), left + 22, top + (small ? 98 : 122));
   });
-  y += tileH * 2 + gap;
+  y += Math.ceil(4 / perRow) * (tileH + gap) - gap;
   const tilesBottom = y;
-  y += 50;
+  y += small ? 36 : 50;
 
   // The kicks as grade chips, in order; the words carry the grade, the colour backs them up.
   x.font = `800 36px ${font}`;
@@ -186,7 +194,8 @@ export function drawShareCard(view: ReportView): HTMLCanvasElement {
   x.fillStyle = glow;
   x.fillRect(baseX - 320, horizon - 320, 640, 640);
   x.globalAlpha = 1;
-  drawDerrick(x, baseX, horizon, Math.min(180, horizon - tilesBottom - 40), col.derrick);
+  const derrickH = Math.min(180, horizon - tilesBottom - 40);
+  if (derrickH >= 60) drawDerrick(x, baseX, horizon, derrickH, col.derrick);
   x.strokeStyle = col.line;
   x.lineWidth = 2;
   x.beginPath();
@@ -202,6 +211,82 @@ export function drawShareCard(view: ReportView): HTMLCanvasElement {
   x.font = `500 30px ${font}`;
   x.fillText(t('share.site'), PAD, H - 50);
   return c;
+}
+
+/** The curve panel: a title, the key, you (solid) and par (dashed), depth growing downward. */
+function drawCurve(
+  x: CanvasRenderingContext2D,
+  curve: NonNullable<ReportView['curve']>,
+  left: number,
+  top: number,
+  w: number,
+  h: number,
+  col: Record<'panel' | 'line' | 'text' | 'dim' | 'derrick', string>,
+  font: string,
+): void {
+  rounded(x, left, top, w, h, 24);
+  x.fillStyle = col.panel;
+  x.fill();
+  const inset = 30;
+  x.fillStyle = col.dim;
+  x.font = `600 26px ${font}`;
+  x.fillText(curve.title.toUpperCase(), left + inset, top + 44);
+
+  // The key, right-aligned on the title's line.
+  x.font = `600 26px ${font}`;
+  const parW = x.measureText(curve.parLabel).width;
+  const youW = x.measureText(curve.youLabel).width;
+  let kx = left + w - inset - parW;
+  x.fillText(curve.parLabel, kx, top + 44);
+  kx -= 40;
+  x.strokeStyle = col.dim;
+  x.lineWidth = 3;
+  x.setLineDash([8, 7]);
+  x.beginPath();
+  x.moveTo(kx, top + 35);
+  x.lineTo(kx + 30, top + 35);
+  x.stroke();
+  x.setLineDash([]);
+  kx -= 24 + youW;
+  x.fillStyle = col.dim;
+  x.fillText(curve.youLabel, kx, top + 44);
+  kx -= 40;
+  x.strokeStyle = col.derrick;
+  x.lineWidth = 5;
+  x.beginPath();
+  x.moveTo(kx, top + 35);
+  x.lineTo(kx + 30, top + 35);
+  x.stroke();
+
+  // The plot: start depth at the top, TD at the bottom, time across.
+  const px = left + inset;
+  const py = top + 76;
+  const pw = w - inset * 2;
+  const ph = h - 76 - 52;
+  x.strokeStyle = col.line;
+  x.lineWidth = 2;
+  x.beginPath();
+  x.moveTo(px, py);
+  x.lineTo(px, py + ph);
+  x.lineTo(px + pw, py + ph);
+  x.stroke();
+  const line = (pts: [number, number][], colour: string, width: number, dash: number[]): void => {
+    x.strokeStyle = colour;
+    x.lineWidth = width;
+    x.lineJoin = 'round';
+    x.setLineDash(dash);
+    x.beginPath();
+    pts.forEach(([u, v], i) => (i === 0 ? x.moveTo(px + u * pw, py + v * ph) : x.lineTo(px + u * pw, py + v * ph)));
+    x.stroke();
+    x.setLineDash([]);
+  };
+  line(curve.par, col.dim, 3, [10, 8]);
+  line(curve.you, col.derrick, 6, []);
+  x.fillStyle = col.dim;
+  x.font = `500 24px ${font}`;
+  x.fillText(curve.bottomLabel, px, py + ph + 34);
+  const hw = x.measureText(curve.hoursLabel).width;
+  x.fillText(curve.hoursLabel, px + pw - hw, py + ph + 34);
 }
 
 /** A simple lattice derrick, `h` tall, standing on (cx, ground). */

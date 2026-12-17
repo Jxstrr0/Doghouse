@@ -8,6 +8,7 @@
 import { wallClock } from '../sim/clock';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { getWell, kickReport, spent, type LostReason, type TourState } from '../sim/tour';
+import { parFor } from '../sim/plan';
 import type { Settlement } from './economy';
 
 export type { Settlement };
@@ -51,14 +52,17 @@ export interface WellReport {
   shutIns: number;
   /** Drilled with an assist on (milestone 6): a small mark on the report. */
   assisted: boolean;
-  /** Depth against time for the drilling curve, if the tour kept a log. */
+  /**
+   * The drilling curve: depth against hours as the tour logged it (null with
+   * fewer than two points, as on a tour saved before the log), and par's.
+   */
   log: { hours: number[]; depthFt: number[] } | null;
+  par: { hours: number[]; depthFt: number[] };
 }
 
 /** The tour fields the report reads that later milestones add. */
 type Extras = {
   assisted?: boolean;
-  log?: { seconds: number[]; depthFt: number[] };
 };
 
 /** Builds the report from a finished (or lost) tour. */
@@ -73,9 +77,10 @@ export function buildReport(tour: TourState, settlement: Settlement): WellReport
   const vsPar = hours - parHours;
   const start = well.start;
   const startClock = { month: start.month, day: start.day, hour: Math.floor(start.minute / 60), minute: start.minute % 60 };
-  const log = extras.log && extras.log.seconds.length > 1
-    ? { hours: extras.log.seconds.map((s) => s / 3600), depthFt: [...extras.log.depthFt] }
-    : null;
+  const log =
+    tour.log.seconds.length > 1 ? { hours: tour.log.seconds.map((s) => s / 3600), depthFt: [...tour.log.depthFt] } : null;
+  // Par's curve for the plan the well was drilled on (src/sim/plan.ts).
+  const parCurve = parFor(well, tour.plan).curve;
   return {
     wellId: well.id,
     region: well.region,
@@ -101,6 +106,7 @@ export function buildReport(tour: TourState, settlement: Settlement): WellReport
     shutIns: tour.stats.shutIns,
     assisted: extras.assisted === true,
     log,
+    par: { hours: parCurve.map((p) => p.hours), depthFt: parCurve.map((p) => p.depthFt) },
   };
 }
 

@@ -194,7 +194,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     helper: helperLine(state, f, gauges, selected, pore, frac),
     faders: faderViews(state, f, faders),
     actions: actionViews(state, well.tdFt),
-    done: state.mode === 'done' || state.mode === 'lost' ? reportView(buildReport(state, settle(state)), f) : null,
+    done: state.mode === 'done' || state.mode === 'lost' ? finishedReport(state, f) : null,
     hole: holeLabels(state, f),
   };
 }
@@ -446,6 +446,19 @@ function actionViews(state: TourState, tdFt: number): CabView['actions'] {
     },
     bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td' || m === 'casingPoint', hold: true },
   };
+}
+
+/**
+ * The well report, built once per finished well and unit system: a finished
+ * tour doesn't change, and working out par's curve every frame would be waste.
+ */
+let reportCache: { tour: TourState; seconds: number; units: Units; view: ReportView } | null = null;
+function finishedReport(state: TourState, f: Formatter): ReportView {
+  const c = reportCache;
+  if (c && c.tour === state && c.seconds === state.seconds && c.units === f.units) return c.view;
+  const view = reportView(buildReport(state, settle(state)), f);
+  reportCache = { tour: state, seconds: state.seconds, units: f.units, view };
+  return view;
 }
 
 /** The worse of two lamp levels, as a gauge level (a white status counts as clear). */

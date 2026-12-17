@@ -22,6 +22,7 @@
 
 import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
+import reportTuning from '../data/tuning/report.json';
 import wellTuning from '../data/tuning/well.json';
 import {
   REGIONS,
@@ -110,7 +111,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 6; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget)
+export const TOUR_STATE_VERSION = 7; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve
 
 /** What the rig is doing. */
 export type Mode =
@@ -238,6 +239,11 @@ export interface TourState {
   rng: RngStreamsState;
   /** Game seconds since the tour started. */
   seconds: number;
+  /**
+   * Depth against time for the well report's drilling curve: a point every
+   * report.json logMinutes and one when the well ends. Whole seconds and ft.
+   */
+  log: { seconds: number[]; depthFt: number[] };
   mode: Mode;
   /** Seconds left in a timed mode (connection, flow check, trip). */
   modeSecondsLeft: number;
@@ -356,6 +362,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan): TourS
     plan: planned,
     rng: saveStreams(streams),
     seconds: 0,
+    log: { seconds: [0], depthFt: [Math.round(well.startDepthFt)] },
     mode: 'drilling',
     modeSecondsLeft: 0,
     holeDepthFt: well.startDepthFt,
@@ -618,7 +625,30 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // 16. The crew speaks up when something changes.
   crewCalls(state);
 
+  // 17. The report's depth log.
+  logDepth(state);
+
   state.rng = saveStreams(streams);
+}
+
+/**
+ * Adds a point to the depth log every report.json logMinutes of game time,
+ * and always when the well has just ended (handed over or lost), so the
+ * report's curve runs to the last foot.
+ */
+function logDepth(state: TourState): void {
+  const log = state.log;
+  const last = log.seconds[log.seconds.length - 1];
+  const ended = state.mode === 'done' || state.mode === 'lost';
+  if (last === undefined || ended || state.seconds - last >= reportTuning.logMinutes * 60) {
+    const at = Math.round(state.seconds);
+    if (last === at) {
+      log.depthFt[log.depthFt.length - 1] = Math.round(state.holeDepthFt);
+    } else {
+      log.seconds.push(at);
+      log.depthFt.push(Math.round(state.holeDepthFt));
+    }
+  }
 }
 
 /** Presses a button on the action bar. Returns false if it can't be done now. */
@@ -673,6 +703,7 @@ export function act(state: TourState, action: Action): boolean {
       if (state.mode === 'td') {
         // Production casing at TD: the completions crew takes it from here.
         state.mode = 'done';
+        logDepth(state);
         say(state.radio, t, 'toolpush', 'radio.handover', 'info', {}, 0);
         return true;
       }

@@ -60,6 +60,7 @@ const SCENES = [
   { name: 'cab, rig view, metric', units: 'metric', open: async () => {} },
   { name: 'cab, hole view', open: async (page) => page.click('.tab >> nth=1') },
   { name: 'cab, hole view, metric', units: 'metric', open: async (page) => page.click('.tab >> nth=1') },
+  { name: 'cab, kill tab', open: async (page) => page.click('.tab >> nth=2') },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
   {

@@ -1,14 +1,18 @@
 // The cab window, drawn flat until the 3D cab arrives (milestone 3).
 //
-// Two views: Rig (the derrick under floodlights through the glass) and Hole
+// Three views: Rig (the derrick under floodlights through the glass), Hole
 // (the rock column with the casing shoe and the bit, plus the mud window:
-// each layer's pore-to-fracture band and the pressure in the hole). The wall
-// clock and the rig state sit on top.
+// each layer's pore-to-fracture band and the pressure in the hole) and Kill
+// (the kill sheet: the drillpipe schedule against strokes, and its numbers).
+// The wall clock and the rig state sit on top.
 
 import { t } from '../data/strings';
 import { RIGS, layerAt } from '../sim/data';
 import { getWell, type TourState } from '../sim/tour';
 import { el, setAttr, setData, setText, svg } from './dom';
+import type { KillSheetView } from './view';
+
+export type CabWindowView = 'rig' | 'hole' | 'kill';
 
 /** The words the window shows, already in the player's units. */
 export interface CabWindowLabels {
@@ -16,13 +20,16 @@ export interface CabWindowLabels {
   mode: string;
   crewClock: boolean;
   hole: { bit: string; ecd: string; shoe: string; casingPoint: string | null; pore: string; frac: string };
+  killSheet: KillSheetView;
 }
 
 export interface CabWindow {
   root: HTMLElement;
+  /** The full kill sheet, which opens from the Kill tab over the panel below. */
+  sheet: HTMLElement;
   /** The corner slots for the pause and speed buttons. */
   corners: { left: HTMLElement; right: HTMLElement };
-  update(state: TourState, view: 'rig' | 'hole', labels: CabWindowLabels): void;
+  update(state: TourState, view: CabWindowView, labels: CabWindowLabels): void;
 }
 
 // Hole view chart. x runs from 8 to 15 ppg; y is depth in feet, and the
@@ -45,7 +52,7 @@ export function holeViewTopFt(depthFt: number, tdFt: number): number {
 const xOf = (ppg: number): number =>
   COLUMN + ((Math.min(PPG_MAX, Math.max(PPG_MIN, ppg)) - PPG_MIN) / (PPG_MAX - PPG_MIN)) * (W - COLUMN);
 
-export function createCabWindow(onView: (view: 'rig' | 'hole') => void): CabWindow {
+export function createCabWindow(onView: (view: CabWindowView) => void): CabWindow {
   // Rig view: a night sky, the derrick, floodlight glow, the rig floor.
   const rig = svg('svg', {
     class: 'cab__rig',
@@ -110,14 +117,66 @@ export function createCabWindow(onView: (view: 'rig' | 'hole') => void): CabWind
 
   const tabRig = el('button', { class: 'tab', type: 'button', 'aria-pressed': 'true' }, [t('window.rig')]);
   const tabHole = el('button', { class: 'tab', type: 'button', 'aria-pressed': 'false' }, [t('window.hole')]);
+  const tabKill = el('button', { class: 'tab', type: 'button', 'aria-pressed': 'false' }, [t('window.kill')]);
   tabRig.addEventListener('click', () => onView('rig'));
   tabHole.addEventListener('click', () => onView('hole'));
+  tabKill.addEventListener('click', () => onView('kill'));
   const left = el('div', { class: 'cab__corner' });
   const right = el('div', { class: 'cab__corner' });
-  const tabs = el('div', { class: 'cab__tabs', role: 'group', 'aria-label': t('window.views') }, [tabRig, tabHole]);
+  const tabs = el('div', { class: 'cab__tabs', role: 'group', 'aria-label': t('window.views') }, [tabRig, tabHole, tabKill]);
   const bottom = el('div', { class: 'cab__bottom' }, [left, tabs, right]);
 
-  const root = el('section', { class: 'cab', 'aria-label': t('window.views') }, [rig, holeView, top, bottom]);
+  // Kill view: where the kill stands, the three numbers that matter while
+  // pumping, and the drillpipe schedule drawn against strokes. The window is
+  // short on a small phone, so the whole view is a button that opens the
+  // full sheet (every number the toolpush worked out) over the panel below.
+  const killStatus = el('span', { class: 'kill__status' });
+  const killSummary = el('span', { class: 'kill__summary' });
+  const scheduleLine = svg('polyline', { class: 'kill__schedule' });
+  const strokeMark = svg('line', { class: 'kill__strokes', y1: 0, y2: 60 });
+  // A zero-length line with a round cap: a dot that stays round although
+  // the chart stretches to fit.
+  const dpMark = svg('line', { class: 'kill__dp' });
+  const chart = svg('svg', { class: 'kill__chart', viewBox: '0 0 200 60', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, [
+    scheduleLine,
+    strokeMark,
+    dpMark,
+  ]);
+  const killView = el(
+    'button',
+    { class: 'cab__killview', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'kill-sheet' },
+    [killStatus, killSummary, chart],
+  );
+
+  const killNote = el('p', { class: 'kill-sheet__note' });
+  const killRows = el('dl', { class: 'kill-sheet__rows' });
+  const closeSheet = el('button', { class: 'kill-sheet__close', type: 'button' }, [t('window.killClose')]);
+  const sheet = el('section', { class: 'kill-sheet', id: 'kill-sheet', hidden: true, 'aria-label': t('window.killAlt') }, [
+    el('h2', { class: 'kill-sheet__title' }, [t('window.killSheet')]),
+    killNote,
+    killRows,
+    closeSheet,
+  ]);
+  let killRowsFor = '';
+  let sheetOpen = false;
+  const showSheet = (open: boolean): void => {
+    sheetOpen = open;
+    sheet.hidden = !open;
+    setAttr(killView, 'aria-expanded', open ? 'true' : 'false');
+  };
+  killView.addEventListener('click', () => showSheet(!sheetOpen));
+  closeSheet.addEventListener('click', () => {
+    showSheet(false);
+    killView.focus();
+  });
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      showSheet(false);
+      killView.focus();
+    }
+  });
+
+  const root = el('section', { class: 'cab', 'aria-label': t('window.views') }, [rig, holeView, killView, top, bottom]);
 
   // How far down the clock chips reach, in px, kept up to date as the window
   // or the text size changes. A label that sits above its line hides when it
@@ -136,6 +195,15 @@ export function createCabWindow(onView: (view: 'rig' | 'hole') => void): CabWind
     const watcher = new ResizeObserver(measure);
     watcher.observe(holeView);
     watcher.observe(top);
+    // The kill view stops just above the tab strip, which grows to two rows
+    // in big text, so its bottom edge follows the strip's real height.
+    const fitKillView = (): void => {
+      const strip = root.getBoundingClientRect().bottom - bottom.getBoundingClientRect().top;
+      if (strip > 0) killView.style.bottom = `${Math.ceil(strip) + 4}px`;
+    };
+    const stripWatcher = new ResizeObserver(fitKillView);
+    stripWatcher.observe(bottom);
+    stripWatcher.observe(root);
   }
   /** Hides a label placed above its line if it would run under the chips. */
   function keepClearOfChips(label: HTMLElement): void {
@@ -178,6 +246,7 @@ export function createCabWindow(onView: (view: 'rig' | 'hole') => void): CabWind
 
   return {
     root,
+    sheet,
     corners: { left, right },
     update(state, view, labels) {
       setText(clockChip, labels.clock);
@@ -186,7 +255,51 @@ export function createCabWindow(onView: (view: 'rig' | 'hole') => void): CabWind
       setData(root, 'view', view);
       setAttr(tabRig, 'aria-pressed', view === 'rig' ? 'true' : 'false');
       setAttr(tabHole, 'aria-pressed', view === 'hole' ? 'true' : 'false');
+      setAttr(tabKill, 'aria-pressed', view === 'kill' ? 'true' : 'false');
       const well = getWell(state.wellId);
+
+      if (view !== 'kill' && sheetOpen) showSheet(false);
+      if (view === 'kill') {
+        const k = labels.killSheet;
+        setText(killStatus, k.status);
+        killSummary.hidden = k.summary === null;
+        setText(killSummary, k.summary ?? '');
+        setData(killView, 'empty', k.chart ? 'false' : 'true');
+        killView.disabled = k.rows.length === 0;
+        if (killView.disabled && sheetOpen) showSheet(false);
+        killNote.hidden = k.note === null;
+        setText(killNote, k.note ?? '');
+        chart.style.display = k.chart ? '' : 'none';
+        if (k.chart) {
+          // y runs from 0 psi at the bottom to a little over ICP at the top.
+          const c = k.chart;
+          const top = Math.max(c.icp, c.dp ?? 0) * 1.15 || 1;
+          const x = (strokes: number): number => (Math.min(strokes, c.total) / Math.max(1, c.total)) * 200;
+          const y = (psi: number): number => 60 - (Math.max(0, psi) / top) * 60;
+          // Wait and weight (and the driller's second circulation): ICP down
+          // to FCP while kill mud goes to the bit, then FCP. The driller's
+          // first circulation holds ICP all the way round.
+          const bitPsi = c.flat ? c.icp : c.fcp;
+          setAttr(scheduleLine, 'points', `0,${y(c.icp).toFixed(1)} ${x(c.toBit).toFixed(1)},${y(bitPsi).toFixed(1)} 200,${y(bitPsi).toFixed(1)}`);
+          strokeMark.style.display = c.strokes === null ? 'none' : '';
+          dpMark.style.display = c.strokes === null || c.dp === null ? 'none' : '';
+          if (c.strokes !== null) {
+            setAttr(strokeMark, 'x1', x(c.strokes).toFixed(1));
+            setAttr(strokeMark, 'x2', x(c.strokes).toFixed(1));
+            if (c.dp !== null) {
+              for (const a of ['x1', 'x2']) setAttr(dpMark, a, x(c.strokes).toFixed(1));
+              for (const a of ['y1', 'y2']) setAttr(dpMark, a, y(c.dp).toFixed(1));
+            }
+          }
+        }
+        // Rebuild the rows only when they change.
+        const key = k.rows.map((r) => r.join('=')).join('|');
+        if (key !== killRowsFor) {
+          killRowsFor = key;
+          killRows.replaceChildren(...k.rows.flatMap(([a, b]) => [el('dt', {}, [a]), el('dd', {}, [b])]));
+        }
+        return;
+      }
 
       if (view === 'rig') {
         // The travelling block rides down as the stand is drilled down.

@@ -192,7 +192,8 @@ button {
   height: 100%;
 }
 
-.cab[data-view='hole'] .cab__rig {
+.cab[data-view='hole'] .cab__rig,
+.cab[data-view='kill'] .cab__rig {
   display: none;
 }
 
@@ -310,9 +311,152 @@ button {
   inset: 0;
 }
 
-.cab[data-view='rig'] .cab__holeview {
+.cab[data-view='rig'] .cab__holeview,
+.cab[data-view='kill'] .cab__holeview {
   display: none;
 }
+
+/* Kill view: a button filling the window above the tabs: status, the
+   summary line, then the chart taking what height is left. The clock chips
+   step aside while it shows (the Rate box still says "Shut in"), because on
+   a small phone the window is only a few lines tall. */
+.cab[data-view='kill'] .cab__top {
+  display: none;
+}
+
+.cab__killview {
+  position: absolute;
+  top: 0;
+  bottom: 54px; /* until window.ts measures the tab strip */
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 10px 4px;
+  border: 0;
+  background: var(--cab-1);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cab__killview:disabled {
+  cursor: default;
+}
+
+.cab:not([data-view='kill']) .cab__killview {
+  display: none;
+}
+
+.kill__status {
+  font-weight: 700;
+}
+
+.cab__killview[data-empty='true'] .kill__status {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+/* The summary line ends with a chevron: tap for the full sheet. */
+.kill__summary {
+  color: var(--text-dim);
+}
+
+.kill__summary::after {
+  content: ' \203A';
+}
+
+.kill__chart {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 12px;
+  background: var(--cab-0);
+  border-radius: 4px;
+}
+
+.kill__schedule {
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.kill__strokes {
+  stroke: var(--text-dim);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.kill__dp {
+  stroke: var(--text);
+  stroke-width: 7;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The full kill sheet: drops over the top of the panel (lamps, radio and
+   gauges, and on a small phone most of the faders), with a Close button.
+   The action buttons stay free. */
+.kill-sheet {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 10px 12px;
+  background: var(--cab-1);
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+
+.kill-sheet__title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.kill-sheet__note {
+  margin: 0 0 8px;
+  color: var(--text-dim);
+}
+
+.kill-sheet__rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0 0 10px;
+}
+
+.kill-sheet__rows dt {
+  color: var(--text-dim);
+}
+
+.kill-sheet__rows dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.kill-sheet__close {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  background: var(--cab-0);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+
 
 .cab__labels {
   position: absolute;
@@ -439,6 +583,7 @@ button {
 
 /* --- Panel ------------------------------------------------------------------- */
 .panel {
+  position: relative; /* for the kill sheet */
   display: grid;
   gap: var(--gap);
   min-width: 0;
@@ -990,6 +1135,22 @@ button {
 
 .choice[aria-pressed='true']::after {
   content: ' ✓';
+}
+
+.overlay__subtitle {
+  margin: 12px 0 4px;
+  font-size: 0.9rem;
+}
+
+.overlay__kicks {
+  margin: 0 0 12px;
+  padding-left: 1.2em;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.overlay__kicks li + li {
+  margin-top: 4px;
 }
 
 .summary {

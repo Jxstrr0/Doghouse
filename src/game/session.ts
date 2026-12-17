@@ -13,7 +13,7 @@ import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
 import type { GaugeId } from '../ui/view';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
-export type View = 'rig' | 'hole';
+export type View = 'rig' | 'hole' | 'kill';
 
 /** Fader positions, 0 (bottom) to 1 (top). */
 export type FaderPositions = Record<FaderId, number>;
@@ -67,7 +67,9 @@ export function inputsFrom(session: Session): Inputs {
     rpm: Math.round(fromPosition(p.rotary, rig.rpm) / 5) * 5,
     gpm: Math.round(fromPosition(p.pumps, rig.gpm) / 10) * 10,
     mudTargetPpg: Math.round(fromPosition(p.mud, rig.mudPpg) * 10) / 10,
-    chokeOpen: Math.round(p.choke * 100) / 100,
+    // Half-percent steps: near shut, a 1% change swings casing pressure by
+    // tens of psi, so the kill needs a finer hand than the other faders.
+    chokeOpen: Math.round(p.choke * 200) / 200,
   };
 }
 
@@ -79,7 +81,7 @@ export function faderSteps(session: Session): Record<FaderId, number> {
     rotary: (rig.rpm[1] - rig.rpm[0]) / 5,
     pumps: (rig.gpm[1] - rig.gpm[0]) / 10,
     mud: Math.round((rig.mudPpg[1] - rig.mudPpg[0]) * 10),
-    choke: 20,
+    choke: 200,
   };
 }
 

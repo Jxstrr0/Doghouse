@@ -316,6 +316,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const doneList = el('dl', { class: 'summary' });
   const doneTitle = el('h2', { id: 'done-title', class: 'overlay__title' }, [t('done.title')]);
   const doneNote = el('p', { class: 'overlay__note', hidden: true });
+  // One line per kick: size, method, casing peak against MAASP, the grade.
+  const doneKicksTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('done.kicks')]);
+  const doneKicks = el('ul', { class: 'overlay__kicks', hidden: true });
   const again = el('button', { class: 'big-button', type: 'button' }, [t('done.again')]);
   again.addEventListener('click', () => hooks.onRestart());
   const doneOverlay = el(
@@ -326,12 +329,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         doneTitle,
         doneNote,
         doneList,
+        doneKicksTitle,
+        doneKicks,
         again,
       ]),
     ],
   );
 
-  const panel = el('div', { class: 'panel' }, [lampRow, radioBox, gaugesBox, faderRow, actionBar]);
+  // The kill sheet opens over the top of the panel, under the cab window.
+  const panel = el('div', { class: 'panel' }, [cab.sheet, lampRow, radioBox, gaugesBox, faderRow, actionBar]);
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
     readouts,
@@ -399,6 +405,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         gauge.setSelected(settings.gauge === id);
       }
       (gauges.get('ecd') as Gauge).band(view.ecdBand.pore, view.ecdBand.frac);
+      // During a kill the SPP gauge marks where drillpipe pressure should be.
+      (gauges.get('spp') as Gauge).band(view.sppBand.from, view.sppBand.to);
       setText(helper, view.helper);
 
       for (const spec of FADERS) {
@@ -445,6 +453,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         doneList.replaceChildren(
           ...view.done.rows.flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]),
         );
+        doneKicksTitle.hidden = view.done.kicks.length === 0;
+        doneKicks.hidden = view.done.kicks.length === 0;
+        doneKicks.replaceChildren(...view.done.kicks.map((line) => el('li', {}, [line])));
         again.focus();
       }
       doneShown = !!view.done;

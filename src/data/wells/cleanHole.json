@@ -1,0 +1,52 @@
+{
+  "about": "Relief driller lesson 1, hole cleaning and the pumps (plan v2, Teaching and assists). The night crew pumped slow and left a cuttings bed (startCuttingsPct 26): drag starts at 32%, so the DRAG lamp is red. The pumps start at 180 gpm (src/data/tuning/tutorial.json), under the 200 gpm the bit needs to drill and the 205 gpm that lifts cuttings in the 7.875 in hole, so nothing happens until the player brings them up. Off bottom with the pumps up and the pipe turning, the hole cleans about 5% an hour net of shale swelling: DRAG drops to amber in under half an hour and clears in about two and a half. Drilling on cleans it too, but slower, because the pumps stop for every connection. No kick and no losses: plain shale and a dry sand, so the pumps are the only lesson.",
+  "id": "cleanHole",
+  "region": "esker",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 2400,
+  "shoeFt": 1200,
+  "casingPoints": [],
+  "contracts": [
+    "daywork"
+  ],
+  "budgetSlack": 1,
+  "truthIsForecast": true,
+  "tutorial": {
+    "lesson": "holeCleaning",
+    "startCuttingsPct": 26
+  },
+  "startDepthFt": 1200,
+  "startMudPpg": 9.2,
+  "start": {
+    "month": 10,
+    "day": 14,
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.7,
+      "fracPpg": 13.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1600,
+      "porePpg": 8.8,
+      "fracPpg": 13.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 1600,
+      "baseFt": 2500,
+      "porePpg": 8.9,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    }
+  ]
+}

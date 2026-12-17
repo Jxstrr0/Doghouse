@@ -5,6 +5,9 @@ import regionsJson from '../data/regions.json';
 import rigsJson from '../data/rigs.json';
 import firstWell from '../data/wells/first.json';
 import practiceWell from '../data/wells/practice.json';
+import cleanHoleWell from '../data/wells/cleanHole.json';
+import bitTripWell from '../data/wells/bitTrip.json';
+import lossesWell from '../data/wells/losses.json';
 import rockJson from '../data/tuning/rock.json';
 import type { Layer } from './well';
 import type { ContractType } from './plan';
@@ -104,6 +107,16 @@ export interface WellLayer {
   hazard?: Hazard;
 }
 
+/** The three lessons a Relief driller plays after the guided first tour. */
+export const LESSONS = ['holeCleaning', 'bitWear', 'losses'] as const;
+export type Lesson = (typeof LESSONS)[number];
+
+export interface TutorialSpec {
+  lesson: Lesson;
+  startBitPct?: number;
+  startCuttingsPct?: number;
+}
+
 export interface WellSpec {
   id: string;
   region: string;
@@ -128,6 +141,14 @@ export interface WellSpec {
   truthIsForecast?: boolean;
   /** Where the guided tour's toolpush calls the drilling break and asks for a flow check, ft. */
   guide?: { flowCheckFt: number };
+  /**
+   * A Relief driller's lesson well (plan v2, Teaching and assists): the one
+   * thing it teaches, and how the tour starts so that lesson bites on a short
+   * well. startBitPct: the bit that drilled the surface hole goes back in part
+   * worn (life left, %). startCuttingsPct: the last crew left a cuttings bed
+   * (the hole condition starts that much under 100). Both 0 to 100.
+   */
+  tutorial?: TutorialSpec;
   startDepthFt: number;
   startMudPpg: number;
   /** The contracts the operator offers on this well, the plan screen's default first (daywork if not set). */
@@ -141,6 +162,10 @@ export interface WellSpec {
 export const WELLS: Record<string, WellSpec> = {
   first: firstWell as WellSpec,
   practice: practiceWell as WellSpec,
+  // The Relief driller's three lesson wells (WellSpec.tutorial).
+  cleanHole: cleanHoleWell as WellSpec,
+  bitTrip: bitTripWell as WellSpec,
+  losses: lossesWell as WellSpec,
 };
 
 // A loaded save brings its own copy of the well (plan v2: a later change to

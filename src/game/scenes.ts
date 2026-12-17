@@ -89,6 +89,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
     faders: positionsFor(tour, inputs),
     settings: { ...settings, view: id === 'done' ? settings.view : id === 'blowout' ? 'rig' : 'kill' },
     guide: null,
+    tips: null,
     scene: id,
   };
 }

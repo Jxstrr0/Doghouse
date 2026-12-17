@@ -37,3 +37,23 @@ Plan v2's well content pipeline: wells are data, checked like code.
 | esker-06 | Gullwing | double | 6,500 | deep oil: shallow water, hard rock, casing above deep gas |
 | esker-07 | Copperline | double | 6,600 | two casing strings, a transition zone, winter only |
 | esker-08 | Red Coulee | single | 3,000 | two shallow water sands under a shallow shoe, winter |
+
+## The Relief driller's lesson wells
+
+Plan v2, Teaching and assists: after the guided first tour, three short
+Esker wells each teach one thing, with the toolpush on the radio
+(`src/game/tips.ts`). They are hand-made `WellSpec`s with a `tutorial` block
+(the lesson, and a part-worn bit or a dirty hole to start on); where the
+faders start is in `src/data/tuning/tutorial.json`. Next well walks a new
+player through them in order, then on to the practice well.
+
+| Id | Lesson | How it bites |
+| --- | --- | --- |
+| cleanHole | hole cleaning and the pumps | starts with a cuttings bed (Drag red) and the pumps at 180 gpm, too slow to drill |
+| bitTrip | bit wear and trips | the bit starts at 40% life and light weight on bit makes the PDC bounce on dolomite |
+| losses | losses | 10.2 ppg mud from the last job breaks a vuggy dolomite at 10.0; the checker lets this one well start over the weakest rock |
+
+The toolpush's tips fade as the player answers them: in full with a ring on
+the control the first time, a short line the next, then nothing. A sign left
+unanswered brings the tip back a step. What the player knows is kept in
+`localStorage` (`doghouse.tips.v1`), not in the save.

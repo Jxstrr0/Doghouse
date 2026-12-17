@@ -40,6 +40,8 @@ import {
   setActiveSlot,
   spud,
   toSave,
+  WELL_CHOICES,
+  type WellChoice,
   TOUR_KEY,
   type Session,
 } from './game/session';
@@ -63,6 +65,7 @@ import type { SaveData } from './game/save/migrations';
 import { sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { dueGuide, showGuide } from './game/guide';
+import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createScreen } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
 import type { Stage } from './render/stage';
@@ -311,6 +314,16 @@ async function boot(): Promise<void> {
     void refreshSlots();
   });
 
+  // What the player has shown they know of the toolpush's tips (player-wide,
+  // not the save). Private mode can block localStorage outright.
+  const safeStorage = (): Storage | null => {
+    try {
+      return localStorage;
+    } catch {
+      return null;
+    }
+  };
+  const tipMemory = loadTipMemory(safeStorage());
   let last = performance.now();
   let sinceSave = 0;
   function frame(now: number): void {
@@ -328,12 +341,19 @@ async function boot(): Promise<void> {
         showGuide(session.guide, moment);
         saveSession(session);
       }
+      if (session.tips && updateTips(session.tips, session.tour, tipMemory) && !session.scene) {
+        saveTipMemory(safeStorage(), tipMemory);
+      }
       if (session.tour.mode === 'done' && !finishNoted) {
         finishNoted = true;
         noteFinished(session);
-        // The guided tour is done once: the next well is the practice well
-        // (the pause card's Next well can pick the guided one again).
-        if (session.settings.well === 'first' && session.tour.wellId === 'first') session.settings.well = 'practice';
+        // Each teaching well is done once: Next well moves on from the guided
+        // tour through the three lesson wells to the practice well (the pause
+        // card's Next well can pick any of them again).
+        const at = WELL_CHOICES.indexOf(session.tour.wellId as WellChoice);
+        if (session.settings.well === session.tour.wellId && at >= 0 && at < WELL_CHOICES.length - 1) {
+          session.settings.well = WELL_CHOICES[at + 1] as WellChoice;
+        }
         saveSession(session);
       }
       // Each connection and lamp change also writes the save slot.

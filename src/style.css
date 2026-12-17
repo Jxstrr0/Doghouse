@@ -774,7 +774,8 @@ button {
   color: var(--text-dim);
 }
 
-[data-guide='on'] {
+[data-guide='on'],
+[data-tip='on'] {
   outline: 3px solid var(--text);
   outline-offset: 2px;
   animation: guide-ring 1.2s ease-in-out infinite alternate;

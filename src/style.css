@@ -1516,3 +1516,12 @@ button {
   border-radius: var(--radius);
   border: 2px solid var(--warn);
 }
+
+/* The quiet backup reminder at the top of the pause card. */
+.overlay__remind {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--warn);
+  background: var(--cab-2);
+  font-size: 0.9rem;
+}

@@ -39,7 +39,19 @@ import {
   TOUR_KEY,
   type Session,
 } from './game/session';
-import { openSlotStore, switchSlot, type SlotNo, type SlotStore } from './game/save/slots';
+import { openSlotStore, switchSlot, type SlotNo, type SlotRecord, type SlotStore } from './game/save/slots';
+import { encodeSaveCode } from './game/save/code';
+import {
+  backupFileName,
+  backupReminderDue,
+  backupText,
+  hasProgress,
+  keepStorage,
+  lastBackupAt,
+  saveBackupFile,
+  storageKept,
+  type FileResult,
+} from './game/save/safety';
 import { lamps } from './sim/alarms';
 import type { TourState } from './sim/tour';
 import { t } from './data/strings';
@@ -136,13 +148,37 @@ async function boot(): Promise<void> {
   function storeSlot(): void {
     if (!store || session.scene || elsewhere) return;
     void store.put({ slot, savedAt: Date.now(), save: snapshot(session) });
+    // Once there's a tour worth keeping, ask the browser to keep our storage (once a visit).
+    if (hasProgress(session.tour.seconds)) void keepStorage();
   }
-  /** Shows the three slots on the pause card, the one being played as it is now. */
+  // The other slots' tours as last read, so a backup file can be made the
+  // moment it's tapped (the share sheet needs the tap, and a database read
+  // in between can lose it).
+  let otherSlots: SlotRecord[] = [];
+  /** Every slot's tour: the others as stored, the one being played as it is now. */
+  function allSlots(): SlotRecord[] {
+    return [...otherSlots, { slot, savedAt: Date.now(), save: toSave(session) }].sort((a, b) => a.slot - b.slot);
+  }
+  /** Reads the slots and shows them, and the Backups group, on the pause card. */
   async function refreshSlots(): Promise<void> {
-    if (!store || store.kind === 'none' || session.scene) return;
-    const records = (await store.list()).filter((r) => r.slot !== slot);
-    records.push({ slot, savedAt: Date.now(), save: toSave(session) });
-    screen.showSlots(records, slot, Date.now());
+    if (session.scene) return;
+    otherSlots = store ? (await store.list()).filter((r) => r.slot !== slot) : [];
+    const now = Date.now();
+    if (store && store.kind !== 'none') screen.showSlots(allSlots(), slot, now);
+    const last = lastBackupAt();
+    const progress = allSlots().some((r) => hasProgress(r.save.tour.seconds));
+    screen.showBackup({ last, kept: await storageKept(), due: backupReminderDue(progress, last, now), now });
+  }
+  /** Replaces the tour being played (a slot, a code or a backup), paused. */
+  function replaceTour(next: Session): void {
+    session = next;
+    sound.reset();
+    paused = true;
+    finishNoted = session.tour.mode === 'done';
+    lastMoment = momentKey(session.tour);
+    saveSession(session);
+    storeSlot();
+    mount();
   }
   function pause(): void {
     paused = true;
@@ -186,14 +222,24 @@ async function boot(): Promise<void> {
       // A loaded code replaces the tour, like starting a new one, but stays
       // paused so the player can look before carrying on. A test scene stays
       // a scene, so it still never writes the player's save.
-      session = { ...sessionFromSave(save, session.settings), ...(session.scene ? { scene: session.scene } : {}) };
-      sound.reset();
-      paused = true;
-      finishNoted = session.tour.mode === 'done';
-      saveSession(session);
-      storeSlot();
-      mount();
+      replaceTour({ ...sessionFromSave(save, session.settings), ...(session.scene ? { scene: session.scene } : {}) });
       screen.saveLoaded(session);
+    },
+    onBackup(): Promise<FileResult> {
+      const now = new Date();
+      const codes = allSlots().map((r) => ({ slot: r.slot, code: encodeSaveCode(r.save) }));
+      return saveBackupFile(backupText(codes, now), backupFileName(now));
+    },
+    async onRestore(saves: { slot: SlotNo; save: SaveData }[]): Promise<void> {
+      if (session.scene || elsewhere) return;
+      // Every other slot in the file goes into storage; the slot being
+      // played (if the file has it) becomes the tour on screen.
+      const now = Date.now();
+      for (const s of saves) if (s.slot !== slot && store) await store.put({ slot: s.slot, savedAt: now, save: s.save });
+      const mine = saves.find((s) => s.slot === slot);
+      if (mine) replaceTour(sessionFromSave(mine.save, session.settings));
+      else await refreshSlots();
+      screen.backupRestored();
     },
     async onSlot(target: SlotNo): Promise<void> {
       if (!store || session.scene || elsewhere) return;
@@ -206,14 +252,7 @@ async function boot(): Promise<void> {
       slot = target;
       setActiveSlot(target);
       // An empty slot starts a new tour on the Next well.
-      session = result.save ? sessionFromSave(result.save, session.settings) : newTour(session.settings);
-      sound.reset();
-      paused = true;
-      finishNoted = session.tour.mode === 'done';
-      lastMoment = momentKey(session.tour);
-      saveSession(session);
-      storeSlot();
-      mount();
+      replaceTour(result.save ? sessionFromSave(result.save, session.settings) : newTour(session.settings));
     },
     onReloadSave(): void {
       location.reload();

@@ -29,7 +29,8 @@ import { cabView, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
-import { createSaveControls } from './savecode';
+import { createSaveControls, type BackupState } from './savecode';
+import type { FileResult } from '../game/save/safety';
 import { createSlotControls } from './slots';
 import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { SaveData } from '../game/save/migrations';
@@ -48,6 +49,10 @@ export interface ScreenHooks {
   onGuideDone: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
   onLoadSave: (save: SaveData) => void;
+  /** Save a backup file of every slot. */
+  onBackup: () => Promise<FileResult>;
+  /** A backup file's tours, to put in their slots. */
+  onRestore: (saves: { slot: SlotNo; save: SaveData }[]) => void;
   /** Another save slot was picked on the pause card. */
   onSlot: (slot: SlotNo) => void;
   /** Another tab saved this tour since: load that newer save here. */
@@ -65,6 +70,10 @@ export interface Screen {
   slotNote(text: string | null): void;
   /** Another tab saved this tour since: the pause card says so and offers to load it. */
   setElsewhere(on: boolean): void;
+  /** The Backups group: last backup, whether storage is kept, and the reminder. */
+  showBackup(state: BackupState): void;
+  /** Says a backup file was restored. */
+  backupRestored(): void;
 }
 
 const FADERS: { id: FaderId; label: StringKey; long: StringKey }[] = [
@@ -333,7 +342,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const restart = actionButton('restart', () => hooks.onRestart());
   restart.dataset.hold = 'true';
   setText(restart.querySelector('.action__label') as HTMLElement, t('pause.restartConfirm'));
-  const saveCode = createSaveControls(getSession, hooks.onLoadSave, actionButton);
+  const saveCode = createSaveControls(
+    getSession,
+    { onLoad: hooks.onLoadSave, onBackup: hooks.onBackup, onRestore: hooks.onRestore },
+    actionButton,
+  );
   const slots = createSlotControls(hooks.onSlot);
   // Shown instead of Resume when another tab has saved this tour since.
   const reload = el('button', { class: 'big-button', type: 'button' }, [t('slots.reload')]);
@@ -353,6 +366,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         pauseWell,
         pauseClock,
         el('p', { class: 'overlay__note' }, [t('pause.note')]),
+        saveCode.reminder,
         elsewhere,
         resume,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.units') }, [
@@ -375,6 +389,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         restart,
         slots.root,
         saveCode.root,
+        saveCode.backupRoot,
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
           t('game.copyright', { year: 2026 }),
@@ -435,6 +450,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     saveLoaded: (session) => saveCode.loaded(session),
     showSlots: (records, active, now) => slots.show(records, active, getSession().settings.units, now),
     slotNote: (text) => slots.note(text),
+    showBackup: (state) => saveCode.showBackup(state),
+    backupRestored: () => saveCode.restored(),
     setElsewhere(on) {
       elsewhere.hidden = !on;
       resume.hidden = on;

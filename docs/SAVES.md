@@ -56,3 +56,22 @@ The save version is `TOUR_STATE_VERSION` (`src/sim/tour.ts`). Saves from
 
 Never edit or regenerate an old fixture: they are what players' saves looked
 like.
+
+## Save safety
+
+`src/game/save/safety.ts`, adapted from Lombard.
+
+- **Keep my storage:** once a tour reaches `progressSeconds`
+  (`src/data/tuning/save.json`, one game hour), the game asks the browser
+  once a visit to keep its storage (`navigator.storage.persist()`). Chrome
+  and Safari decide quietly; Firefox may ask the player. The Backups group
+  says whether the browser promised.
+- **Backup file:** "Save a backup file" makes
+  `doghouse-backup-YYYY-MM-DD.txt` with one line per slot (`Slot 2: DOG1:...`)
+  and hands it to the share sheet (Save to Files on iPhone), or downloads it.
+  "Load a backup file" reads one back and, after a hold, puts each tour in its
+  slot. A file holding a single bare code goes in the paste box instead.
+- **Last backup:** copying a save code or saving a backup file counts.
+  It's kept in localStorage `doghouse.backup.v1`.
+- **Reminder:** with progress and no backup for `backupReminderDays` (14),
+  a quiet amber line shows at the top of the pause card.

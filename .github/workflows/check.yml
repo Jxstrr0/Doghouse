@@ -1,0 +1,54 @@
+# PR check: runs on every pull request and every push to main.
+#
+# It does what `npm run check` does on a computer:
+#   1. type check (TypeScript, strict),
+#   2. tests (sim formulas, credits ledger, and more as they arrive),
+#   3. build (Vite),
+#   4. first-load size budget (6 MB).
+# A red check means one of those failed: open the run, the failing step says why.
+# Claude merges its own PRs once this is green (Kelbo, 17 Dec 2026).
+
+name: PR check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: First-load size
+        run: npm run size

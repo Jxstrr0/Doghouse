@@ -41,6 +41,26 @@ In a vertical well this model's ECD is the same at every depth (friction and
 depth grow together), so layers are read at their deepest open point, where
 the psi gap is biggest.
 
+## The fluid column (`column.ts`)
+
+Plan v2's well model: the drill string (filled from the top) and the annulus
+(filled from the bit up) are stacks of slugs, each a fluid (mud, gas, oil or
+water) with a volume and a density. Positions come from stacking volumes by
+each column's capacity in bbl per ft.
+
+| What | How |
+| --- | --- |
+| Pumping | Pit mud goes in at the top of the string; the same volume leaves the bit into the bottom of the annulus; whatever no longer fits leaves the top of the annulus |
+| Pressure at a depth | Surface pressure + the weight of every slug above (0.052 x density x height) + a share of the annular friction by depth |
+| Gas | Absolute pressure x volume stays the same (Boyle), so gas grows as it rises; with the pumps off it migrates up about 1,000 ft per game hour |
+| Losses | Mud leaves at the losing depth; with the pumps off the level in the annulus falls, which lowers bottomhole pressure |
+| Closed well | With the BOP shut, fluid only leaves through the choke. The well is slightly springy (each bbl squeezed in raises the pressure by 1 / (compressibility x liquid volume), about 190 psi per bbl at 8,000 ft), and much softer with gas in it. The surface pressure is solved each step so that what comes in matches what the choke lets out |
+| Choke | `P = MW x Q^2 / (12031 x A^2)`, the nozzle formula; the open area is 2 sq in x opening squared, so the fader is fine near closed |
+
+Neighbouring mud slugs within 0.02 ppg are blended, and a stack never holds
+more than 40 slugs. Plan v2's worked example volumes (142 bbl in 8,000 ft of
+5 in pipe, 401 bbl of annulus) are tests.
+
 ## Known simplifications
 
 - Vertical wells only so far (TVD = MD). Horizontals come with Fireweed Basin.

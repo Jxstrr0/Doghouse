@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Doghouse icon (Longlight Interactive, own art): a derrick under a
+       night sky, the driller's cab (the doghouse) lit at its foot. -->
+  <rect width="512" height="512" fill="#0b121b"/>
+  <circle cx="356" cy="150" r="34" fill="#f1e9d2" opacity="0.9"/>
+  <g fill="none" stroke="#f2c230" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M206 116 L156 396 M306 116 L356 396 M206 116 H306"/>
+    <path d="M196 172 H316 M186 228 H326 M176 284 H336 M166 340 H346"/>
+    <path d="M196 172 L326 228 M316 172 L186 228 M186 228 L336 284 M326 228 L176 284 M176 284 L346 340 M336 284 L166 340"/>
+    <path d="M256 84 V116"/>
+  </g>
+  <rect x="96" y="396" width="320" height="22" rx="4" fill="#26384d"/>
+  <rect x="316" y="330" width="88" height="66" rx="6" fill="#1c2a3b" stroke="#f2c230" stroke-width="8"/>
+  <rect x="334" y="346" width="52" height="26" rx="3" fill="#ff9a3c"/>
+</svg>

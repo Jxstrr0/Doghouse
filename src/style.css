@@ -1923,3 +1923,47 @@ button {
 .overlay__title[tabindex='-1']:focus {
   outline: none;
 }
+
+/* ------------------------------------------------------------ update bar */
+/* "A new version is ready" (src/pwa/register.ts): across the top, over the
+   3D window, clear of the gauges and the action buttons. */
+.update-bar {
+  position: fixed;
+  top: max(0.5rem, env(safe-area-inset-top));
+  left: 0.5rem;
+  right: 0.5rem;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--cab-2);
+  color: var(--text);
+  border: 1px solid var(--cab-line);
+  border-left: 4px solid var(--derrick);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.update-bar span {
+  flex: 1 1 7em;
+}
+.update-bar__button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 1rem;
+  font: inherit;
+  font-weight: 700;
+  color: var(--face-ink);
+  background: var(--derrick);
+  border: 0;
+  border-radius: 4px;
+}
+.update-bar__button--quiet {
+  color: var(--text);
+  background: var(--cab-3);
+}
+.update-bar__button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vitest/config';
+import { coreFiles, serviceWorkerSource } from './src/pwa/serviceWorker';
 
 // The four-number game version (Major.Minor.Patch.Build) lives in VERSION.
 // package.json keeps its own three-number version that players never see.
@@ -37,6 +38,30 @@ function securityPolicy(): Plugin {
   };
 }
 
+/** Files in public/ the worker stores on install (they are not in the bundle). */
+const PUBLIC_CORE = ['manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
+
+// Adapted from SeasonTicket vite.config.ts (17 Dec 2026).
+/** Writes sw.js beside the built game, listing the files to keep for offline play (src/pwa). */
+function serviceWorker(): Plugin {
+  return {
+    name: 'doghouse-sw',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const files = coreFiles([...Object.keys(bundle), ...PUBLIC_CORE]);
+      // The build's name comes from the version and the bundle's file names,
+      // which carry content hashes: a build whose code is unchanged (a
+      // docs-only commit) keeps the same store, so players aren't asked to
+      // update for nothing.
+      let hash = 5381;
+      for (const ch of [version, ...files].join()) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
+      const build = `${version}-${hash.toString(36)}`;
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource(build, files) });
+    },
+  };
+}
+
 export default defineConfig({
   // Relative paths, so the build works at doghouse.longlight.games and on any
   // GitHub Pages address.
@@ -44,7 +69,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },
-  plugins: [securityPolicy()],
+  plugins: [securityPolicy(), serviceWorker()],
   build: {
     target: 'es2022',
     // Keep the inline-asset limit at 0 so every file is a real file the

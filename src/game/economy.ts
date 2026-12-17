@@ -1,0 +1,96 @@
+// What a well pays (plan v2, "Contracts" and "Money and reputation"): the
+// settlement at the end of a well, read by the well report and its share
+// card. It works for a well handed over, a well lost, and a well still
+// being drilled (what it would pay if it stopped now).
+//
+// Pure: it reads the tour and the economy sheet (src/data/tuning/economy.json)
+// and changes nothing.
+
+import economy from '../data/tuning/economy.json';
+import { kickGrade } from '../sim/kill';
+import type { ContractType } from '../sim/plan';
+import { getWell, type TourState } from '../sim/tour';
+
+/** Why reputation moved, for the report to name each line. */
+export type ReputationReason = 'cleanWell' | 'underPar' | 'kickKilledCleanly' | 'bigKick' | 'blowout';
+
+export interface Settlement {
+  contract: ContractType;
+  outcome: 'handedOver' | 'lost' | 'drilling';
+  parHours: number;
+  hours: number;
+  /** What Sundog is paid for the work, dollars. */
+  fee: number;
+  /** Daywork's safety and quality bonus, dollars (0 on other contracts). */
+  bonus: number;
+  /** What the well cost, dollars. Rig time is Sundog's own cost of running the rig. */
+  costs: { rig: number; bits: number; mud: number; casing: number; other: number };
+  /** Who paid the bits, mud and casing: the operator on daywork, Sundog otherwise. */
+  consumablesPaidBy: 'operator' | 'sundog';
+  /** Fee and bonus less what Sundog paid, dollars. */
+  profit: number;
+  reputation: { change: number; reasons: { id: ReputationReason; change: number }[] };
+}
+
+/** The settlement for a tour: final once it's handed over or lost, an estimate while drilling. */
+export function settle(tour: TourState): Settlement {
+  const well = getWell(tour.wellId);
+  const plan = tour.plan;
+  const c = economy.contracts;
+  const outcome = tour.lost ? 'lost' : tour.mode === 'done' ? 'handedOver' : 'drilling';
+  const hours = tour.seconds / 3600;
+  const costs = { rig: tour.money.rig, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: 0 };
+  const consumables = costs.bits + costs.mud + costs.casing + costs.other;
+  const wellCost = costs.rig + consumables;
+
+  let fee = 0;
+  let bonus = 0;
+  switch (plan.contract) {
+    case 'daywork':
+      // Every rig hour is paid, even on a lost well; the bonus needs the well
+      // at TD inside the operator's budget (and, from milestone 6, no
+      // lost-time incident).
+      fee = hours * plan.rate;
+      if (outcome === 'handedOver' && wellCost <= plan.budget) bonus = fee * c.bonusShare;
+      break;
+    case 'footage':
+      // Paid by the foot drilled; a lost hole isn't paid for.
+      if (outcome !== 'lost') fee = Math.max(0, tour.holeDepthFt - well.startDepthFt) * plan.rate;
+      break;
+    case 'turnkey':
+      // Paid once, for the finished well.
+      if (outcome === 'handedOver') fee = plan.rate;
+      break;
+  }
+  const consumablesPaidBy = plan.contract === 'daywork' ? 'operator' : 'sundog';
+  const paid = costs.rig + (consumablesPaidBy === 'sundog' ? consumables : 0);
+  return {
+    contract: plan.contract,
+    outcome,
+    parHours: plan.parHours,
+    hours,
+    fee,
+    bonus,
+    costs,
+    consumablesPaidBy,
+    profit: fee + bonus - paid,
+    reputation: reputationFor(tour, outcome),
+  };
+}
+
+/** Plan v2's reputation table, for what milestone 5 can see (incidents join in milestone 6). */
+function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlement['reputation'] {
+  const r = economy.reputation;
+  const reasons: { id: ReputationReason; change: number }[] = [];
+  const grades = tour.kicks.map((k) => kickGrade(k));
+  if (outcome === 'handedOver') {
+    if (!grades.includes('writeUp')) reasons.push({ id: 'cleanWell', change: r.cleanWell });
+    if (tour.seconds / 3600 <= tour.plan.parHours) reasons.push({ id: 'underPar', change: r.underPar });
+  }
+  for (const [i, kick] of tour.kicks.entries()) {
+    if (grades[i] === 'good') reasons.push({ id: 'kickKilledCleanly', change: r.kickKilledCleanly });
+    if (kick.sizeBbl > r.bigKickBbl) reasons.push({ id: 'bigKick', change: r.bigKick });
+  }
+  if (outcome === 'lost') reasons.push({ id: 'blowout', change: r.blowout });
+  return { change: reasons.reduce((sum, x) => sum + x.change, 0), reasons };
+}

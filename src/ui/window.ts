@@ -347,7 +347,7 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
       place(shoeLabel, topFt, shoeFt, COLUMN);
       // Near the bit a label would sit on the bit label: the line stays.
       if (Math.abs(shoeFt - depth) < HOLE_SPAN_FT * 0.12) shoeLabel.hidden = true;
-      const planFt = well.casingPoints[state.casing.next];
+      const planFt = state.plan.casingPoints[state.casing.next];
       casingPlan.style.display = planFt === undefined ? 'none' : '';
       setText(planLabel, labels.hole.casingPoint ?? '');
       if (planFt === undefined) planLabel.hidden = true;

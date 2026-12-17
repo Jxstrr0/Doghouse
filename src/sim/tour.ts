@@ -83,6 +83,7 @@ import {
   type KickRecord,
   type SlowRate,
 } from './kill';
+import { defaultChoices, makePlan, rigHourDollars, type TourPlan } from './plan';
 import { createRadio, say, type RadioLog } from './radio';
 import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
 import { drawTruth, trueLayerAt, withShoe, type TrueLayer, type Truth } from './truth';
@@ -109,7 +110,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 5; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills
+export const TOUR_STATE_VERSION = 6; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget)
 
 /** What the rig is doing. */
 export type Mode =
@@ -232,6 +233,8 @@ export interface TourState {
   version: number;
   seed: string;
   wellId: string;
+  /** The plan the well was spudded on (plan.ts): contract, bit, casing points, par and pay. */
+  plan: TourPlan;
   rng: RngStreamsState;
   /** Game seconds since the tour started. */
   seconds: number;
@@ -323,9 +326,14 @@ export interface TourState {
   live: Live;
 }
 
-/** Starts a tour on a well. The seed makes every random choice repeatable. */
-export function createTour(wellId: string, seed: string): TourState {
+/**
+ * Starts a tour on a well. The seed makes every random choice repeatable.
+ * The plan (from the plan screen) sets the bit, the casing points and the
+ * contract; without one the tour takes the well file's own plan.
+ */
+export function createTour(wellId: string, seed: string, plan?: TourPlan): TourState {
   const well = getWell(wellId);
+  const planned = plan ?? makePlan(well, defaultChoices(well));
   const streams = createStreams(`${wellId}:${seed}`);
   const g = drill.gas;
   const rig = RIGS[well.rig];
@@ -345,6 +353,7 @@ export function createTour(wellId: string, seed: string): TourState {
     version: TOUR_STATE_VERSION,
     seed,
     wellId,
+    plan: planned,
     rng: saveStreams(streams),
     seconds: 0,
     mode: 'drilling',
@@ -353,7 +362,7 @@ export function createTour(wellId: string, seed: string): TourState {
     nextConnectionFt: well.startDepthFt + rig.standFt,
     layerIndex: layerIndexAt(well, well.startDepthFt),
     warnedLayer: layerIndexAt(well, well.startDepthFt),
-    bit: { type: well.bit, lifePct: 100, ftDrilled: 0, count: 1 },
+    bit: { type: planned.bit, lifePct: 100, ftDrilled: 0, count: 1 },
     mud: { ppg: well.startMudPpg, targetPpg: well.startMudPpg },
     hole: { cuttingsPct: 0, swellPct: 0 },
     truth,
@@ -381,7 +390,7 @@ export function createTour(wellId: string, seed: string): TourState {
     flowCheck: { sawFlow: false },
     stillSeconds: 0,
     ropAvgFtHr: 0,
-    money: { rig: 0, bits: drill.bit.price[well.bit], mud: 0, casing: 0 },
+    money: { rig: 0, bits: drill.bit.price[planned.bit], mud: 0, casing: 0 },
     stats: { maxGainBbl: 0, shutIns: 0, tdAtSeconds: null, maxCasingPsi: 0 },
     radio: createRadio(),
     live: emptyLive(well, shoe),
@@ -532,7 +541,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   }
 
   // 12. Money: the rig's day rate runs every second.
-  state.money.rig += (rig.dayRate / 86400) * dt;
+  state.money.rig += (rigHourDollars(rig) / 3600) * dt;
 
   // 13. The drillpipe gauge: pump pressure while pumping (friction in the
   // string and across the bit, plus whatever the annulus side holds), the
@@ -690,9 +699,9 @@ export function spent(state: TourState): number {
   return state.money.rig + state.money.bits + state.money.mud + state.money.casing;
 }
 
-/** The well's budget minus what's spent, dollars. */
+/** The plan's budget minus what's spent, dollars. */
 export function budgetLeft(state: TourState): number {
-  return getWell(state.wellId).budget - spent(state);
+  return state.plan.budget - spent(state);
 }
 
 /** Gas at the shakers, units: background, creep and anything arriving. */
@@ -1209,8 +1218,8 @@ function stringPpgOf(col: Column): number {
 }
 
 /** The next planned casing point, ft (Infinity once they're all set). */
-function nextCasingFt(state: TourState, well: WellSpec): number {
-  return well.casingPoints[state.casing.next] ?? Infinity;
+function nextCasingFt(state: TourState, _well?: WellSpec): number {
+  return state.plan.casingPoints[state.casing.next] ?? Infinity;
 }
 
 /** Where the leak-off test is run: newHoleFt below the shoe. */

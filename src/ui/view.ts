@@ -467,7 +467,6 @@ function actionViews(state: TourState, tdFt: number): CabView['actions'] {
 }
 
 function doneRows(state: TourState, f: Formatter): NonNullable<CabView['done']> {
-  const well = getWell(state.wellId);
   const lost = state.lost;
   return {
     title: lost ? t('done.lostTitle') : t('done.title'),
@@ -475,7 +474,7 @@ function doneRows(state: TourState, f: Formatter): NonNullable<CabView['done']> 
     rows: [
       [t('done.time'), t('done.hours', { hours: num(state.seconds / 3600, 1) })],
       [t('done.spent'), f.money(spent(state))],
-      [t('done.left'), f.money(well.budget - spent(state))],
+      [t('done.left'), f.money(state.plan.budget - spent(state))],
       [t('done.maxGain'), f.full(f.volume, state.stats.maxGainBbl)],
       [t('done.maxCasing'), f.full(f.pressure, state.stats.maxCasingPsi)],
       [t('done.shutIns'), num(state.stats.shutIns)],
@@ -506,7 +505,7 @@ function capitalise(text: string): string {
 function holeLabels(state: TourState, f: Formatter): CabView['hole'] {
   const well = getWell(state.wellId);
   const layer = layerAt(well, state.holeDepthFt);
-  const planFt = well.casingPoints[state.casing.next];
+  const planFt = state.plan.casingPoints[state.casing.next];
   return {
     bit: t('window.bit', { depth: f.full(f.depth, state.holeDepthFt) }),
     ecd: t('window.ecd', { value: f.density.value(state.live.wellborePpg) }),

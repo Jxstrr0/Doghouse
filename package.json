@@ -1,7 +1,7 @@
 {
   "name": "doghouse",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Doghouse: a phone-first driller's-cab game from Longlight Interactive",
   "scripts": {

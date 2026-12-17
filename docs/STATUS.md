@@ -58,14 +58,26 @@ Kelbo can test on his phone.
       scenes (`?scene=kill`, `killSheet`, `done`) for screens deep in a tour
 - [x] The CREW lamp, dark until milestone 6
 
+## Milestone 3: saves (done, 0.3.0.0)
+
+How saves work is in `docs/SAVES.md`.
+
+- [x] The `DOG1:` save code (deflate, base64url, checksum; adapted from
+      Lombard): Copy save code, paste and hold to load, forgiving pastes and
+      plain error messages
+- [x] Save versions with migrations from 0.2.0.0's save, and fixtures in
+      `tests/fixtures/saves/`; a save carries its own copy of the well
+- [x] Three save slots in IndexedDB (`doghouse`), written at each
+      connection, lamp change, pause and hide; the tour being played still
+      autosaves to localStorage every 5 seconds; a 0.2.0.0 save becomes
+      slot 1; a two-tab guard
+- [x] Save safety: backup files (`doghouse-backup-YYYY-MM-DD.txt`, share
+      sheet or download) and loading them back, asking the browser to keep
+      storage, last backup shown, a reminder after 14 days
+
 ## Next milestones (plan v2)
 
-**Foundation**
-
-3. Saves: the `DOG1:` code, tour autosave, three slots, save versions with
-   fixtures, save safety.
-
-Check: Kelbo and one newcomer each play a whole tour on their own phones,
+**Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
 and the newcomer catches a kick by their second tour.
 
 **Esker Plains to release quality**

@@ -171,6 +171,7 @@ function moneyView(s: Settlement, f: Formatter): ReportView['money'] {
   const rows: [string, string][] = [[tDynamic(`report.fee.${s.contract}`), f.money(s.fee)]];
   if (s.bonus !== 0) rows.push([t('report.bonus'), f.money(s.bonus)]);
   rows.push([t('report.cost.rig'), f.money(-s.costs.rig)]);
+  if (s.costs.repairs !== 0) rows.push([t('report.cost.repairs'), f.money(-s.costs.repairs)]);
   if (s.consumablesPaidBy === 'operator') {
     rows.push([t('report.cost.consumables'), t('report.operatorPays')]);
   } else {

@@ -1,0 +1,312 @@
+// The balance bot's drivers (plan v2.1, Tests and tools): four ways of
+// playing a well, run headless against the sim. Each driver looks at the
+// cab the way a player would (the gauges, the lamps, the radio) every
+// quarter of a real second, sets the faders and presses buttons. A kill is
+// run by the book with the same methods as tests/sim/kill.test.ts.
+//
+//   careful   the plan's mud, a flow check on every sign, shuts in on the
+//             first gain, steams the lines at the first freeze warning
+//   greedy    fast mode everywhere, thin mud, heavy weight, shuts in late,
+//             ignores freeze warnings until the lines freeze
+//   beginner  never changes the mud from the start, reacts late, a rough
+//             hand on the choke
+//   killer    the careful driver on light mud: takes kicks on purpose and
+//             kills every one by the book
+
+import { lamps } from '../../src/sim/alarms';
+import { advance, timeScale, warningSign, type Speed } from '../../src/sim/clock';
+import { freezeWarning, linesFrozen } from '../../src/sim/crew';
+import { useSavedWell, type WellSpec } from '../../src/sim/data';
+import type { KitItem } from '../../src/sim/kit';
+import { slowRateGpm } from '../../src/sim/kill';
+import { defaultChoices, makePlan, plannedMudPpg, sectionsOf } from '../../src/sim/plan';
+import { act, createTour, rigOf, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { settle, type Settlement } from '../../src/game/economy';
+import { buyKit, finishWell, jobBoard, newCareer, wellForOffer, type Career, type UpgradeId } from '../../src/game/career';
+import { kickReport } from '../../src/sim/tour';
+import type { ContractType } from '../../src/sim/plan';
+
+export const DRIVERS = ['careful', 'greedy', 'beginner', 'killer'] as const;
+export type Driver = (typeof DRIVERS)[number];
+
+interface Style {
+  speed: Speed;
+  wobKlb: number;
+  rpm: number;
+  /** Mud: the plan's section mud, plus this much (negative is light). */
+  mudOverPlanPpg: number;
+  /** Never touches the mud fader except to kill. */
+  fixedMud: boolean;
+  /** Shuts in at this shown pit gain, bbl (or the KICK lamp for careful drivers). */
+  shutInBbl: number;
+  shutInOnLamp: boolean;
+  /** Real seconds between seeing a sign and acting on it. */
+  reactSeconds: number;
+  flowChecks: boolean;
+  /** Steams at the warning (else only once frozen). */
+  steamEarly: boolean;
+  bitTripPct: number;
+  /** Choke gain on the kill: a rough hand overshoots. */
+  chokeGain: number;
+}
+
+const STYLES: Record<Driver, Style> = {
+  careful: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001 },
+  greedy: { speed: 'fast', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001 },
+  beginner: { speed: 'normal', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002 },
+  killer: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001 },
+};
+
+/** What one well came to, for the report. */
+export interface WellRun {
+  wellId: string;
+  driver: Driver;
+  outcome: 'handedOver' | 'lost' | 'timedOut';
+  hours: number;
+  parHours: number;
+  realMinutes: number;
+  kicks: number;
+  kickBbl: number[];
+  /** Real seconds from the first warning sign to 10 bbl in, for each kick that got there. */
+  tenBblSeconds: number[];
+  sawSign: boolean;
+  nearMisses: number;
+  recordables: number;
+  lostTime: number;
+  freezeWarnings: number;
+  settlement: Settlement;
+  tour: TourState;
+}
+
+const TICK = 0.25; // real seconds between looks at the cab
+
+/** The mud the driver wants for the hole the bit is in. */
+function mudFor(tour: TourState, well: WellSpec, style: Style, killMud: number | null): number {
+  if (killMud !== null) return killMud;
+  if (style.fixedMud) return well.startMudPpg;
+  const section = sectionsOf(well, tour.plan.casingPoints).find((s) => tour.holeDepthFt < s.baseFt) ?? sectionsOf(well, tour.plan.casingPoints).at(-1);
+  const planned = section ? section.mudPpg : plannedMudPpg(well, tour.shoe.ft, well.tdFt);
+  return Math.max(well.startMudPpg - 0.2, Math.round((planned + style.mudOverPlanPpg) * 10) / 10);
+}
+
+/** Runs a kill by the book from a fresh shut-in. Returns the kill mud weight it ended on. */
+function kill(tour: TourState, style: Style, mud: number, clock: { real: number }): number {
+  const still = (mudPpg: number, chokeOpen = 0): Inputs => ({ wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: mudPpg, chokeOpen });
+  const tick = (inputs: Inputs): void => {
+    clock.real += 1 / timeScale(tour, style.speed);
+    step(tour, inputs, 1);
+  };
+  // Wait for the pressures to settle and the kill sheet.
+  for (let i = 0; i < 1800 && !tour.killSheet && !ended(tour); i++) {
+    if (linesFrozen(tour) || freezeWarning(tour)) act(tour, 'steamLines');
+    tick(still(mud));
+  }
+  let killMud = mud;
+  for (let round = 0; round < 3 && tour.mode === 'shutIn' && tour.killSheet && !ended(tour); round++) {
+    const sheet = tour.killSheet;
+    killMud = sheet.mixPpg;
+    // Weight up, bleeding a little whenever migrating gas pushes the drillpipe up.
+    for (let i = 0; i < 3 * 3600 && tour.mud.ppg < sheet.mixPpg - 0.001 && !ended(tour); i++) {
+      if (freezeWarning(tour)) act(tour, 'steamLines');
+      tick(still(sheet.mixPpg, tour.live.sidppPsi > sheet.sidppPsi + 50 ? 0.03 : 0));
+    }
+    // Circulate, holding the drillpipe on the schedule with the choke.
+    let choke = 0.45;
+    for (let i = 0; i < 8 * 3600 && tour.kill?.phase !== 'check' && tour.kill?.phase !== 'dead' && !ended(tour); i++) {
+      if (linesFrozen(tour)) act(tour, 'steamLines');
+      tick({ wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: sheet.mixPpg, chokeOpen: choke });
+      const target = tour.live.killTargetPsi;
+      if (target !== null && i > 5) choke = Math.min(1, Math.max(0, choke + style.chokeGain * (tour.live.sppPsi - target)));
+    }
+    // Stop and read; bleed trapped pressure if the toolpush calls it.
+    for (let i = 0; i < 600 && !ended(tour); i++) tick(still(sheet.mixPpg));
+    if (tour.radio.calls.some((c) => c.key === 'radio.trapped' && c.atSeconds > tour.seconds - 700)) {
+      for (let i = 0; i < 30; i++) tick(still(sheet.mixPpg, 0.1));
+      for (let i = 0; i < 600 && !ended(tour); i++) tick(still(sheet.mixPpg));
+    }
+    if (tour.kill?.phase === 'dead' || tour.radio.calls.some((c) => c.key === 'radio.wellDead' && c.atSeconds > tour.seconds - 700)) break;
+  }
+  if (tour.mode === 'shutIn') act(tour, 'openUp');
+  return killMud;
+}
+
+function ended(tour: TourState): boolean {
+  return tour.mode === 'done' || tour.mode === 'lost';
+}
+
+/** Plays one well with one driver, start to handover (or loss, or a time limit). */
+export function playWell(well: WellSpec, seed: string, driver: Driver, kit: readonly KitItem[] = [], contract?: ContractType): WellRun {
+  useSavedWell(well);
+  const style = STYLES[driver];
+  const choices = defaultChoices(well);
+  const tour = createTour(well.id, seed, makePlan(well, contract ? { ...choices, contract } : choices), kit);
+  const rig = rigOf(tour);
+  const clock = { real: 0 };
+  let killMud: number | null = null;
+  let signAt: number | null = null; // real time the current sign was first seen
+  let sawSign = false;
+  let freezeWarnings = 0;
+  let wasWarned = false;
+  // Kick speed: real seconds from the first sign of a kick to 10 bbl in.
+  // 'idle' until a sign shows with gas or mud coming in, then 'running'
+  // until 10 bbl ('done', recorded) or the kick is shut in or dies away.
+  const tenBblSeconds: number[] = [];
+  let timer: { state: 'idle' | 'running' | 'done'; from: number } = { state: 'idle', from: 0 };
+  const limitHours = tour.plan.parHours * 4 + 48;
+
+  while (!ended(tour) && tour.seconds < limitHours * 3600) {
+    // Buttons first, as a player reads the cab.
+    if (tour.mode === 'casingPoint' || tour.mode === 'td') {
+      act(tour, 'runCasing');
+      killMud = null;
+    }
+    const warned = freezeWarning(tour);
+    if (warned && !wasWarned) freezeWarnings += 1;
+    wasWarned = warned;
+    if ((style.steamEarly && warned) || linesFrozen(tour)) act(tour, 'steamLines');
+    if (tour.mode === 'drilling' && tour.bit.lifePct <= style.bitTripPct) act(tour, 'bitTrip');
+
+    // Signs: watch for them, and react after the driver's reaction time.
+    const sign = warningSign(tour);
+    if (sign) sawSign = true;
+    if (sign && signAt === null) signAt = clock.real;
+    if (!sign) signAt = null;
+    const gain = tour.pit.influxBbl - tour.pit.kickBaseBbl;
+    if (timer.state === 'idle' && sign && gain > 0.2 && gain < 10) timer = { state: 'running', from: clock.real };
+    else if (timer.state === 'running' && gain >= 10) {
+      tenBblSeconds.push(clock.real - timer.from);
+      timer = { state: 'done', from: 0 };
+    } else if (timer.state !== 'idle' && gain < 0.2) timer = { state: 'idle', from: 0 };
+    const reacting = signAt !== null && clock.real - signAt >= style.reactSeconds;
+    const kickLamp = lamps(tour).kick !== 'off';
+    const flowing = tour.mode === 'flowCheck' && tour.flowCheck.sawFlow;
+    if (tour.mode !== 'shutIn' && reacting && (tour.pit.shownBbl >= style.shutInBbl || (style.shutInOnLamp && kickLamp) || flowing)) {
+      act(tour, 'shutIn');
+      timer = { state: 'done', from: 0 };
+      killMud = kill(tour, style, mudFor(tour, well, style, killMud), clock);
+      continue;
+    }
+    if (style.flowChecks && reacting && tour.mode === 'drilling' && tour.radio.calls.some((c) => c.atSeconds > tour.seconds - 120 && (c.key === 'radio.drillingBreak' || c.key === 'radio.gas'))) {
+      act(tour, 'flowCheck');
+    }
+
+    const mud = mudFor(tour, well, style, killMud);
+    const losing = tour.live.lossBblMin > 0;
+    const inputs: Inputs = {
+      wobKlb: Math.min(style.wobKlb, rig.wobKlb[1]),
+      rpm: Math.min(style.rpm, rig.rpm[1]),
+      gpm: Math.min(losing && driver !== 'greedy' ? 600 : 850, rig.gpm[1]),
+      mudTargetPpg: losing && driver === 'careful' ? Math.max(well.startMudPpg, mud - 0.2) : mud,
+      chokeOpen: 0,
+    };
+    clock.real += TICK;
+    advance(tour, inputs, TICK, style.speed);
+  }
+
+  const settlement = settle(tour);
+  const count = (kind: string): number => tour.crew.incidents.filter((i) => i.kind === kind).length;
+  return {
+    wellId: well.id,
+    driver,
+    outcome: tour.mode === 'done' ? 'handedOver' : tour.mode === 'lost' ? 'lost' : 'timedOut',
+    hours: tour.seconds / 3600,
+    parHours: tour.plan.parHours,
+    realMinutes: clock.real / 60,
+    kicks: tour.kicks.length,
+    kickBbl: tour.kicks.map((k) => k.sizeBbl),
+    tenBblSeconds,
+    sawSign,
+    nearMisses: count('nearMiss'),
+    recordables: count('recordable'),
+    lostTime: count('lostTime'),
+    freezeWarnings,
+    settlement,
+    tour,
+  };
+}
+
+// ------------------------------------------------------------ careers
+
+/** How each driver runs Sundog: which job, which contract, what it buys. */
+interface Boss {
+  pick: 'first' | 'deepest';
+  contract: 'safest' | 'richest';
+  /** Upgrades in the order the driver buys them, and whether second-hand. */
+  shopping: UpgradeId[];
+  secondHand: boolean;
+  /** Money kept back after a purchase, dollars. */
+  reserve: number;
+}
+
+const BOSSES: Record<Driver, Boss> = {
+  careful: { pick: 'first', contract: 'safest', shopping: ['pvt', 'gasDetector', 'heatedFloor', 'ironRoughneck', 'autodriller', 'shakers'], secondHand: false, reserve: 50000 },
+  greedy: { pick: 'deepest', contract: 'richest', shopping: ['extraPump', 'autodriller', 'ironRoughneck'], secondHand: true, reserve: 0 },
+  beginner: { pick: 'first', contract: 'safest', shopping: ['pvt'], secondHand: false, reserve: 0 },
+  killer: { pick: 'first', contract: 'safest', shopping: ['pvt', 'gasDetector', 'heatedFloor', 'ironRoughneck'], secondHand: false, reserve: 50000 },
+};
+
+const CONTRACT_RISK: ContractType[] = ['daywork', 'footage', 'turnkey'];
+
+/** One well in a career run. */
+export interface CareerStep {
+  n: number;
+  templateId: string;
+  contract: ContractType;
+  outcome: WellRun['outcome'];
+  profit: number;
+  money: number;
+  reputation: number;
+  rank: string;
+  kit: string[];
+  /** The career's safety record so far. */
+  nearMisses: number;
+  recordables: number;
+  lostTime: number;
+}
+
+/** Plays a whole career with one driver, from a new Sundog: the money and reputation curve. */
+export function playCareer(driver: Driver, seed: string, wells: number): CareerStep[] {
+  const boss = BOSSES[driver];
+  let career: Career = newCareer(seed);
+  const steps: CareerStep[] = [];
+  for (let n = 1; n <= wells; n++) {
+    const board = jobBoard(career);
+    if (board.length === 0) break;
+    const offer = boss.pick === 'first' ? board[0]! : [...board].sort((a, b) => b.templateId.localeCompare(a.templateId))[0]!;
+    const ranked = [...offer.contracts].sort((a, b) => CONTRACT_RISK.indexOf(a) - CONTRACT_RISK.indexOf(b));
+    const contract = boss.contract === 'safest' ? ranked[0]! : ranked.at(-1)!;
+    const well = wellForOffer(career, offer);
+    const run = playWell(well, offer.wellSeed, driver, career.upgrades, contract);
+    const change = finishWell(career, {
+      wellId: `${well.id}#${n}`,
+      settlement: run.settlement,
+      kicksKilledCleanly: kickReport(run.tour).filter((k) => k.grade === 'good').length,
+      nearMisses: run.nearMisses,
+      recordables: run.recordables,
+      lostTime: run.lostTime,
+      assisted: false,
+    });
+    career = change.career;
+    for (const id of boss.shopping) {
+      if (career.upgrades.some((u) => u.id === id)) continue;
+      const bought = buyKit(career, id, boss.secondHand);
+      if (typeof bought !== 'string' && bought.money >= boss.reserve) career = bought;
+      break; // one purchase at a time, in order
+    }
+    steps.push({
+      n,
+      templateId: offer.templateId,
+      contract,
+      outcome: run.outcome,
+      profit: run.settlement.profit,
+      money: career.money,
+      reputation: career.reputation,
+      rank: career.rank,
+      kit: career.upgrades.map((u) => u.id + (u.secondHand ? '(2nd)' : '')),
+      nearMisses: career.safety.nearMisses,
+      recordables: career.safety.recordables,
+      lostTime: career.safety.lostTime,
+    });
+  }
+  return steps;
+}

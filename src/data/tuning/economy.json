@@ -18,7 +18,13 @@
     "dayworkBudgetSlack": 0.2,
     "bonusShare": 0.1,
     "footageMarkup": 0.25,
-    "turnkeyMarkup": 0.3
+    "turnkeyMarkup": 0.3,
+    "dayworkOvertimeAbout": "Daywork hours past the operator's budget (par hours plus dayworkBudgetSlack) are still paid, but at Sundog's own rig cost, with no markup: the balance bot found that paying every slow hour at the marked-up rate made slow, kick-prone wells earn more than clean ones (17 Dec 2026).",
+    "dayworkOvertimeMarkup": 0
+  },
+  "blowout": {
+    "about": "A blowout's fire damages the rig (plan v2.1: the rig catches fire once the crew is clear). Sundog pays repairShare of the rig's price on any contract, so a lost well always costs money (balance bot, 17 Dec 2026).",
+    "repairShare": 0.25
   },
   "kickTolerance": {
     "about": "Kick tolerance (plan v2, Well control): the largest gas kick that can be shut in and circulated out without passing MAASP, per section, worked from the forecast. The kick comes from the section's worst pore pressure (forecast plus the region's offset) or, if the planned mud already covers that, from minIntensityPpg over the mud. Under warnBbl the plan screen shows it amber; at zero the section can't take a kick at all (red).",

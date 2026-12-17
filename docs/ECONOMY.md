@@ -39,9 +39,17 @@ gives depth against hours, for the well report's "you against par" line.
 
 | Contract | Sundog is paid | Who pays bits, mud and casing | Lost well |
 | --- | --- | --- | --- |
-| Daywork | each hour at the rig cost + 25%, plus a 10% bonus at TD under budget | the operator, against a budget of par cost + 20% | hours still paid, no bonus |
+| Daywork | each hour at the rig cost + 25% up to par + 20% of hours, then at rig cost; plus a 10% bonus at TD under budget | the operator, against a budget of par cost + 20% | hours still paid, no bonus |
 | Footage | a price per foot, set so a par well pays par cost + 25% | Sundog | nothing |
 | Turnkey | par cost + 30%, once, at handover | Sundog | nothing |
+
+Any lost well also costs Sundog the rig repairs after the blowout's fire:
+a quarter of the rig's price (`blowout.repairShare`), on every contract.
+
+The overtime rule and the repairs came from the balance bot (17 Dec 2026,
+`docs/BALANCE.md`): when every slow hour paid the marked-up rate, a
+beginner who took kicks and ran twice par earned more than a careful
+driller, and a blowout on daywork cost nothing.
 
 Daywork is the safe one and earns least; turnkey earns most and pays nothing
 for a lost well; footage sits between. Footage and turnkey pay for speed and
@@ -53,7 +61,7 @@ stays dark while a new driller learns.
 ## What a finished well pays
 
 `settle(tour)` in `src/game/economy.ts` gives the fee, the bonus, the costs
-(rig, bits, mud, casing, other), who paid the consumables, the profit and the
+(rig, repairs, bits, mud, casing, other), who paid the consumables, the profit and the
 reputation change with its reasons. It works for a well that is lost or still
 drilling too. The well report (milestone 5) reads it; the career (milestone 6)
 will add it to Sundog's money.

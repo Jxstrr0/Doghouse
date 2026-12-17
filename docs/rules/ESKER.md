@@ -152,6 +152,9 @@ Red: a lost-time incident, until the stop-work is over.
 | Money | first upgrade affordable after 2 to 3 wells; each upgrade pays back in 2 to 4 |
 | Reputation | Driller (rank 2) after 3 wells with no lost-time incident; Senior driller's bar (8 wells, reputation 40) met by well 8 for a careful player, by well 15 for a beginner |
 
+The balance bot (`npm run balance`, `tests/balance/`) checks these and writes
+`docs/BALANCE.md`; its first full run is in that file.
+
 ## 7. As built (save version 9)
 
 The code is `src/sim/crew.ts` (weather, freeze-ups, crew tasks, incidents,

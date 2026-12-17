@@ -606,8 +606,8 @@ button {
 .lamps__page {
   scroll-snap-align: start;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr)) 16px;
-  gap: 4px;
+  grid-template-columns: repeat(9, minmax(0, 1fr)) 16px;
+  gap: 3px; /* nine lamps and the marker share 360 px, even at large text */
 }
 
 .lamp {
@@ -616,7 +616,7 @@ button {
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0;
   padding: 5px 0;
   border-radius: 6px;
   border: 1px solid var(--cab-line);

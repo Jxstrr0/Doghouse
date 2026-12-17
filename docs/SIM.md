@@ -261,7 +261,7 @@ the well. Pausing is the screen's job. Every speed is in
 
 ## Lamps (`alarms.ts`)
 
-Plan v2's eleven lamps, thresholds in `src/data/tuning/alarms.json`:
+Plan v2's twelve lamps, thresholds in `src/data/tuning/alarms.json`:
 
 | Lamp | Amber | Red | Slows the clock |
 | --- | --- | --- | --- |
@@ -273,11 +273,12 @@ Plan v2's eleven lamps, thresholds in `src/data/tuning/alarms.json`:
 | DRAG | 20% | 30% | at red |
 | HOLE | 60% | 40% | no |
 | BIT | 25% life left | 10% | no |
+| CREW | a crew incident calls a stop-work (from milestone 6; dark until then) | | yes |
 | TEMP | 275 °F | 300 °F | no |
 | COST | 90% of budget | 100% | no |
 | BOP | white while the BOP is closed (a status) | | no |
 
-The first eight sit on the main panel; TEMP, COST and BOP are a swipe away,
+The first nine sit on the main panel, in one row; TEMP, COST and BOP are a swipe away,
 with a narrow marker at the end of the main row that lights for them. Amber
 lamps carry a dot and red ones a triangle and flash, so colour is never the
 only signal.

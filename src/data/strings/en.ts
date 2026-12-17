@@ -78,6 +78,7 @@ export const en = {
   'lamp.hole': 'Hole',
   'lamp.drag': 'Drag',
   'lamp.shoe': 'Shoe',
+  'lamp.crew': 'Crew',
   'lamp.temp': 'Temp',
   'lamp.cost': 'Cost',
   'lamp.bop': 'BOP',

@@ -7,6 +7,9 @@
 // Sound (src/audio/) listens to the tour each frame: alarms, the radio and
 // the machinery hum, all synthesized, starting at the first tap.
 //
+// On the guided first tour, the toolpush stops the clock at a few moments
+// (src/game/guide.ts) until the player carries on or uses the control.
+//
 // Anonymous play counts (src/game/analytics.ts) note when the game is ready,
 // when a tour starts and when one is handed over: numbers only, never a save.
 
@@ -15,6 +18,7 @@ import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance } from './sim/clock';
 import { inputsFrom, loadSession, newTour, saveSession, type Session } from './game/session';
 import { startCounts, track } from './game/analytics';
+import { dueGuide, showGuide } from './game/guide';
 import { createScreen } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
 
@@ -83,6 +87,11 @@ function boot(): void {
     onSoundPreview(bus: Bus): void {
       sound.preview(bus, session.settings.sound);
     },
+    onGuideDone(): void {
+      if (!session.guide?.showing) return;
+      session.guide.showing = null;
+      saveSession(session);
+    },
   };
   let screen = createScreen(() => session, hooks);
   function mount(): void {
@@ -108,11 +117,20 @@ function boot(): void {
   function frame(now: number): void {
     const dt = Math.min(MAX_FRAME_S, Math.max(0, (now - last) / 1000));
     last = now;
-    if (!paused) {
+    // The guide card stops the clock while it shows.
+    if (!paused && !session.guide?.showing) {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      const moment = session.guide && dueGuide(session.tour, session.guide);
+      if (session.guide && moment) {
+        showGuide(session.guide, moment);
+        saveSession(session);
+      }
       if (session.tour.mode === 'done' && !finishNoted) {
         finishNoted = true;
         noteFinished(session);
+        // The guided tour is done once: the next well is the practice well
+        // (the pause card's Next well can pick the guided one again).
+        if (session.settings.well === 'first' && session.tour.wellId === 'first') session.settings.well = 'practice';
         saveSession(session);
       }
       sinceSave += dt;

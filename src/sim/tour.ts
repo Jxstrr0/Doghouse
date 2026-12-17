@@ -926,6 +926,11 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
  * rock at the bit, ppg, whatever the rock. A hidden transition zone thins
  * it even in shale, which can't kick but does give up gas.
  */
+/** How far the mud in the drillpipe sits over the true pore pressure at the bit, ppg. */
+function stringMarginPpg(state: TourState): number {
+  return averagePpg(state.column.string) - trueLayerAt(state.truth.layers, state.holeDepthFt).porePpg;
+}
+
 function bitMarginPpg(state: TourState): number {
   return averagePpg(state.column.annulus) - trueLayerAt(state.truth.layers, state.holeDepthFt).porePpg;
 }
@@ -1143,6 +1148,13 @@ function coachKill(state: TourState, wellDead: boolean): void {
   }
   if (state.mode !== 'shutIn' || !kill || !sheet) return;
   if (kill.phase === 'check' && live.gpm <= 0 && live.shutInSettled && !wellDead) {
+    // Kill mud all round and the drillpipe heavy enough, yet both gauges
+    // read: the choke was shut on the pumps' friction pressure. That's
+    // trapped, not the formation: bleed it off, and it stays off.
+    if (stringMarginPpg(state) >= -k.trappedMarginPpg && live.kickInHoleBbl < 0.5) {
+      say(state.radio, t, 'toolpush', 'radio.trapped', 'warn', { psi: Math.round(live.sidppPsi) }, k.coachEverySeconds);
+      return;
+    }
     fillKillSheet(state, 0);
     state.kill = null;
     const next = state.killSheet as KillSheet | null;

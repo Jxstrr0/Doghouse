@@ -11,9 +11,17 @@ import type { Speed } from '../sim/clock';
 import type { Units } from '../ui/format';
 import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
 import type { GaugeId } from '../ui/view';
+import { createGuide, type GuideState } from './guide';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
 export type View = 'rig' | 'hole' | 'kill';
+
+/**
+ * The wells a tour can start on, in menu order: the guided first tour (where
+ * every new player starts) and the practice well.
+ */
+export const WELL_CHOICES = ['first', 'practice'] as const;
+export type WellChoice = (typeof WELL_CHOICES)[number];
 
 /** Fader positions, 0 (bottom) to 1 (top). */
 export type FaderPositions = Record<FaderId, number>;
@@ -25,17 +33,20 @@ export interface Settings {
   gauge: GaugeId;
   /** Volume sliders on the pause card: alarms, radio, machinery (0 off to 1 full). */
   sound: Volumes;
+  /** The well the next tour starts on (the pause card's Next well choice). */
+  well: WellChoice;
 }
 
 export interface Session {
   tour: TourState;
   faders: FaderPositions;
   settings: Settings;
+  /** The toolpush's guided moments, on the guided well only. */
+  guide: GuideState | null;
 }
 
 const TOUR_KEY = 'doghouse.tour.v1';
 const SETTINGS_KEY = 'doghouse.settings.v1';
-const WELL_ID = 'practice';
 
 const DEFAULT_SETTINGS: Settings = {
   units: 'oilfield',
@@ -43,6 +54,8 @@ const DEFAULT_SETTINGS: Settings = {
   view: 'rig',
   gauge: 'ecd',
   sound: { ...DEFAULT_VOLUMES },
+  // A new player starts on the guided first tour (plan v2).
+  well: 'first',
 };
 
 /** Kick's usual drilling settings, as fader positions on the starter rig. */
@@ -93,22 +106,22 @@ function newSeed(): string {
 }
 
 export function newTour(settings: Settings = loadSettings()): Session {
-  const tour = createTour(WELL_ID, newSeed());
-  return { tour, faders: startingFaders(tour), settings };
+  const tour = createTour(settings.well, newSeed());
+  return { tour, faders: startingFaders(tour), settings, guide: createGuide(tour) };
 }
 
 /** The saved session if there is one that still fits this version, or a new one. */
 export function loadSession(): Session {
   const settings = loadSettings();
-  const saved = read<{ tour: TourState; faders: FaderPositions }>(TOUR_KEY);
+  const saved = read<{ tour: TourState; faders: FaderPositions; guide?: GuideState | null }>(TOUR_KEY);
   if (saved && saved.tour?.version === TOUR_STATE_VERSION && saved.faders) {
-    return { tour: saved.tour, faders: saved.faders, settings };
+    return { tour: saved.tour, faders: saved.faders, settings, guide: saved.guide ?? createGuide(saved.tour) };
   }
   return newTour(settings);
 }
 
 export function saveSession(session: Session): void {
-  write(TOUR_KEY, { tour: session.tour, faders: session.faders });
+  write(TOUR_KEY, { tour: session.tour, faders: session.faders, guide: session.guide });
   write(SETTINGS_KEY, session.settings);
 }
 
@@ -120,7 +133,9 @@ function loadSettings(): Settings {
     const v = saved.sound?.[bus];
     if (typeof v === 'number' && v >= 0 && v <= 1) sound[bus] = v;
   }
-  return { ...DEFAULT_SETTINGS, ...saved, sound };
+  // A well that no longer exists (or junk) falls back to the guided tour.
+  const well = WELL_CHOICES.includes(saved.well as WellChoice) ? (saved.well as WellChoice) : DEFAULT_SETTINGS.well;
+  return { ...DEFAULT_SETTINGS, ...saved, sound, well };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

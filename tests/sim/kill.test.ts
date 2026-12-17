@@ -99,11 +99,19 @@ function stopAndRead(s: TourState, mudPpg: number): void {
 }
 
 /**
+ * If both gauges read after kill mud is round but the drillpipe is heavy
+ * enough, the toolpush calls it trapped pressure: bleed through the choke.
  * If the gauges still read a little after kill mud is round (the shut-in
  * reading was taken a touch early, say), the toolpush puts up a new kill
  * sheet: weight up to it and circulate once more, by the book.
  */
 function finishKill(s: TourState, still: Inputs): void {
+  // Trapped pressure (the choke shut on the pumps' friction): bleed it off.
+  if (s.kill?.phase === 'check' && s.radio.calls.some((c) => c.key === 'radio.trapped')) {
+    const mud = s.killSheet?.mixPpg ?? s.mud.ppg;
+    for (let i = 0; i < 20; i++) step(s, { ...still, mudTargetPpg: mud, chokeOpen: 0.1 }, 1);
+    stopAndRead(s, mud);
+  }
   for (let tries = 0; tries < 2 && s.kill?.phase !== 'dead'; tries++) {
     const sheet = s.killSheet;
     if (!sheet || s.kill) return;

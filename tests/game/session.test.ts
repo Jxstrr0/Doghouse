@@ -25,7 +25,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe('fader inputs', () => {
   it("start at Kick's usual drilling settings, rounded to sensible steps", () => {
     const session = newTour();
-    expect(inputsFrom(session)).toEqual({ wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 10.2, chokeOpen: 0 });
+    // A new player starts on the guided first tour, with its 9.5 ppg mud.
+    expect(inputsFrom(session)).toEqual({ wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0 });
     session.faders.pumps = 0.5004;
     session.faders.rotary = 1.2; // past the top: clamped
     const inputs = inputsFrom(session);
@@ -38,7 +39,7 @@ describe('saving', () => {
   it('works with no storage at all (private mode)', () => {
     vi.stubGlobal('localStorage', undefined);
     const session = loadSession();
-    expect(session.tour.wellId).toBe('practice');
+    expect(session.tour.wellId).toBe('first');
     expect(() => saveSession(session)).not.toThrow();
   });
 
@@ -58,11 +59,39 @@ describe('saving', () => {
 
   it('starts a new tour if the save is junk or from another version', () => {
     vi.stubGlobal('localStorage', fakeStorage({ 'doghouse.tour.v1': '{not json' }));
-    expect(loadSession().tour.holeDepthFt).toBe(450);
+    expect(loadSession().tour.holeDepthFt).toBe(1400); // the guided well's surface shoe
     vi.stubGlobal(
       'localStorage',
       fakeStorage({ 'doghouse.tour.v1': JSON.stringify({ tour: { version: 0 }, faders: {} }) }),
     );
     expect(loadSession().tour.version).toBe(TOUR_STATE_VERSION);
+  });
+});
+
+describe('the next well', () => {
+  it('starts new players on the guided tour, and keeps the choice from the pause card', () => {
+    const storage = fakeStorage();
+    vi.stubGlobal('localStorage', storage);
+    const first = newTour();
+    expect(first.tour.wellId).toBe('first');
+    expect(first.guide).toEqual({ seen: [], showing: null });
+    first.settings.well = 'practice';
+    saveSession(first);
+    const next = newTour();
+    expect(next.tour.wellId).toBe('practice');
+    expect(next.guide).toBeNull();
+  });
+
+  it('falls back to the guided tour if the saved choice is junk', () => {
+    vi.stubGlobal('localStorage', fakeStorage({ 'doghouse.settings.v1': JSON.stringify({ well: 'gone' }) }));
+    expect(newTour().tour.wellId).toBe('first');
+  });
+
+  it('saves the guide with the tour', () => {
+    vi.stubGlobal('localStorage', fakeStorage());
+    const session = newTour();
+    session.guide = { seen: ['connection'], showing: 'connection' };
+    saveSession(session);
+    expect(loadSession().guide).toEqual({ seen: ['connection'], showing: 'connection' });
   });
 });

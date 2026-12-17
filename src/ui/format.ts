@@ -107,14 +107,19 @@ export function radioValue(f: Formatter, name: string, value: number | string): 
   if (typeof value === 'string') return value;
   switch (name) {
     case 'depthFt':
+    case 'topFt':
+    case 'baseFt':
+    case 'newFt':
       return f.full(f.depth, value);
     case 'ppg':
     case 'kmw':
+    case 'forecast':
       return f.full(f.density, value);
     case 'bbl':
       return f.full(f.volume, value);
     case 'sidpp':
     case 'sicp':
+    case 'maasp':
       return f.full(f.pressure, value);
     case 'ftHr':
       return f.full(f.rate, value);

@@ -54,7 +54,7 @@
     "activeSystemBbl": 450
   },
   "gas": {
-    "about": "Gas units at the shakers. Background wanders between backgroundMin and backgroundMax. A connection with a thin overbalance brings a spike of connectionMin to connectionMax a bottoms-up later. Kick gas adds unitsPerKickBbl for each bbl it held at kickGasRefPsi as it leaves the hole, oil kicks unitsPerOilBbl, and both fade over decayMinutes.",
+    "about": "Gas units at the shakers. Background wanders between backgroundMin and backgroundMax. A connection with a thin overbalance brings a spike of connectionMin to connectionMax a bottoms-up later. Kick gas adds unitsPerKickBbl for each bbl it held at kickGasRefPsi as it leaves the hole, oil kicks unitsPerOilBbl, and both fade over decayMinutes. When the mud's overbalance on the rock at the bit (true pore pressure, any rock) is thinner than creepMarginPpg, background gas creeps up by as much as creepUnits, following over about creepMinutes: one way a hidden transition zone shows itself. Connection gas reads the same overbalance as well as the open sands'.",
     "backgroundMin": 5,
     "backgroundMax": 20,
     "connectionGasMarginPpg": 0.3,
@@ -64,7 +64,10 @@
     "decayMinutes": 6,
     "backgroundStep": 1.5,
     "kickGasRefPsi": 2000,
-    "unitsPerOilBbl": 15
+    "unitsPerOilBbl": 15,
+    "creepMarginPpg": 0.6,
+    "creepUnits": 80,
+    "creepMinutes": 20
   },
   "pit": {
     "about": "Without electronic sensors the pit gauge reads every readEverySeconds.",
@@ -72,7 +75,7 @@
     "flowCheckFlowPct": 1
   },
   "temperature": {
-    "surfaceF": 48
+    "surfaceF": 50
   },
   "money": {
     "about": "Rig day rate by rig, in dollars per day.",

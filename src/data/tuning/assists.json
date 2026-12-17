@@ -1,0 +1,17 @@
+{
+  "about": "What each assist changes (plan v2.1, Assists), read by the sim through src/sim/assists.ts. Each one scales a tuning value the sim already reads; none touches the incident rolls.",
+  "earlyCalls": {
+    "about": "The crew calls a pit gain and gas at callShare of the usual thresholds (drilling.json calls), and the bit sooner: at bitPct life left instead of 25%.",
+    "callShare": 0.6,
+    "bitPct": 35
+  },
+  "slowerKicks": {
+    "about": "Influx rate times influxFactor.",
+    "influxFactor": 0.5
+  },
+  "killCoach": {
+    "about": "The toolpush checks the kill everyFactor as often (well.json kill.coachEverySeconds) and calls drift past toleranceFactor of the usual tolerance.",
+    "everyFactor": 0.5,
+    "toleranceFactor": 0.5
+  }
+}

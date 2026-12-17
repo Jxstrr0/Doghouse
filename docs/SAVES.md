@@ -62,6 +62,7 @@ like.
 | 5 | 0.2.0.0 | The first save players could keep. |
 | 6 | 0.5.0.0 | The tour carries its well plan (`tour.plan`: contract, bit, casing points, par, rate, budget). A version 5 tour gets the well's default plan on the bit it was already running, and keeps the budget its well copy had. |
 | 7 | 0.5.0.0 | The tour logs its depth every 15 game minutes and when the well ends (`tour.log`), for the well report's drilling curve. A version 6 tour starts with an empty log, so its report draws only the part played after the update. |
+| 8 | 0.6.0.0 | The career: a save holds the career it belongs to (`career`, null for free play). The tour carries the rig's kit (`tour.kit`), the assists (`tour.assists`, `tour.assistedEver`), the gas readout (`gas.shownUnits`, which lags without a gas detector) and the Auto flow check's flag (`flowCheck.thenConnection`). A version 7 tour was free play: it gets the free-play rig's kit (pit sensors and a gas detector), no assists and no career, so it plays on exactly as before. |
 
 ## Save safety
 

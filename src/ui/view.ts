@@ -7,7 +7,7 @@ import alarmTuning from '../data/tuning/alarms.json';
 import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
 import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
-import { NO_MARGIN, budgetLeft, gasUnits, getWell, holePct, type TourState } from '../sim/tour';
+import { NO_MARGIN, budgetLeft, getWell, holePct, shownGasUnits, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
@@ -225,7 +225,7 @@ function modeKey(state: TourState): StringKey {
 
 function gaugeViews(state: TourState, f: Formatter, lampLevels: Record<LampId, LampLevel>): Record<GaugeId, GaugeView> {
   const live = state.live;
-  const gas = gasUnits(state);
+  const gas = shownGasUnits(state);
   const pit = state.pit.shownBbl;
   const pitLevel = worst(lampLevels.kick, lampLevels.loss);
   const ecdLevel = forecastVerdict(state) === 'help.verdict.safe' ? 'off' : forecastVerdict(state) === 'help.verdict.thin' ? 'warn' : 'danger';

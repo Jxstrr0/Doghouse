@@ -7,7 +7,8 @@
 // the slots back after the same hold as a backup file. Every slot in a copy
 // goes through the save code's own checks before anything is replaced.
 
-import { t, tDynamic } from '../data/strings';
+import { t } from '../data/strings';
+import { wellName } from '../game/wellname';
 import { decodeSaveCode, SaveCodeError } from '../game/save/code';
 import type { SaveData } from '../game/save/migrations';
 import { readCloudCopy, showCloudCode, type Cloud } from '../game/save/cloud';
@@ -90,7 +91,7 @@ export function createCloudControls(
         .map(({ slot, save }) =>
           t('backup.fileSlot', {
             n: slot,
-            well: tDynamic(`well.${save.tour.wellId}`),
+            well: wellName(save.well),
             depth: `${fmt.depth.value(save.tour.holeDepthFt)} ${fmt.depth.unit}`,
           }),
         )

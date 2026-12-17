@@ -43,6 +43,8 @@ export interface Session {
   settings: Settings;
   /** The toolpush's guided moments, on the guided well only. */
   guide: GuideState | null;
+  /** Set for a test scene (src/game/scenes.ts): nothing is saved. */
+  scene?: string;
 }
 
 const TOUR_KEY = 'doghouse.tour.v1';
@@ -98,6 +100,19 @@ export function faderSteps(session: Session): Record<FaderId, number> {
   };
 }
 
+/** Fader positions that give these inputs on the tour's rig (the reverse of inputsFrom). */
+export function positionsFor(tour: TourState, inputs: Inputs): FaderPositions {
+  const rig = RIGS[getWell(tour.wellId).rig];
+  const at = (value: number, range: [number, number]): number => Math.min(1, Math.max(0, toPosition(value, range)));
+  return {
+    wob: at(inputs.wobKlb, rig.wobKlb),
+    rotary: at(inputs.rpm, rig.rpm),
+    pumps: at(inputs.gpm, rig.gpm),
+    mud: at(inputs.mudTargetPpg, rig.mudPpg),
+    choke: inputs.chokeOpen,
+  };
+}
+
 /** A fresh seed for a new well. Randomness for seeds lives here, never in the sim. */
 function newSeed(): string {
   const bytes = new Uint32Array(2);
@@ -121,11 +136,12 @@ export function loadSession(): Session {
 }
 
 export function saveSession(session: Session): void {
+  if (session.scene) return; // a test scene never touches the player's save
   write(TOUR_KEY, { tour: session.tour, faders: session.faders, guide: session.guide });
   write(SETTINGS_KEY, session.settings);
 }
 
-function loadSettings(): Settings {
+export function loadSettings(): Settings {
   const saved = read<Partial<Settings>>(SETTINGS_KEY) ?? {};
   // Settings saved before a slider existed take its default; junk becomes the default too.
   const sound = { ...DEFAULT_VOLUMES };

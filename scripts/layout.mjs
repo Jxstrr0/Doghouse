@@ -54,6 +54,8 @@ const TEXT_SIZES = [
  * check to the part of the page that is on top (an open card covers the rest).
  * `layer` names a pop-up that is meant to sit over the screen: its text is not
  * compared with the text it covers. `units` picks the units switch first.
+ * `query` adds to the address: `?scene=` opens a set moment of the guided
+ * tour (src/game/scenes.ts), for screens that take minutes of play to reach.
  */
 const SCENES = [
   { name: 'cab, rig view', open: async () => {} },
@@ -69,6 +71,15 @@ const SCENES = [
     units: 'metric',
     open: async (page) => page.waitForSelector('.guide:not([hidden])', { timeout: 20000 }),
   },
+  { name: 'mid-kill', query: '?scene=kill', open: async () => {} },
+  { name: 'mid-kill, metric', query: '?scene=kill', units: 'metric', open: async () => {} },
+  {
+    name: 'kill sheet open',
+    query: '?scene=killSheet',
+    layer: '.kill-sheet',
+    open: async (page) => page.click('.cab__killview'),
+  },
+  { name: 'end of well', query: '?scene=done', root: '.overlay:not(.overlay--cover)', open: async () => {} },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
   {
@@ -249,7 +260,7 @@ async function main() {
           localStorage.setItem('doghouse.analytics', 'off');
           if (units) localStorage.setItem('doghouse.settings.v1', JSON.stringify({ units }));
         }, scene.units ?? null);
-        await page.goto(URL);
+        await page.goto(URL + (scene.query ?? ''));
         await page.waitForSelector('.screen');
         await page.evaluate(() => document.fonts.ready);
         await page.waitForTimeout(400); // a few frames, so every readout has its words

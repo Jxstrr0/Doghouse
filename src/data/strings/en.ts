@@ -275,6 +275,9 @@ export const en = {
   'rock.coal': 'coal',
 
   // Pause and settings
+  'update.ready': 'New version ready.',
+  'update.reload': 'Reload',
+  'update.later': 'Later',
   'pause.title': 'Paused',
   'pause.note': 'The gauges stay covered while paused.',
   'pause.resume': 'Resume',

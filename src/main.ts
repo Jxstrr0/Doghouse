@@ -19,6 +19,9 @@
 // A new tour on any well but the guided one opens on the plan screen
 // (src/ui/plan.ts): the clock waits until the player taps Spud.
 //
+// Offline (src/pwa/): a service worker keeps the game for play with no
+// signal; a new version waits for the player's Reload on a small bar.
+//
 // Saves (docs/SAVES.md): the tour being played is written to localStorage
 // every few seconds and when the page hides; its save slot in IndexedDB is
 // written at each connection, lamp change, pause and hide. If another tab
@@ -64,6 +67,7 @@ import { t } from './data/strings';
 import type { SaveData } from './game/save/migrations';
 import { sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
+import { registerServiceWorker } from './pwa/register';
 import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createScreen } from './ui/screen';
@@ -289,6 +293,8 @@ async function boot(): Promise<void> {
   app.classList.remove('boot');
   app.replaceChildren(screen.root);
   count('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
+  // Offline play and the New version bar (src/pwa/), on the built game only.
+  registerServiceWorker();
   if (!paused && !session.planning) noteStarted('new');
 
   // Pause the moment the page is hidden, and save.

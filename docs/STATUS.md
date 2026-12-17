@@ -100,6 +100,28 @@ How the 3D rig is built and lit is in `docs/RIG.md`.
 - [ ] Frame rate on a real 2021 mid-range Android (the plan's target phone):
       needs Kelbo's phone with `?perf=1`
 
+## Milestone 5: plan and report (done, 0.5.0.0)
+
+How the money works is in `docs/ECONOMY.md`.
+
+- [x] The economy sheet (`src/data/tuning/economy.json`): rig time, par,
+      daywork, footage and turnkey, starting money, reputation
+- [x] The plan rides on the tour (save version 6): contract, bit, casing
+      points, par time, rate and budget; par walked foot by foot with the
+      sim's own drilling formula
+- [x] Kick tolerance for each casing section, from the forecast
+- [x] The plan screen before spud: presets, the mud window with the
+      forecast's possible error and the possible transition zone, a casing
+      marker to drag, bit and contract cards, par time, budget,
+      consumables, fee and estimated profit; the guided first tour skips it
+- [x] What a well pays (`settle`), for a well handed over, lost or unfinished
+- [x] The end-of-well report: profit, the money rows, reputation and why,
+      graded kicks, and the drilling curve against par (save version 7 keeps
+      the drilling log)
+- [x] The share card: the report as a picture to send or save
+- [ ] Mud system choice on the plan screen (oil-based mud's gas in solution
+      isn't in the sim yet)
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
@@ -107,8 +129,7 @@ and the newcomer catches a kick by their second tour.
 
 **Esker Plains to release quality**
 
-5. Plan and report screens.
-6. Career v1 on Esker Plains, with the balance bot.
+6. Career v1 and safety on Esker Plains, with the balance bot.
 7. Audio pass 1 and the Supporter slice.
 
 **The wider world**: 8 Coldspring Foothills, 9 full 3D cab, 10 Fireweed

@@ -282,3 +282,29 @@ export function differentialStickingRisk(reading: OpenHoleReading, stillMinutes:
   if (stillMinutes <= limit) return false;
   return reading.layers.some((r) => r.layer.permeable && r.overbalancePsi > overbalancePsi);
 }
+
+/** Open area of the choke, sq in, for an opening from 0 (shut) to 1 (wide open). */
+export function chokeAreaSqIn(opening: number): number {
+  const c = tuning.choke;
+  const x = Math.min(1, Math.max(0, opening));
+  return c.maxAreaSqIn * Math.pow(x, c.curve);
+}
+
+/**
+ * Back-pressure the choke holds, psi (plan v2, the nozzle formula):
+ *   P = MW x Q^2 / (12031 x A^2)
+ * Q in gpm through it, A its open area in sq in. A shut choke holds anything.
+ */
+export function chokePsi(ppg: number, gpm: number, opening: number): number {
+  if (gpm <= 0) return 0;
+  const a = chokeAreaSqIn(opening);
+  if (a <= 0) return Infinity;
+  return (ppg * gpm * gpm) / (tuning.choke.constant * a * a);
+}
+
+/** The same formula turned round: how much the choke passes, gpm, at a pressure. */
+export function chokeGpm(psi: number, ppg: number, opening: number): number {
+  const a = chokeAreaSqIn(opening);
+  if (psi <= 0 || a <= 0 || ppg <= 0) return 0;
+  return a * Math.sqrt((tuning.choke.constant * psi) / ppg);
+}

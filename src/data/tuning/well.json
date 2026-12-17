@@ -37,5 +37,26 @@
     "about": "Differential sticking risk starts when the pipe sits still longer than stillMinutes with more than overbalancePsi against open permeable rock.",
     "overbalancePsi": 1500,
     "stillMinutes": 2
+  },
+  "fluids": {
+    "about": "Densities of what can be in the hole, ppg. Gas is held at one density (about 0.1 psi per ft, a typical gas gradient) while its volume follows absolute pressure x volume = constant (Boyle's law); atmosphericPsi turns gauge pressure into absolute.",
+    "gasPpg": 1.9,
+    "oilPpg": 6.5,
+    "waterPpg": 8.9,
+    "atmosphericPsi": 14.7
+  },
+  "column": {
+    "about": "The fluid column (plan v2): the string and the annulus are stacks of slugs. Neighbouring mud slugs closer than mergePpg are blended into one, and the stack never holds more than maxSlugs (the two closest are blended). Shut in, the closed well is slightly springy: each bbl squeezed in raises the pressure by 1 / (liquidCompressibilityPerPsi x liquid bbl in the hole). Gas migrates up through still mud at gasMigrationFtPerHour.",
+    "mergePpg": 0.02,
+    "maxSlugs": 40,
+    "liquidCompressibilityPerPsi": 1e-05,
+    "gasMigrationFtPerHour": 1000,
+    "maxSurfacePsi": 20000
+  },
+  "choke": {
+    "about": "Choke back-pressure (plan v2) = density x Q^2 / (constant x A^2), the nozzle formula, with Q in gpm and A the open area in sq in. A = maxAreaSqIn x opening^curve, so the fader is fine near closed, where kills are run.",
+    "constant": 12031,
+    "maxAreaSqIn": 2.0,
+    "curve": 2
   }
 }

@@ -13,11 +13,11 @@
     "stepFt": 10
   },
   "contracts": {
-    "about": "What Sundog is paid (plan v2, Contracts). Daywork: the operator pays rig time at the rig rate, which is Sundog's own rig cost marked up by dayworkMarkup, and pays the consumables against a budget of par cost plus dayworkBudgetSlack; the bonus is bonusShare of the fee when the well reaches TD under budget with no lost-time incident. Footage: a price per foot set so a par well earns footageMargin of the fee; Sundog pays everything. Turnkey: par cost plus turnkeyMarkup for the finished well, paid only at handover; Sundog pays everything. A lost well pays nothing on footage or turnkey; on daywork the hours are still paid, without the bonus.",
+    "about": "What Sundog is paid (plan v2, Contracts). Daywork: the operator pays rig time at the rig rate, which is Sundog's own rig cost marked up by dayworkMarkup, and pays the consumables against a budget of par cost plus dayworkBudgetSlack; the bonus is bonusShare of the fee when the well reaches TD under budget with no lost-time incident. Footage: a price per foot set so a par well pays par cost plus footageMarkup; Sundog pays everything. The markups put the contracts in order of risk: daywork earns least and is safest, turnkey earns most and pays nothing for a lost well. Turnkey: par cost plus turnkeyMarkup for the finished well, paid only at handover; Sundog pays everything. A lost well pays nothing on footage or turnkey; on daywork the hours are still paid, without the bonus.",
     "dayworkMarkup": 0.25,
     "dayworkBudgetSlack": 0.2,
     "bonusShare": 0.1,
-    "footageMargin": 0.25,
+    "footageMarkup": 0.25,
     "turnkeyMarkup": 0.3
   },
   "kickTolerance": {

@@ -36,6 +36,8 @@ import { createSlotControls } from './slots';
 import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
+import type { PlanChoices } from '../sim/plan';
+import { createPlanScreen } from './plan';
 
 export interface ScreenHooks {
   /** The player paused, or asked to resume. */
@@ -58,6 +60,8 @@ export interface ScreenHooks {
   onSlot: (slot: SlotNo) => void;
   /** Another tab saved this tour since: load that newer save here. */
   onReloadSave: () => void;
+  /** Spud: start the tour on the plan screen's choices. */
+  onSpud: (choices: PlanChoices) => void;
 }
 
 export interface Screen {
@@ -405,6 +409,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // The end-of-well report covers the cab once the well is handed over or lost.
   const report = createReport({ onAgain: () => hooks.onRestart() });
 
+  // The plan screen covers the cab before spud; the pause card opens over it from Menu.
+  const plan = createPlanScreen({ onSpud: hooks.onSpud, onMenu: () => hooks.onPause(true) });
+
   // The kill sheet opens over the top of the panel, under the cab window.
   const panel = el('div', { class: 'panel' }, [cab.sheet, lampRow, guideBox, radioBox, gaugesBox, faderRow, actionBar]);
 
@@ -421,6 +428,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     readouts,
     cab.root,
     panel,
+    plan.root,
     pauseOverlay,
     report.root,
   ]);
@@ -546,7 +554,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setText(pauseClock, t('pause.clock', { clock: view.clock, mode: view.mode }));
       }
       setData(root, 'paused', paused ? 'true' : 'false');
-      setAttr(panel, 'inert', paused ? '' : null);
+      const planning = !!session.planning;
+      plan.show(session, planning && !paused);
+      setAttr(panel, 'inert', paused || planning ? '' : null);
       if (paused && !wasPaused) resume.focus();
       wasPaused = paused;
       for (const b of wellChoices) setAttr(b, 'aria-pressed', b.dataset.well === settings.well ? 'true' : 'false');

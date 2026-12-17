@@ -1,0 +1,54 @@
+// The plan screen's words and numbers: what the cards, sections and the
+// "at par" table say for a plan, in either units.
+
+import { describe, expect, it } from 'vitest';
+import { WELLS } from '../../src/sim/data';
+import { defaultChoices, makePlan, parProfit } from '../../src/sim/plan';
+import { formatter } from '../../src/ui/format';
+import { planView } from '../../src/ui/planview';
+
+const practice = WELLS.practice!;
+const first = WELLS.first!;
+
+describe('the plan screen', () => {
+  it('shows the default plan: casing, two sections, both bits and every contract', () => {
+    const v = planView(practice, defaultChoices(practice), 'oilfield');
+    expect(v.presets).toEqual({ default: true, noCasing: false });
+    expect(v.marker.ft).toBe(2950);
+    expect(v.marker.short).toBe('2,950 ft');
+    expect(v.sections.map((s) => s.level)).toEqual(['warn', 'ok']);
+    expect(v.bits.map((b) => [b.id, b.picked])).toEqual([
+      ['pdc', true],
+      ['tricone', false],
+    ]);
+    expect(v.contracts.map((c) => c.id)).toEqual(['daywork', 'footage', 'turnkey']);
+    expect(v.rows).toHaveLength(5);
+    const profit = parProfit(practice, makePlan(practice, defaultChoices(practice)));
+    expect(v.rows[4]?.[1]).toBe(formatter('oilfield').money(profit));
+    expect(v.profitLow).toBe(false);
+  });
+
+  it('shows a section that cannot take a kick in red, and the marker waiting to be placed', () => {
+    const v = planView(practice, { ...defaultChoices(practice), casingPoints: [] }, 'oilfield');
+    expect(v.presets).toEqual({ default: false, noCasing: true });
+    expect(v.sections).toHaveLength(1);
+    expect(v.sections[0]?.level).toBe('danger');
+    expect(v.marker.ft).toBeNull();
+    expect(v.marker.restFt).toBe(2950);
+    expect(v.marker.short).toBe('Add casing');
+  });
+
+  it('says who pays for bits, mud and casing, and prices footage per metre in metric', () => {
+    const day = planView(practice, defaultChoices(practice), 'oilfield');
+    expect(day.rows[2]?.[1]).toMatch(/the operator pays$/);
+    const foot = planView(practice, { ...defaultChoices(practice), contract: 'footage' }, 'metric');
+    expect(foot.rows[2]?.[1]).toMatch(/Sundog pays$/);
+    expect(foot.rows[3]?.[1]).toMatch(/\/m, /);
+    expect(foot.marker.short).toBe('899 m');
+  });
+
+  it('offers the guided well on daywork only', () => {
+    const v = planView(first, defaultChoices(first), 'oilfield');
+    expect(v.contracts.map((c) => c.id)).toEqual(['daywork']);
+  });
+});

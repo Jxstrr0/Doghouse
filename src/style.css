@@ -1642,3 +1642,194 @@ button {
   background: var(--cab-2);
   font-size: 0.9rem;
 }
+
+/* --- Plan screen, before spud (src/ui/plan.ts) ----------------------------------- */
+.plan__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plan__menu {
+  padding: 0 16px;
+}
+
+.plan__well {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* The chart leaves room above and below for the marker handle at either end. */
+.plan__chart {
+  position: relative;
+  padding-block: 24px;
+}
+
+.plan__plot {
+  position: relative;
+  height: 240px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--cab-0);
+  cursor: pointer;
+}
+
+.plan__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The forecast's possible error: a pale edge either side of each line. */
+.plan__err {
+  fill: var(--text);
+  opacity: 0.14;
+}
+
+.plan__zone {
+  fill: var(--warn);
+  opacity: 0.18;
+  stroke: var(--warn);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan__mud {
+  fill: none;
+  stroke: var(--derrick);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan__label {
+  position: absolute;
+  left: 16%;
+  max-width: 50%;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(11, 18, 27, 0.8);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.plan__label--zone {
+  color: var(--warn);
+}
+
+/* The casing marker's handle: a 44 px pill on the right, centred on its line. */
+.plan__handle {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  min-height: var(--tap);
+  min-width: var(--tap);
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
+  border-radius: 22px;
+  border: 2px solid var(--text);
+  background: var(--cab-3);
+  font-size: 0.8rem;
+  font-weight: 700;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.plan__handle[data-state='none'] {
+  border-style: dashed;
+  color: var(--text-dim);
+}
+
+.plan__handle:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.plan__legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.plan__legend li::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 4px;
+  vertical-align: -0.05em;
+  border-radius: 2px;
+}
+
+.plan__legend [data-swatch='window']::before { background: rgba(232, 238, 245, 0.35); }
+.plan__legend [data-swatch='kick']::before { background: var(--warn); }
+.plan__legend [data-swatch='loss']::before { background: var(--danger); }
+
+.plan__casing {
+  margin: 0;
+  font-weight: 600;
+}
+
+.plan__sections {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.plan__section[data-level='warn'] { color: var(--warn); }
+.plan__section[data-level='danger'] { color: var(--danger); }
+
+.plan__warn {
+  display: block;
+  color: var(--danger);
+}
+
+/* Bit and contract cards: title with the tick, a trade-off line, a figure.
+   The card not picked keeps full colour, so it never looks switched off. */
+.plan-card {
+  display: grid;
+  gap: 2px;
+  padding-block: 8px;
+}
+
+.plan-card[aria-pressed='true']::after {
+  content: none;
+}
+
+.plan-card[aria-pressed='true'] .plan-card__title::after {
+  content: ' ✓';
+}
+
+.plan-card__title {
+  font-weight: 700;
+}
+
+.plan-card__note {
+  font-size: 0.85rem;
+}
+
+.plan-card__figure {
+  font-size: 0.85rem;
+  color: var(--derrick);
+}
+
+.summary dd[data-low='true'] {
+  color: var(--danger);
+}
+
+/* A card's title takes focus when the card opens (for screen readers); no ring for that. */
+.overlay__title[tabindex='-1']:focus {
+  outline: none;
+}

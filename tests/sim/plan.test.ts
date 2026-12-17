@@ -80,10 +80,10 @@ describe('contracts and budgets', () => {
     expect(p.budget).toBeCloseTo(p.parCost * (1 + economy.contracts.dayworkBudgetSlack), -1);
   });
 
-  it('sets the footage price so a par well earns 25% of the fee (plan v2)', () => {
+  it('sets the footage price so a par well pays par cost plus 25% (plan v2)', () => {
     const p = plan('footage');
     const fee = p.rate * (practice.tdFt - practice.startDepthFt);
-    expect((fee - p.parCost) / fee).toBeCloseTo(economy.contracts.footageMargin, 3);
+    expect(fee / p.parCost - 1).toBeCloseTo(economy.contracts.footageMarkup, 3);
     expect(parProfit(practice, p)).toBeCloseTo(fee - p.parCost, -1);
   });
 
@@ -95,6 +95,12 @@ describe('contracts and budgets', () => {
 
   it('makes every contract pay on a par well', () => {
     for (const c of ['daywork', 'footage', 'turnkey'] as const) expect(parProfit(practice, plan(c))).toBeGreaterThan(0);
+  });
+
+  it('pays more for more risk: daywork least, turnkey most', () => {
+    const [day, foot, turn] = (['daywork', 'footage', 'turnkey'] as const).map((c) => parProfit(practice, plan(c)));
+    expect(day).toBeLessThan(foot as number);
+    expect(foot).toBeLessThan(turn as number);
   });
 });
 

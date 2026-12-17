@@ -282,7 +282,7 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
       budget = cost * (1 + (well.budgetSlack ?? c.dayworkBudgetSlack));
       break;
     case 'footage':
-      budget = cost / (1 - c.footageMargin);
+      budget = cost * (1 + c.footageMarkup);
       rate = budget / footageFt;
       break;
     case 'turnkey':

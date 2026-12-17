@@ -7,6 +7,7 @@
 
 import { forgetSavedWells, RIGS, useSavedWell } from '../sim/data';
 import { createTour, getWell, type Inputs, type TourState } from '../sim/tour';
+import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
 import type { Speed } from '../sim/clock';
 import type { Units } from '../ui/format';
@@ -50,6 +51,11 @@ export interface Session {
   guide: GuideState | null;
   /** Set for a test scene (src/game/scenes.ts): nothing is saved. */
   scene?: string;
+  /**
+   * True while the plan screen is up, before spud: the clock doesn't run.
+   * Not saved; a tour that hasn't started yet opens on the plan screen again.
+   */
+  planning?: boolean;
 }
 
 /** The tour being played: written on every autosave (localStorage finishes before the page closes). */
@@ -132,7 +138,28 @@ function newSeed(): string {
 export function newTour(settings: Settings = loadSettings()): Session {
   forgetSavedWells(); // a new tour runs on today's well files
   const tour = createTour(settings.well, newSeed());
-  return { tour, faders: startingFaders(tour), settings, guide: createGuide(tour) };
+  const guide = createGuide(tour);
+  return { tour, faders: startingFaders(tour), settings, guide, planning: needsPlan(tour, guide) };
+}
+
+/**
+ * A tour opens on the plan screen until it starts. The guided first tour
+ * skips it: the toolpush has already planned that well, so a new player is
+ * drilling straight away.
+ */
+function needsPlan(tour: TourState, guide: GuideState | null): boolean {
+  return guide === null && tour.seconds === 0;
+}
+
+/**
+ * Spud: the tour starts again on the player's plan, from the same seed, so
+ * the rock is the same rock the plan screen was showing the forecast for.
+ */
+export function spud(session: Session, choices: PlanChoices): void {
+  const { wellId, seed } = session.tour;
+  session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices));
+  session.faders = startingFaders(session.tour);
+  session.planning = false;
 }
 
 /** The saved session if there is one that still fits this version, or a new one. */
@@ -189,7 +216,8 @@ export function toSave(session: Session): SaveData {
 /** A session from a loaded save: the tour runs on the save's own copy of its well. */
 export function sessionFromSave(save: SaveData, settings: Settings): Session {
   useSavedWell(save.well);
-  return { tour: save.tour, faders: save.faders, settings, guide: save.guide ?? createGuide(save.tour) };
+  const guide = save.guide ?? createGuide(save.tour);
+  return { tour: save.tour, faders: save.faders, settings, guide, planning: needsPlan(save.tour, guide) };
 }
 
 export function saveSession(session: Session): void {

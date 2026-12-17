@@ -11,6 +11,14 @@ budget from those choices, and the plan rides on the tour as `tour.plan`
 (save version 6). A well file lists the contracts it offers (`contracts`,
 daywork if it says nothing).
 
+The **plan screen** (`src/ui/plan.ts`, words and numbers in
+`src/ui/planview.ts`) opens a new tour on any well but the guided first
+tour, before the clock starts. It shows the mud window with the forecast's
+possible error and any possible transition zone, a casing marker to drag,
+each section's mud and kick tolerance, bit and contract cards, and the par
+numbers. Spud starts the tour again from the same seed on the chosen plan,
+so the rock is the same rock the forecast described.
+
 ## Rig time
 
 Sundog's own cost of running the rig is the day rate in `rigs.json`, per game
@@ -32,11 +40,12 @@ gives depth against hours, for the well report's "you against par" line.
 | Contract | Sundog is paid | Who pays bits, mud and casing | Lost well |
 | --- | --- | --- | --- |
 | Daywork | each hour at the rig cost + 25%, plus a 10% bonus at TD under budget | the operator, against a budget of par cost + 20% | hours still paid, no bonus |
-| Footage | a price per foot, set so a par well makes 25% | Sundog | nothing |
+| Footage | a price per foot, set so a par well pays par cost + 25% | Sundog | nothing |
 | Turnkey | par cost + 30%, once, at handover | Sundog | nothing |
 
-Daywork is the safe one; footage and turnkey pay for speed and punish
-trouble. Every contract makes money on a par well (a test checks it).
+Daywork is the safe one and earns least; turnkey earns most and pays nothing
+for a lost well; footage sits between. Footage and turnkey pay for speed and
+punish trouble. Every contract makes money on a par well (a test checks it).
 
 The guided first well's budget is twice par (`budgetSlack`), so the COST lamp
 stays dark while a new driller learns.

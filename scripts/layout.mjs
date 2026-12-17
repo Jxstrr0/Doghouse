@@ -53,7 +53,8 @@ const TEXT_SIZES = [
  * tour loaded and does the taps that bring the screen up. `root` limits the
  * check to the part of the page that is on top (an open card covers the rest).
  * `layer` names a pop-up that is meant to sit over the screen: its text is not
- * compared with the text it covers. `units` picks the units switch first.
+ * compared with the text it covers. `units` picks the units switch first;
+ * `well` starts the tour on that well (any but the guided one opens the plan screen).
  * `query` adds to the address: `?scene=` opens a set moment of the guided
  * tour (src/game/scenes.ts), for screens that take minutes of play to reach.
  */
@@ -89,7 +90,16 @@ const SCENES = [
     },
   },
   { name: 'radio log open', layer: '.radio-log', open: async (page) => page.click('.radio') },
-  { name: 'pause card', root: '.overlay--cover', open: async (page) => page.click('.icon-button') },
+  { name: 'pause card', root: '.overlay--cover:not([hidden])', open: async (page) => page.click('.icon-button') },
+  // The plan screen opens a new tour on any well but the guided one.
+  { name: 'plan screen', well: 'practice', root: '.plan', open: async () => {} },
+  { name: 'plan screen, metric', well: 'practice', units: 'metric', root: '.plan', open: async () => {} },
+  {
+    name: 'plan screen, no casing',
+    well: 'practice',
+    root: '.plan',
+    open: async (page) => page.locator('.plan button', { hasText: 'No casing' }).click(),
+  },
 ];
 
 async function gaugePage(page, index) {
@@ -256,10 +266,10 @@ async function main() {
         await cdp.send('Page.setFontSizes', { fontSizes: { standard: Math.round(16 * scale), fixed: Math.round(13 * scale) } });
         // Each scene gets a new, empty browser profile, so a fresh tour loads.
         // Play counts off, and the chosen units.
-        await page.addInitScript((units) => {
+        await page.addInitScript((settings) => {
           localStorage.setItem('doghouse.analytics', 'off');
-          if (units) localStorage.setItem('doghouse.settings.v1', JSON.stringify({ units }));
-        }, scene.units ?? null);
+          if (Object.keys(settings).length) localStorage.setItem('doghouse.settings.v1', JSON.stringify(settings));
+        }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}) });
         await page.goto(URL + (scene.query ?? ''));
         await page.waitForSelector('.screen');
         await page.evaluate(() => document.fonts.ready);

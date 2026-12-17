@@ -2,8 +2,8 @@
 // the game, whatever localStorage holds.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inputsFrom, loadSession, newTour, saveSession } from '../../src/game/session';
-import { TOUR_STATE_VERSION } from '../../src/sim/tour';
+import { inputsFrom, loadSession, loadSettings, newTour, saveSession, sessionFromSave, spud, toSave } from '../../src/game/session';
+import { step, TOUR_STATE_VERSION } from '../../src/sim/tour';
 
 /** A stand-in for localStorage, as a plain map. */
 function fakeStorage(initial: Record<string, string> = {}): Storage {
@@ -93,5 +93,33 @@ describe('the next well', () => {
     session.guide = { seen: ['connection'], showing: 'connection' };
     saveSession(session);
     expect(loadSession().guide).toEqual({ seen: ['connection'], showing: 'connection' });
+  });
+});
+
+describe('the plan screen', () => {
+  const practice = () => newTour({ ...loadSettings(), well: 'practice' });
+
+  it('opens a new tour on the plan screen, except on the guided first tour', () => {
+    expect(practice().planning).toBe(true);
+    expect(newTour({ ...loadSettings(), well: 'first' }).planning).toBe(false);
+  });
+
+  it('spuds on the player\u2019s plan, on the same well and the same rock', () => {
+    const session = practice();
+    const { seed, truth } = session.tour;
+    spud(session, { contract: 'turnkey', bit: 'tricone', casingPoints: [2400] });
+    expect(session.planning).toBe(false);
+    expect(session.tour.seed).toBe(seed);
+    expect(session.tour.truth).toEqual(truth);
+    expect(session.tour.plan).toMatchObject({ contract: 'turnkey', bit: 'tricone', casingPoints: [2400] });
+    expect(session.tour.bit.type).toBe('tricone');
+  });
+
+  it('opens the plan screen again for a saved tour that never started, and not for one under way', () => {
+    const session = practice();
+    expect(sessionFromSave(toSave(session), session.settings).planning).toBe(true);
+    spud(session, { contract: 'daywork', bit: 'pdc', casingPoints: [] });
+    step(session.tour, inputsFrom(session), 1);
+    expect(sessionFromSave(toSave(session), session.settings).planning).toBe(false);
   });
 });

@@ -54,6 +54,8 @@ export interface Formatter {
   weight: Measure;
   temperature: Measure;
   money: (dollars: number) => string;
+  /** A price per length of hole: a footage rate, "$91/ft" or "$299/m". */
+  moneyPerDepth: (dollarsPerFt: number) => string;
   /** Value and unit together, for helper and radio lines. */
   full: (m: Measure, x: number) => string;
 }
@@ -94,6 +96,7 @@ export function formatter(units: Units): Formatter {
       ? { value: (f) => num(((f - 32) * 5) / 9), unit: '°C' }
       : { value: (f) => num(f), unit: '°F' },
     money,
+    moneyPerDepth: (perFt) => (metric ? `${money(perFt / M_PER_FT)}/m` : `${money(perFt)}/ft`),
     full,
   };
 }

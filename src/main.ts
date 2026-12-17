@@ -16,6 +16,9 @@
 // Anonymous play counts (src/game/analytics.ts) note when the game is ready,
 // when a tour starts and when one is handed over: numbers only, never a save.
 //
+// A new tour on any well but the guided one opens on the plan screen
+// (src/ui/plan.ts): the clock waits until the player taps Spud.
+//
 // Saves (docs/SAVES.md): the tour being played is written to localStorage
 // every few seconds and when the page hides; its save slot in IndexedDB is
 // written at each connection, lamp change, pause and hide. If another tab
@@ -35,6 +38,7 @@ import {
   saveSession,
   sessionFromSave,
   setActiveSlot,
+  spud,
   toSave,
   TOUR_KEY,
   type Session,
@@ -62,6 +66,7 @@ import { dueGuide, showGuide } from './game/guide';
 import { createScreen } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
 import type { Stage } from './render/stage';
+import type { PlanChoices } from './sim/plan';
 
 /** Seven-segment digits for the gauges, as Kick had. */
 function loadGaugeFont(): void {
@@ -193,7 +198,7 @@ async function boot(): Promise<void> {
     onPause(p: boolean): void {
       if (p) return pause();
       paused = false;
-      noteStarted('continue');
+      if (!session.planning) noteStarted('continue');
       saveSession(session);
     },
     onRestart(): void {
@@ -201,7 +206,7 @@ async function boot(): Promise<void> {
       sound.reset();
       paused = false;
       finishNoted = false;
-      noteStarted('again');
+      if (!session.planning) noteStarted('again');
       saveSession(session);
       storeSlot();
       // Rebuild the screen so the faders take the new well's starting positions.
@@ -257,6 +262,16 @@ async function boot(): Promise<void> {
     onReloadSave(): void {
       location.reload();
     },
+    onSpud(choices: PlanChoices): void {
+      spud(session, choices);
+      sound.reset();
+      paused = false;
+      lastMoment = momentKey(session.tour);
+      noteStarted('spud');
+      saveSession(session);
+      storeSlot();
+      mount();
+    },
   };
   let screen = createScreen(() => session, hooks);
   let stage: Stage | null = null;
@@ -271,7 +286,7 @@ async function boot(): Promise<void> {
   app.classList.remove('boot');
   app.replaceChildren(screen.root);
   count('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
-  if (!paused) noteStarted('new');
+  if (!paused && !session.planning) noteStarted('new');
 
   // Pause the moment the page is hidden, and save.
   document.addEventListener('visibilitychange', () => {
@@ -302,7 +317,8 @@ async function boot(): Promise<void> {
     const dt = Math.min(MAX_FRAME_S, Math.max(0, (now - last) / 1000));
     last = now;
     // The guide card stops the clock while it shows.
-    if (!paused && !session.guide?.showing) {
+    // The clock stands still on the plan screen too, until spud.
+    if (!paused && !session.planning && !session.guide?.showing) {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
       const moment = session.guide && dueGuide(session.tour, session.guide);
       if (session.guide && moment) {
@@ -329,9 +345,10 @@ async function boot(): Promise<void> {
         saveSession(session);
       }
     }
-    sound.update(session.tour, session.settings.sound, paused);
+    const still = paused || !!session.planning;
+    sound.update(session.tour, session.settings.sound, still);
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
-    stage?.frame({ state: session.tour, view: session.settings.view, paused, graphics: session.settings.graphics }, now);
+    stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics }, now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

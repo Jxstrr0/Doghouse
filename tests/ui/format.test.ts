@@ -17,6 +17,8 @@ describe('numbers', () => {
     const f = formatter('oilfield');
     expect(f.money(41936)).toBe('$41,936');
     expect(f.money(-1200)).toBe('-$1,200');
+    expect(f.moneyPerDepth(91.4)).toBe('$91/ft');
+    expect(formatter('metric').moneyPerDepth(91.4)).toBe('$300/m');
   });
 });
 

@@ -120,6 +120,10 @@ export function radioValue(f: Formatter, name: string, value: number | string): 
     case 'sidpp':
     case 'sicp':
     case 'maasp':
+    case 'psi':
+    case 'target':
+    case 'icp':
+    case 'fcp':
       return f.full(f.pressure, value);
     case 'ftHr':
       return f.full(f.rate, value);

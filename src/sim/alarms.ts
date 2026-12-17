@@ -1,19 +1,20 @@
 // The annunciator: which lamps are lit, and how brightly (plan v2's table,
 // thresholds in src/data/tuning/alarms.json).
 //
-// Kick's fifteen alarms became eleven lamps: FLOW folds into KICK, FRAC into
-// LOSS, CSG into SHOE, and AIR is gone. Eight sit on the main panel; TEMP,
-// COST and BOP are on the second lamp page. Lamps stay dark until something
-// is wrong. Amber is a warning, red is danger (the screen also gives each a
-// shape and flashes red, so colour is never the only signal). BOP lights
-// white while the BOP is closed: a status, not an alarm.
+// Kick's fifteen alarms became eleven lamps (FLOW folds into KICK, FRAC
+// into LOSS, CSG into SHOE, and AIR is gone), plus CREW for crew safety
+// (Kelbo, 17 Dec 2026). Nine sit on the main panel; TEMP, COST and BOP are
+// on the second lamp page. Lamps stay dark until something is wrong. Amber
+// is a warning, red is danger (the screen also gives each a shape and
+// flashes red, so colour is never the only signal). BOP lights white while
+// the BOP is closed: a status, not an alarm.
 // Pure: reads the tour state, changes nothing.
 
 import t from '../data/tuning/alarms.json';
 import { budgetLeft, dragPct, getWell, holePct, type TourState } from './tour';
 
-/** The eight lamps on the main panel, in their fixed places. */
-export const MAIN_LAMPS = ['kick', 'gas', 'h2s', 'loss', 'shoe', 'drag', 'hole', 'bit'] as const;
+/** The nine lamps on the main panel, in their fixed places. */
+export const MAIN_LAMPS = ['kick', 'gas', 'h2s', 'loss', 'shoe', 'drag', 'hole', 'bit', 'crew'] as const;
 /** The lamps on the second page. */
 export const MORE_LAMPS = ['temp', 'cost', 'bop'] as const;
 export const LAMPS = [...MAIN_LAMPS, ...MORE_LAMPS] as const;
@@ -54,6 +55,9 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
     drag: high(dragPct(state), t.drag.warnPct, t.drag.dangerPct),
     hole: low(holePct(state), t.hole.warnPct, t.hole.dangerPct),
     bit: low(state.bit.lifePct, t.bit.warnPct, t.bit.dangerPct),
+    // CREW: amber only, when a crew incident calls a stop-work. Incidents
+    // arrive with the career (milestone 6); until then it stays dark.
+    crew: 'off',
     temp: high(live.temperatureF, t.temp.warnF, t.temp.dangerF),
     cost: high(spentShare, t.cost.warnShareOfBudget, t.cost.dangerShareOfBudget),
     bop: state.mode === 'shutIn' ? 'on' : 'off',
@@ -67,11 +71,11 @@ export function anyLampLit(state: TourState): boolean {
 }
 
 /**
- * True if a lamp that slows the clock is lit: KICK, GAS, H2S, LOSS or SHOE
- * at any level, or DRAG at red. HOLE, BIT, TEMP and COST never slow it.
+ * True if a lamp that slows the clock is lit: KICK, GAS, H2S, LOSS, SHOE or
+ * CREW at any level, or DRAG at red. HOLE, BIT, TEMP and COST never slow it.
  */
 export function slowsClock(state: TourState): boolean {
   const all = lamps(state);
   const lit = (id: LampId): boolean => all[id] === 'warn' || all[id] === 'danger';
-  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || all.drag === 'danger';
+  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || lit('crew') || all.drag === 'danger';
 }

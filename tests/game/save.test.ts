@@ -11,6 +11,8 @@
 //                  made by that build: the guided tour, mid-kill
 //   v5.code.txt    the same tour as a DOG1: code, made by the first build
 //                  with save codes
+//   v6.json        0.5.0.0's save (the tour carries its plan): the practice
+//                  well on a footage contract, tricone, casing at 2,800 ft
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -108,7 +110,36 @@ describe('save versions', () => {
   it('decode the first save code (v5.code.txt) to the same tour', () => {
     const fromCode = decodeSaveCode(fixture('v5.code.txt'));
     const fromLocal = migrate(fromLocalRecord(JSON.parse(fixture('v5.local.json'))));
-    expect(fromCode).toEqual(fromLocal);
+    // The code carries the well as 0.2.0.0's file had it; the local record
+    // takes today's file, so only the tours must match.
+    // The code's well copy still has 0.2.0.0's $120k budget, which the tour
+    // keeps; the local record's copy is today's file, which has no budget.
+    expect(fromCode.tour.plan.budget).toBe(120000);
+    const { plan: codePlan, ...codeTour } = fromCode.tour;
+    const { plan: localPlan, ...localTour } = fromLocal.tour;
+    expect(codeTour).toEqual(localTour);
+    expect({ ...codePlan, budget: 0 }).toEqual({ ...localPlan, budget: 0 });
+    expect(fromCode.faders).toEqual(fromLocal.faders);
+    expect(fromCode.guide).toEqual(fromLocal.guide);
+  });
+});
+
+describe('save version 6', () => {
+  it('migrates a version 5 tour to the well file’s own plan, on the bit it had', () => {
+    const save = migrate(fromLocalRecord(JSON.parse(fixture('v5.local.json'))));
+    expect(save.tour.plan.contract).toBe('daywork');
+    expect(save.tour.plan.bit).toBe(save.tour.bit.type);
+    expect(save.tour.plan.casingPoints).toEqual(save.well.casingPoints);
+    expect(save.tour.plan.parHours).toBeGreaterThan(0);
+  });
+
+  it("loads 0.5.0.0's save (v6.json) with its plan and plays on", () => {
+    const save = migrate(JSON.parse(fixture('v6.json')));
+    const session = sessionFromSave(save, settings());
+    expect(session.tour.plan).toMatchObject({ contract: 'footage', bit: 'tricone', casingPoints: [2800] });
+    const depth = session.tour.holeDepthFt;
+    for (let i = 0; i < 600; i++) step(session.tour, GOOD, 1);
+    expect(session.tour.holeDepthFt).toBeGreaterThan(depth);
   });
 });
 

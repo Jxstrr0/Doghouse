@@ -450,7 +450,7 @@ describe('the lamp table (plan v2)', () => {
     s.live.temperatureF = 300;
     expect(lamps(s).temp).toBe('danger');
     expect(lamps(s).cost).toBe('off');
-    s.money.rig += 0.95 * getWell('practice').budget - spent(s); // 95% of the budget spent
+    s.money.rig += 0.95 * s.plan.budget - spent(s); // 95% of the budget spent
     expect(lamps(s).cost).toBe('warn');
   });
 

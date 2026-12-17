@@ -57,6 +57,11 @@ The save version is `TOUR_STATE_VERSION` (`src/sim/tour.ts`). Saves from
 Never edit or regenerate an old fixture: they are what players' saves looked
 like.
 
+| Version | Release | What changed |
+| --- | --- | --- |
+| 5 | 0.2.0.0 | The first save players could keep. |
+| 6 | 0.5.0.0 | The tour carries its well plan (`tour.plan`: contract, bit, casing points, par, rate, budget). A version 5 tour gets the well's default plan on the bit it was already running, and keeps the budget its well copy had. |
+
 ## Save safety
 
 `src/game/save/safety.ts`, adapted from Lombard.

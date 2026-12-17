@@ -1,0 +1,25 @@
+{
+  "about": "Starting values for the well's pressure model. All of them are tuning numbers for balance runs, matched where possible to what Kick showed. Units: psi, ppg (pounds per gallon), ft, gpm, bbl.",
+  "psiPerFtPerPpg": 0.052,
+  "annularFriction": {
+    "about": "Friction from pumping mud up the annulus: APL = kHole x MW x (Q / referenceFlowGpm)^flowExponent x MD / 1000. kHole 1.6 is for an 8.75 in hole and gives Kick's ECD of about 11.5 for 11.3 ppg mud at 850 gpm.",
+    "kHole": 1.6,
+    "flowExponent": 1.8,
+    "referenceFlowGpm": 1000
+  },
+  "influx": {
+    "about": "Kick influx rate in bbl/min = cPerm x underbalance psi x open permeable ft / 1000. cPerm runs from tight sand to fractured carbonate.",
+    "cPermTight": 0.0005,
+    "cPermFractured": 0.004
+  },
+  "losses": {
+    "about": "Mud lost to the rock when the wellbore pressure goes over the fracture pressure: bbl/min = bblPerMinPerPsi x psi over, capped at maxBblPerMin (a total loss).",
+    "bblPerMinPerPsi": 0.002,
+    "maxBblPerMin": 20
+  },
+  "sticking": {
+    "about": "Differential sticking risk starts when the pipe sits still longer than stillMinutes with more than overbalancePsi against open permeable rock.",
+    "overbalancePsi": 1500,
+    "stillMinutes": 2
+  }
+}

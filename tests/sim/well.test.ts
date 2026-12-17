@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import {
+  annularLossPsi,
+  differentialStickingRisk,
+  ecdPpg,
+  hydrostaticPsi,
+  influxBblPerMin,
+  killMudPpg,
+  lossBblPerMin,
+  psiToPpg,
+  readOpenHole,
+  type Layer,
+} from '../../src/sim/well';
+
+describe('hydrostatic pressure', () => {
+  it('is 0.052 x MW x TVD', () => {
+    expect(hydrostaticPsi(11.3, 4500)).toBeCloseTo(2644.2, 6);
+    expect(hydrostaticPsi(8.33, 1000)).toBeCloseTo(433.16, 6); // fresh water
+  });
+
+  it('turns back into the same ppg', () => {
+    expect(psiToPpg(hydrostaticPsi(12.4, 7300), 7300)).toBeCloseTo(12.4, 10);
+  });
+});
+
+describe('ECD', () => {
+  // The plan's check: Kick showed 11.49 to 11.62 ECD with 11.3 ppg mud.
+  it("reproduces Kick: 11.3 ppg at 850 gpm and 4,500 ft gives about 11.5", () => {
+    const ecd = ecdPpg(11.3, 850, 4500, 4500);
+    expect(ecd).toBeGreaterThanOrEqual(11.49);
+    expect(ecd).toBeLessThanOrEqual(11.62);
+    // Worked by hand: APL = 1.6 x 11.3 x 0.85^1.8 x 4.5 = 60.74 psi; 60.74 / 234 = 0.2596.
+    expect(annularLossPsi(11.3, 850, 4500)).toBeCloseTo(60.74, 1);
+    expect(ecd).toBeCloseTo(11.56, 2);
+  });
+
+  it("reproduces Kick: 11.6 ppg mud reads 11.88 to 11.92", () => {
+    const ecd = ecdPpg(11.6, 900, 4500, 4500);
+    expect(ecd).toBeGreaterThanOrEqual(11.88);
+    expect(ecd).toBeLessThanOrEqual(11.92);
+  });
+
+  it('falls back to the mud weight with the pumps off', () => {
+    expect(ecdPpg(11.3, 0, 4500, 4500)).toBe(11.3);
+    expect(annularLossPsi(11.3, 0, 4500)).toBe(0);
+  });
+
+  it('rises with pump rate', () => {
+    const slow = ecdPpg(11.3, 600, 4500, 4500);
+    const fast = ecdPpg(11.3, 1100, 4500, 4500);
+    expect(fast).toBeGreaterThan(slow);
+  });
+
+  it('is safe at the surface', () => {
+    expect(ecdPpg(11.3, 850, 0, 0)).toBe(11.3);
+  });
+});
+
+describe('kicks and losses', () => {
+  it('influx follows c x underbalance x open ft / 1000', () => {
+    expect(influxBblPerMin(0.004, 200, 50)).toBeCloseTo(0.04, 10);
+    expect(influxBblPerMin(0.0005, 200, 50)).toBeCloseTo(0.005, 10);
+  });
+
+  it('has no influx when overbalanced', () => {
+    expect(influxBblPerMin(0.004, -50, 100)).toBe(0);
+    expect(influxBblPerMin(0.004, 0, 100)).toBe(0);
+  });
+
+  it('loses mud only over the fracture pressure, up to a total loss', () => {
+    expect(lossBblPerMin(-10)).toBe(0);
+    expect(lossBblPerMin(100)).toBeCloseTo(0.2, 10);
+    expect(lossBblPerMin(1_000_000)).toBe(20);
+  });
+
+  it('kill mud weight is MW + SIDPP / (0.052 x TVD)', () => {
+    expect(killMudPpg(11.3, 300, 4500)).toBeCloseTo(11.3 + 300 / 234, 10);
+    expect(killMudPpg(11.3, -20, 4500)).toBe(11.3);
+  });
+});
+
+describe('reading the open hole', () => {
+  // A small test well: surface casing to 1,000 ft, then shale, a sand and a
+  // slightly overpressured dolomite.
+  const layers: Layer[] = [
+    { topFt: 0, baseFt: 1000, porePpg: 8.6, fracPpg: 13.0, permeable: true, cPerm: 0.002 },
+    { topFt: 1000, baseFt: 3000, porePpg: 9.0, fracPpg: 14.0, permeable: false, cPerm: 0 },
+    { topFt: 3000, baseFt: 3200, porePpg: 11.0, fracPpg: 13.5, permeable: true, cPerm: 0.001 },
+    { topFt: 3200, baseFt: 6000, porePpg: 11.6, fracPpg: 12.5, permeable: true, cPerm: 0.004 },
+  ];
+
+  it('skips rock behind casing and below the bit', () => {
+    const r = readOpenHole(layers, 1000, 3100, 11.3);
+    expect(r.layers.map((l) => l.layer.topFt)).toEqual([1000, 3000]);
+    expect(r.layers[1]?.openFt).toBe(100);
+  });
+
+  it('kicks on a connection but not while pumping heavier mud', () => {
+    // Pumps off: 11.3 ppg against 11.6 pore in 1,300 ft of open dolomite.
+    const off = readOpenHole(layers, 1000, 4500, 11.3);
+    // (11.6 - 11.3) x 0.052 x 4,500 = 70.2 psi under; 0.004 x 70.2 x 1,300 / 1,000.
+    expect(off.influxBblPerMin).toBeCloseTo(0.36504, 5);
+    expect(off.poreMarginPpg).toBeCloseTo(-0.3, 10);
+
+    const pumping = readOpenHole(layers, 1000, 4500, ecdPpg(11.6, 900, 4500, 4500));
+    expect(pumping.influxBblPerMin).toBe(0);
+    expect(pumping.lossBblPerMin).toBe(0);
+  });
+
+  it('loses mud at the weakest layer when the pressure is too high', () => {
+    const r = readOpenHole(layers, 1000, 4500, 12.7);
+    // (12.7 - 12.5) x 0.052 x 4,500 = 46.8 psi over; 0.002 bbl/min per psi.
+    expect(r.lossBblPerMin).toBeCloseTo(0.0936, 6);
+    expect(r.fracMarginPpg).toBeCloseTo(-0.2, 10);
+  });
+
+  it('flags differential sticking only when still, overbalanced and permeable', () => {
+    const depleted: Layer[] = [
+      { topFt: 2000, baseFt: 5000, porePpg: 5.0, fracPpg: 14, permeable: true, cPerm: 0.001 },
+    ];
+    // (12 - 5) x 0.052 x 5,000 = 1,820 psi overbalance.
+    const r = readOpenHole(depleted, 2000, 5000, 12);
+    expect(differentialStickingRisk(r, 3)).toBe(true);
+    expect(differentialStickingRisk(r, 1)).toBe(false);
+
+    const tight = readOpenHole([{ ...depleted[0]!, permeable: false, cPerm: 0 }], 2000, 5000, 12);
+    expect(differentialStickingRisk(tight, 3)).toBe(false);
+  });
+});

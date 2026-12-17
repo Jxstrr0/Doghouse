@@ -7,7 +7,7 @@ Updated 17 Dec 2026.
 The first session's work from the plan's handoff, one small PR each:
 
 - [x] Repo scaffold: Vite, TypeScript, three, CLAUDE.md rules, the PR check
-- [ ] Seeded RNG and `src/sim/well.ts` (hydrostatic, ECD, kick and loss tests),
+- [x] Seeded RNG and `src/sim/well.ts` (hydrostatic, ECD, kick and loss tests),
       with unit tests that reproduce Kick's numbers
 - [ ] A plain portrait screen: four gauges, five faders, alarm lamps and the
       radio strip driving the sim, no 3D yet

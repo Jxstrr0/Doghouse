@@ -6,8 +6,6 @@ the mud inside the window, and catch the kick before it catches you.
 
 In development. Nothing to play yet.
 
-© 2026 Kelbo / Longlight Interactive
-
 ## Working on it
 
 You need Node 22 or newer.
@@ -20,3 +18,5 @@ npm run check    # type check, tests, build and size budget, like the PR check
 
 `CLAUDE.md` holds the rules the code keeps; `docs/STATUS.md` says where the
 build stands.
+
+© 2026 Kelbo / Longlight Interactive

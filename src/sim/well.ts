@@ -1,0 +1,205 @@
+// The well's pressure model: the heart of Doghouse.
+//
+// Bottomhole pressure is the mud's weight plus friction from pumping. Each rock
+// layer has a pore pressure (the fluid pushing out of the rock) and a fracture
+// pressure (where the rock splits and takes mud). The mud has to sit between
+// the two:
+//   - below pore pressure in permeable rock: fluid flows in (a kick),
+//   - above fracture pressure anywhere in open hole: mud flows out (losses).
+//
+// Pressures are compared as "ppg equivalents" (the mud weight that would make
+// that pressure at that depth), which is how drillers read a mud window.
+//
+// Every formula here is a real oilfield one, or a simplified version of one,
+// with its starting numbers in src/data/tuning/well.json.
+// Pure: no DOM, no clock, no Math.random.
+
+import tuning from '../data/tuning/well.json';
+
+/** psi per ft of depth for each ppg of mud weight (oilfield constant). */
+const PSI_PER_FT_PER_PPG = tuning.psiPerFtPerPpg;
+
+/** One rock layer, depths in true vertical feet (TVD). */
+export interface Layer {
+  /** Top of the layer, ft. */
+  topFt: number;
+  /** Base of the layer, ft. */
+  baseFt: number;
+  /** Pore pressure as a ppg equivalent. */
+  porePpg: number;
+  /** Fracture pressure as a ppg equivalent. */
+  fracPpg: number;
+  /** Whether fluid can flow through it (sand, fractured carbonate) or not (shale). */
+  permeable: boolean;
+  /** How easily it flows, bbl/min per psi per 1,000 ft open (0 if not permeable). */
+  cPerm: number;
+}
+
+/** Hydrostatic pressure of a mud column: P = 0.052 x MW x TVD. */
+export function hydrostaticPsi(mudPpg: number, tvdFt: number): number {
+  return PSI_PER_FT_PER_PPG * mudPpg * tvdFt;
+}
+
+/** Turns a pressure at a depth into its ppg equivalent. */
+export function psiToPpg(psi: number, tvdFt: number): number {
+  if (tvdFt <= 0) return 0;
+  return psi / (PSI_PER_FT_PER_PPG * tvdFt);
+}
+
+/**
+ * Annular pressure loss: the friction of pumping mud back up the hole.
+ *   APL = kHole x MW x (Q / 1000)^1.8 x MD / 1000
+ * Q is the pump rate in gpm, MD the measured depth in ft. Zero with pumps off.
+ */
+export function annularLossPsi(
+  mudPpg: number,
+  flowGpm: number,
+  mdFt: number,
+  kHole: number = tuning.annularFriction.kHole,
+): number {
+  if (flowGpm <= 0 || mdFt <= 0) return 0;
+  const { flowExponent, referenceFlowGpm } = tuning.annularFriction;
+  return kHole * mudPpg * Math.pow(flowGpm / referenceFlowGpm, flowExponent) * (mdFt / 1000);
+}
+
+/**
+ * Equivalent circulating density: what the mud "weighs" while pumping.
+ *   ECD = MW + APL / (0.052 x TVD)
+ * With the pumps off it falls back to the mud weight, which is why kicks
+ * start on connections.
+ */
+export function ecdPpg(
+  mudPpg: number,
+  flowGpm: number,
+  mdFt: number,
+  tvdFt: number,
+  kHole: number = tuning.annularFriction.kHole,
+): number {
+  if (tvdFt <= 0) return mudPpg;
+  return mudPpg + psiToPpg(annularLossPsi(mudPpg, flowGpm, mdFt, kHole), tvdFt);
+}
+
+/**
+ * Kick influx rate, bbl/min:
+ *   q = cPerm x underbalance psi x open ft / 1000
+ * Zero when the well isn't underbalanced.
+ */
+export function influxBblPerMin(cPerm: number, underbalancePsi: number, openFt: number): number {
+  if (underbalancePsi <= 0 || openFt <= 0 || cPerm <= 0) return 0;
+  return (cPerm * underbalancePsi * openFt) / 1000;
+}
+
+/** Loss rate, bbl/min, when the wellbore pressure is over the fracture pressure. */
+export function lossBblPerMin(overFracPsi: number): number {
+  if (overFracPsi <= 0) return 0;
+  const { bblPerMinPerPsi, maxBblPerMin } = tuning.losses;
+  return Math.min(maxBblPerMin, bblPerMinPerPsi * overFracPsi);
+}
+
+/**
+ * Kill mud weight: the mud that balances the kick zone after a shut-in.
+ *   KMW = MW + SIDPP / (0.052 x TVD)
+ * SIDPP is the shut-in drillpipe pressure in psi.
+ */
+export function killMudPpg(mudPpg: number, sidppPsi: number, tvdFt: number): number {
+  return mudPpg + psiToPpg(Math.max(0, sidppPsi), tvdFt);
+}
+
+/** How a layer of open hole sits against the wellbore pressure. */
+export interface LayerReading {
+  layer: Layer;
+  /** Feet of this layer between the casing shoe and the bottom of the hole. */
+  openFt: number;
+  /** Deepest open point of the layer, ft (where the pressure gap is biggest). */
+  depthFt: number;
+  /** Pore pressure minus wellbore pressure, psi (positive means underbalanced). */
+  underbalancePsi: number;
+  /** Wellbore pressure minus fracture pressure, psi (positive means losses). */
+  overFracPsi: number;
+  /** Wellbore pressure minus pore pressure, psi (positive means overbalanced). */
+  overbalancePsi: number;
+  influxBblPerMin: number;
+  lossBblPerMin: number;
+}
+
+export interface OpenHoleReading {
+  layers: LayerReading[];
+  /** Total influx from every underbalanced permeable layer, bbl/min. */
+  influxBblPerMin: number;
+  /** Total losses to every fractured layer, bbl/min. */
+  lossBblPerMin: number;
+  /** Smallest gap to the fracture pressure in open hole, ppg (the kick tolerance side). */
+  fracMarginPpg: number;
+  /** Smallest gap above pore pressure in open hole, ppg (the kick side). */
+  poreMarginPpg: number;
+}
+
+/**
+ * Reads the whole open hole against one wellbore pressure.
+ *
+ * `wellborePpg` is the pressure in the hole as a ppg equivalent: the ECD while
+ * pumping, the mud weight with pumps off, or more when shut in with pressure
+ * on the choke. In a vertical well it is the same at every depth in this
+ * model, so each layer is read at its deepest open point, where the psi gap is
+ * largest.
+ */
+export function readOpenHole(
+  layers: readonly Layer[],
+  shoeFt: number,
+  holeDepthFt: number,
+  wellborePpg: number,
+): OpenHoleReading {
+  const out: LayerReading[] = [];
+  let influx = 0;
+  let loss = 0;
+  let fracMargin = Infinity;
+  let poreMargin = Infinity;
+
+  for (const layer of layers) {
+    const top = Math.max(layer.topFt, shoeFt);
+    const base = Math.min(layer.baseFt, holeDepthFt);
+    const openFt = base - top;
+    if (openFt <= 0) continue;
+
+    const psiPerPpg = PSI_PER_FT_PER_PPG * base;
+    const underbalancePsi = (layer.porePpg - wellborePpg) * psiPerPpg;
+    const overFracPsi = (wellborePpg - layer.fracPpg) * psiPerPpg;
+    const layerInflux = layer.permeable ? influxBblPerMin(layer.cPerm, underbalancePsi, openFt) : 0;
+    const layerLoss = lossBblPerMin(overFracPsi);
+
+    influx += layerInflux;
+    loss += layerLoss;
+    fracMargin = Math.min(fracMargin, layer.fracPpg - wellborePpg);
+    if (layer.permeable) poreMargin = Math.min(poreMargin, wellborePpg - layer.porePpg);
+
+    out.push({
+      layer,
+      openFt,
+      depthFt: base,
+      underbalancePsi,
+      overFracPsi,
+      overbalancePsi: -underbalancePsi,
+      influxBblPerMin: layerInflux,
+      lossBblPerMin: layerLoss,
+    });
+  }
+
+  return {
+    layers: out,
+    influxBblPerMin: influx,
+    lossBblPerMin: loss,
+    fracMarginPpg: fracMargin,
+    poreMarginPpg: poreMargin,
+  };
+}
+
+/**
+ * Differential sticking risk: the pipe has sat still too long with a big
+ * overbalance against open permeable rock, so the mud pressure can press it
+ * into the wall.
+ */
+export function differentialStickingRisk(reading: OpenHoleReading, stillMinutes: number): boolean {
+  const { overbalancePsi, stillMinutes: limit } = tuning.sticking;
+  if (stillMinutes <= limit) return false;
+  return reading.layers.some((r) => r.layer.permeable && r.overbalancePsi > overbalancePsi);
+}

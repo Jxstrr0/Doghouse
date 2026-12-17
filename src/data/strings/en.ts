@@ -256,6 +256,14 @@ export const en = {
   'done.shutIns': 'Shut-ins',
   'done.bits': 'Bits used',
   'done.again': 'Drill another',
+
+  // Sound sliders on the pause card (src/ui/sound.ts)
+  'sound.title': 'Sound',
+  'sound.alarms': 'Alarms',
+  'sound.radio': 'Radio',
+  'sound.machinery': 'Machinery',
+  'sound.off': 'Off',
+  'sound.level': '{pct}%',
 } as const;
 
 export type StringKey = keyof typeof en;

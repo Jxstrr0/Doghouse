@@ -4,6 +4,9 @@
 // The game pauses whenever the phone hides it (another app, a locked screen,
 // a hidden tab), and a tour picks up where it stopped (Kelbo, 17 Dec 2026).
 //
+// Sound (src/audio/) listens to the tour each frame: alarms, the radio and
+// the machinery hum, all synthesized, starting at the first tap.
+//
 // Anonymous play counts (src/game/analytics.ts) note when the game is ready,
 // when a tour starts and when one is handed over: numbers only, never a save.
 
@@ -13,6 +16,7 @@ import { advance } from './sim/clock';
 import { inputsFrom, loadSession, newTour, saveSession, type Session } from './game/session';
 import { startCounts, track } from './game/analytics';
 import { createScreen } from './ui/screen';
+import { createSound, type Bus } from './audio/synth';
 
 /** Seven-segment digits for the gauges, as Kick had. */
 function loadGaugeFont(): void {
@@ -55,6 +59,7 @@ function boot(): void {
     track('game_started', { how, first: !resumed });
   }
 
+  const sound = createSound();
   const app = document.getElementById('app') as HTMLElement;
   const hooks = {
     onPause(p: boolean): void {
@@ -64,6 +69,7 @@ function boot(): void {
     },
     onRestart(): void {
       session = newTour(session.settings);
+      sound.reset();
       paused = false;
       finishNoted = false;
       noteStarted('again');
@@ -73,6 +79,9 @@ function boot(): void {
     },
     onSettings(): void {
       saveSession(session);
+    },
+    onSoundPreview(bus: Bus): void {
+      sound.preview(bus, session.settings.sound);
     },
   };
   let screen = createScreen(() => session, hooks);
@@ -112,6 +121,7 @@ function boot(): void {
         saveSession(session);
       }
     }
+    sound.update(session.tour, session.settings.sound, paused);
     screen.render(session, paused);
     requestAnimationFrame(frame);
   }

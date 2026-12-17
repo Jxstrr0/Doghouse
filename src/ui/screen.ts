@@ -21,6 +21,8 @@ import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
 import { cabView, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
 import { createCabWindow } from './window';
+import { createSoundControls } from './sound';
+import type { Bus } from '../audio/synth';
 
 export interface ScreenHooks {
   /** The player paused, or asked to resume. */
@@ -29,6 +31,8 @@ export interface ScreenHooks {
   onRestart: () => void;
   /** Settings changed (save them). */
   onSettings: () => void;
+  /** A sound slider was let go: play a sample at its new level. */
+  onSoundPreview: (bus: Bus) => void;
 }
 
 export interface Screen {
@@ -271,6 +275,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const countsOffButton = el('button', { class: 'choice', type: 'button' }, [t('pause.countsOff')]);
   countsOnButton.addEventListener('click', () => setCountsOn(true));
   countsOffButton.addEventListener('click', () => setCountsOn(false));
+  const sound = createSoundControls(getSession, hooks.onSettings, hooks.onSoundPreview);
   const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
   const restart = actionButton('restart', () => hooks.onRestart());
@@ -293,6 +298,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           unitsOilfield,
           unitsMetric,
         ]),
+        sound.root,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.counts') }, [
           el('span', { class: 'choices__label' }, [t('pause.counts')]),
           countsOnButton,
@@ -428,6 +434,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         const counting = countsWanted();
         setAttr(countsOnButton, 'aria-pressed', counting ? 'true' : 'false');
         setAttr(countsOffButton, 'aria-pressed', counting ? 'false' : 'true');
+        sound.sync(session);
       }
 
       doneOverlay.hidden = !view.done;

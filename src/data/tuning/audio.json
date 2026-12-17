@@ -1,0 +1,71 @@
+{
+  "about": "Free synthesized sound (plan v2, milestone 2): alarm horns, lamp tones, the radio click and the machinery hum, all made live with Web Audio, no files. Frequencies in Hz, times in real seconds, levels 0 to 1 before the player's volume sliders. Starting values, tuned by ear.",
+  "volumes": {
+    "about": "Default slider positions (0 off, 1 full) and the master level under them.",
+    "alarms": 0.8,
+    "radio": 0.8,
+    "machinery": 0.5,
+    "master": 0.8
+  },
+  "horn": {
+    "about": "The danger horn: a two-note horn (a major third) through a low-pass filter. Three blasts when a lamp goes red, then one quieter blast every repeatSeconds while any lamp stays red. A lost well gets one long blast.",
+    "lowHz": 420,
+    "highHz": 525,
+    "filterHz": 2400,
+    "blastSeconds": 0.35,
+    "gapSeconds": 0.15,
+    "blasts": 3,
+    "level": 0.5,
+    "repeatSeconds": 12,
+    "repeatLevel": 0.3,
+    "lostSeconds": 2.2
+  },
+  "chime": {
+    "about": "A lamp going amber: two soft rising notes. All clear (the last lit lamp goes dark): one low falling note.",
+    "warnHz": [660, 880],
+    "noteSeconds": 0.16,
+    "level": 0.35,
+    "clearHz": [523, 392],
+    "clearLevel": 0.2
+  },
+  "radio": {
+    "about": "Keying the radio: a click and a burst of band-passed static, the band a handheld radio passes. Warning and danger calls add short beeps, standing in for voices until they arrive. Clicks closer than minGapSeconds merge into one.",
+    "bandHz": 1800,
+    "bandQ": 1.2,
+    "staticSeconds": 0.09,
+    "staticLevel": 0.25,
+    "clickLevel": 0.35,
+    "warnBeepHz": 880,
+    "dangerBeepHz": 1250,
+    "beepSeconds": 0.07,
+    "beepLevel": 0.22,
+    "minGapSeconds": 0.25
+  },
+  "bop": {
+    "about": "Shutting in: the BOP rams close with a heavy thump (a falling low note and a dull knock). Opening up: a soft hiss as the pressure bleeds off.",
+    "thumpStartHz": 90,
+    "thumpEndHz": 38,
+    "thumpSeconds": 0.45,
+    "thumpLevel": 0.7,
+    "hissSeconds": 0.7,
+    "hissLevel": 0.18
+  },
+  "machinery": {
+    "about": "The hum under everything. The diesel's firing note rises from idle to full with the load (pumps count most, then the rotary). The mud pump chuffs once per piston stroke: the sim's strokes a minute (live.spm) times its cylinders. The rotary whines in step with its rpm. Shut in with fluid coming through the choke, the choke hisses. smoothSeconds is how fast each layer follows the faders.",
+    "engineIdleHz": 46,
+    "engineFullHz": 78,
+    "engineFilterIdleHz": 220,
+    "engineFilterFullHz": 520,
+    "engineIdleLevel": 0.22,
+    "engineFullLevel": 0.42,
+    "pumpLoadShare": 0.65,
+    "pumpCylinders": 3,
+    "pumpBandHz": 320,
+    "pumpLevel": 0.35,
+    "rotaryHzPerRpm": 2.6,
+    "rotaryLevel": 0.05,
+    "chokeFullBblMin": 12,
+    "chokeLevel": 0.18,
+    "smoothSeconds": 0.3
+  }
+}

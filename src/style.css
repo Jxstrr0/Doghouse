@@ -1038,3 +1038,28 @@ button {
     outline-offset: -4px;
   }
 }
+
+/* --- Sound sliders on the pause card ---------------------------------------- */
+.sound__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.sound__label {
+  font-weight: 600;
+}
+
+.sound__value {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.sound__slider {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  accent-color: var(--derrick);
+}

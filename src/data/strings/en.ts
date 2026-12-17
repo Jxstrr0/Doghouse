@@ -405,6 +405,7 @@ export const en = {
   'report.depth': 'Depth',
   'report.depthOf': '{depth} of {td} {unit}',
   'report.casingSet': 'Casing strings set',
+  'report.kicksShutIn': 'Kicks shut in',
   'report.money': 'The money',
   'report.fee.daywork': 'Day rate paid',
   'report.fee.footage': 'Footage paid',
@@ -426,6 +427,13 @@ export const en = {
   'report.rep.bigKick': 'Big kick taken',
   'report.rep.blowout': 'Blowout',
   'report.kick': 'Kick {n}: {size}, {method}, casing peaked at {casing} of {maasp} MAASP, {ending}.',
+  'share.button': 'Share the report',
+  'share.making': 'Making the picture\u2026',
+  'share.saved': 'Picture saved to your downloads.',
+  'share.failed': 'Couldn\u2019t make the picture here.',
+  'share.noKicks': 'No kicks taken',
+  'share.footer': 'Doghouse · Longlight Interactive',
+  'share.site': 'doghouse.longlight.games',
 } as const;
 
 export type StringKey = keyof typeof en;

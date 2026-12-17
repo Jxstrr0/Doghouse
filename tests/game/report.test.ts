@@ -109,7 +109,7 @@ describe('the well report', () => {
   });
 
   it('names the share card after the well and the local date, nothing personal', () => {
-    const name = shareFileName(report(handedOver()), new Date(2026, 11, 17, 23, 30));
+    const name = shareFileName(report(handedOver()).wellId, new Date(2026, 11, 17, 23, 30));
     expect(name).toBe('doghouse-practice-2026-12-17.png');
   });
 });
@@ -128,6 +128,7 @@ describe('the report card in words', () => {
     expect(v.hero.value).toMatch(/^\$[\d,]+$/);
     expect(v.heroNote).toMatch(/ h on the well, 2\.0 h under par$/);
     expect(v.money.total[1]).toBe(formatter('oilfield').money(r.settlement.profit));
+    expect(v.tiles.map(([k]) => k)).toEqual(['Depth', 'Rig time', 'Kicks shut in', 'Biggest pit gain']);
     // Two clean kills read as one line with a count.
     expect(v.reputation.reasons).toContain('Kick killed cleanly × 2: +6');
     checkWords(v);

@@ -3,11 +3,15 @@
 //
 // The game pauses whenever the phone hides it (another app, a locked screen,
 // a hidden tab), and a tour picks up where it stopped (Kelbo, 17 Dec 2026).
+//
+// Anonymous play counts (src/game/analytics.ts) note when the game is ready,
+// when a tour starts and when one is handed over: numbers only, never a save.
 
 import '@fontsource-variable/sofia-sans-condensed/wght.css';
 import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance } from './sim/clock';
 import { inputsFrom, loadSession, newTour, saveSession, type Session } from './game/session';
+import { startCounts, track } from './game/analytics';
 import { createScreen } from './ui/screen';
 
 /** Seven-segment digits for the gauges, as Kick had. */
@@ -22,21 +26,47 @@ const MAX_FRAME_S = 0.25;
 /** Autosave every this many real seconds while playing. */
 const AUTOSAVE_S = 5;
 
+/** The play-count note for a tour handed over: plain numbers about how it went. */
+function noteFinished(session: Session): void {
+  const { tour } = session;
+  track('tour_finished', {
+    hours: Math.round((tour.seconds / 3600) * 10) / 10,
+    shut_ins: tour.stats.shutIns,
+    max_gain_bbl: Math.round(tour.stats.maxGainBbl * 10) / 10,
+    speed: session.settings.speed,
+    units: session.settings.units,
+  });
+}
+
 function boot(): void {
   loadGaugeFont();
+  startCounts();
   let session: Session = loadSession();
   // A resumed tour starts paused, so the player isn't dropped into it mid-kick.
   let paused = session.tour.seconds > 0;
+  const resumed = paused;
+  // A tour already handed over when the page loads was noted then, not now.
+  let finishNoted = session.tour.mode === 'done';
+  // game_started goes once a visit: the first time a tour actually runs.
+  let started = false;
+  function noteStarted(how: string): void {
+    if (started) return;
+    started = true;
+    track('game_started', { how, first: !resumed });
+  }
 
   const app = document.getElementById('app') as HTMLElement;
   const hooks = {
     onPause(p: boolean): void {
       paused = p;
+      if (!p) noteStarted('continue');
       saveSession(session);
     },
     onRestart(): void {
       session = newTour(session.settings);
       paused = false;
+      finishNoted = false;
+      noteStarted('again');
       saveSession(session);
       // Rebuild the screen so the faders take the new well's starting positions.
       mount();
@@ -52,6 +82,8 @@ function boot(): void {
   }
   app.classList.remove('boot');
   app.replaceChildren(screen.root);
+  track('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
+  if (!paused) noteStarted('new');
 
   // Pause the moment the page is hidden, and save.
   document.addEventListener('visibilitychange', () => {
@@ -69,6 +101,11 @@ function boot(): void {
     last = now;
     if (!paused) {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      if (session.tour.mode === 'done' && !finishNoted) {
+        finishNoted = true;
+        noteFinished(session);
+        saveSession(session);
+      }
       sinceSave += dt;
       if (sinceSave >= AUTOSAVE_S) {
         sinceSave = 0;

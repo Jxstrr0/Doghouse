@@ -7,15 +7,17 @@ const version = readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim
 
 // The page security policy. It only goes into the built page, because the dev
 // server needs a live-reload connection that this policy would block.
-// Every outside address the game talks to must be listed here, and nothing else.
+// Every outside address the game talks to must be listed here, and nothing else:
+// Cloudflare's cookieless visit counter (its script and where it reports) and
+// PostHog's anonymous play counts (src/game/analytics.ts), Kelbo, 17 Dec 2026.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "media-src 'self' blob:",
-  "connect-src 'self'",
+  "connect-src 'self' https://us.i.posthog.com https://cloudflareinsights.com",
   "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

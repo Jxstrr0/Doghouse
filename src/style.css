@@ -1156,6 +1156,15 @@ button {
   font-size: 0.8rem;
 }
 
+/* The Longlight maple leaf beside "made in Canada". */
+.leaf {
+  width: 1.05em;
+  height: 1.05em;
+  fill: currentColor;
+  vertical-align: -0.16em;
+  margin-left: 0.3em;
+}
+
 .big-button {
   min-height: 52px;
   border-radius: var(--radius);

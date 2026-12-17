@@ -122,6 +122,11 @@ How the money works is in `docs/ECONOMY.md`.
 - [ ] Mud system choice on the plan screen (oil-based mud's gas in solution
       isn't in the sim yet)
 
+Made in Canada (0.5.0.1, Kelbo, 17 Dec 2026): the pause card's studio line
+reads "A Longlight Interactive game, made in Canada" with the studio's maple
+leaf (`mapleLeaf` in `src/ui/screen.ts`, the same SVG as longlight.games and
+the other games). When the start screen comes, the line moves to its foot.
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,

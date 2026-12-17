@@ -1063,3 +1063,125 @@ button {
   margin: 0;
   accent-color: var(--derrick);
 }
+
+/* --- Big text ----------------------------------------------------------------
+ * When the phone's text size is large (the screen is under about 17.5 lines
+ * of text wide: 150% text or more on a 360 px phone), the cab screen reflows
+ * so every word shows in full: readouts one a row, lamps and gauges in fewer
+ * columns, faders three to a row, buttons two to a row. It no longer fits one
+ * screen, so the page scrolls down (Kelbo, 17 Dec 2026: scroll at big text,
+ * never cap the text). An em in a media query is the browser's text size, so
+ * this follows the player's own setting. The layout check tests it at 200%.
+ */
+@media (max-width: 17.5em) {
+  .screen {
+    height: auto;
+    min-height: 100dvh;
+    grid-template-rows: auto auto auto;
+    overflow: visible;
+  }
+
+  /* Readouts: one a row, label on the left, value on the right. */
+  .readouts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .readout {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 12px;
+  }
+
+  /* The cab window gets a fixed height, enough for the chips, the hole
+     chart's labels and two rows of buttons. */
+  .cab {
+    height: max(240px, 11rem);
+  }
+
+  .cab__top {
+    flex-wrap: wrap;
+  }
+
+  .cab__bottom {
+    flex-wrap: wrap;
+  }
+
+  /* The view tabs take their own row along the bottom. */
+  .cab__tabs {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+
+  .cab__tabs .tab {
+    flex: 1;
+  }
+
+  /* The depth readout already says where the bit is; at this size its label
+     would sit on the pressure label. */
+  .cab__label--bit {
+    display: none;
+  }
+
+  /* Pore and frac stack under the bit row, each inside the safe band. */
+  .cab__label--pore {
+    transform: translate(0, 15%);
+  }
+
+  .cab__label--frac {
+    transform: translate(-100%, 130%);
+  }
+
+  /* Lamps: five to a row. */
+  .lamps__page {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .lamp {
+    letter-spacing: 0;
+  }
+
+  /* The radio: speaker over the line, and the whole line, however long. */
+  .radio {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .radio__text {
+    display: block;
+    -webkit-line-clamp: none;
+    overflow: visible;
+  }
+
+  /* Gauges: two to a row, with faces big enough for the digits. */
+  .gauges__page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+
+  /* Faces grow with the text so a six-figure reading clears the ring. */
+  .gauge__face {
+    width: min(100%, 5.2rem);
+  }
+
+  .gauge__value {
+    font-size: 0.7rem;
+  }
+
+  .helper {
+    min-height: 0;
+  }
+
+  /* Faders: three to a row. */
+  .faders {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+
+  /* Buttons: two to a row. */
+  .actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

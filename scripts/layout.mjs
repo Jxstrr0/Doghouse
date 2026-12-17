@@ -10,12 +10,14 @@
 // rem, so everything written follows it.
 //
 // What counts as clipped:
-//   - text cut off by a box that hides its overflow (including "..." endings),
+//   - text cut off by a box that hides its overflow (including "..." endings;
+//     a list that scrolls down may cut its last line, since you can scroll),
 //   - text running off the side of the screen, or the page scrolling sideways,
 //   - two pieces of text drawn on top of each other.
 // At normal text the cab screen must also fit 360 x 560 with no scrolling.
-// 200% text is report only for now (see TEXT_SIZES): it turns strict with the
-// big-text layout.
+// At big text the page may scroll down, but nothing may be cut off or overlap
+// (Kelbo, 17 Dec 2026). 150% text is checked too, where the big-text layout
+// in style.css takes over.
 //
 // To check a new screen, add a scene to SCENES below: a name and the taps
 // that open it. Mark purely decorative text that is meant to sit under other
@@ -36,13 +38,14 @@ const URL = `http://localhost:${PORT}/`;
 const SHOTS = process.env.LAYOUT_SHOTS === '1';
 
 /**
- * Text sizes to try: 1 is the browser default (16 px), 2 is 200% text. A size
- * that isn't `strict` only reports its problems: 200% text stays that way
- * until the big-text layout lands, then it fails the check like normal text.
+ * Text sizes to try: 1 is the browser default (16 px), 1.5 is where the
+ * big-text layout takes over, 2 is 200% text. A size that isn't `strict`
+ * only reports its problems (for trying out a new size before it counts).
  */
 const TEXT_SIZES = [
   { scale: 1, strict: true },
-  { scale: 2, strict: false },
+  { scale: 1.5, strict: true },
+  { scale: 2, strict: true },
 ];
 
 /**
@@ -118,7 +121,17 @@ function findProblems({ rootSelector, layerSelector, mustFit }) {
     if (!owner || !shown(owner)) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
-    const lines = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
+    // A line's box is its line height: with tight line spacing the font's
+    // own box pokes a little above and below it, which is not clipping.
+    const ownStyle = getComputedStyle(owner);
+    const fontPx = parseFloat(ownStyle.fontSize);
+    const linePx = ownStyle.lineHeight === 'normal' ? fontPx * 1.2 : parseFloat(ownStyle.lineHeight);
+    const lines = [...range.getClientRects()]
+      .filter((r) => r.width > 0.5 && r.height > 0.5)
+      .map((r) => {
+        const trim = Math.max(0, (r.height - linePx) / 2);
+        return { left: r.left, right: r.right, top: r.top + trim, bottom: r.bottom - trim };
+      });
     if (lines.length) texts.push({ owner, lines, text: node.textContent.trim().slice(0, 40) });
   }
 
@@ -133,7 +146,8 @@ function findProblems({ rootSelector, layerSelector, mustFit }) {
     const own = getComputedStyle(owner);
     if (hidesOverflow(own) && !scrolls(own)) {
       if (owner.scrollWidth > owner.clientWidth + 1 || owner.scrollHeight > owner.clientHeight + 1) {
-        problems.push(`${where} is cut off by its own box`);
+        const size = `${owner.scrollWidth}x${owner.scrollHeight} in ${owner.clientWidth}x${owner.clientHeight} px`;
+        problems.push(`${where} is cut off by its own box (${size})`);
         clipped = true;
       }
     }
@@ -145,8 +159,12 @@ function findProblems({ rootSelector, layerSelector, mustFit }) {
       const box = n.getBoundingClientRect();
       for (const line of lines) {
         if (inside(line, box)) continue;
+        const scrollsDown = /auto|scroll/.test(s.overflowY) && n.scrollHeight > n.clientHeight;
+        const sideways = lines.some((l) => l.left < box.left - 1 || l.right > box.right + 1);
         if (scrolls(s) && lines.every((l) => outside(l, box))) {
           offPage = true; // the whole piece is out of view on a scroller: you can swipe to it
+        } else if (scrollsDown && !sideways) {
+          offPage = true; // part way down a list that scrolls: scroll to read the rest
         } else if (n !== owner || !scrolls(s)) {
           problems.push(`${where} is cut off by ${name(n)}`);
           clipped = true;
@@ -215,7 +233,7 @@ async function main() {
         page.on('pageerror', (e) => errors.push(e.message));
         // The browser's default text size: 16 px, or 32 px for 200% text.
         const cdp = await context.newCDPSession(page);
-        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * scale, fixed: 13 * scale } });
+        await cdp.send('Page.setFontSizes', { fontSizes: { standard: Math.round(16 * scale), fixed: Math.round(13 * scale) } });
         // Each scene gets a new, empty browser profile, so a fresh tour loads.
         // Play counts off, and the chosen units.
         await page.addInitScript((units) => {
@@ -262,7 +280,7 @@ async function main() {
     process.exit(1);
   }
   const note = reported ? ` (${reported} report-only problem(s) at sizes not checked strictly yet)` : '';
-  console.log(`\nLayout check passed: nothing clipped at 360 x 560${note}.`);
+  console.log(`\nLayout check passed: nothing clipped at 360 x 560, at 100%, 150% and 200% text${note}.`);
 }
 
 main().catch((e) => {

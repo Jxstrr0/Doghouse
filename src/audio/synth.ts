@@ -1,11 +1,11 @@
 // The game's sound, made live with Web Audio (plan v2: free synth sound in
 // milestone 2, the way Late Checkout does it), plus the crew's recorded
-// voices on the radio (milestone 7). Recorded machinery replaces layers of
-// the hum later.
+// voices on the radio and recorded machinery (milestone 7). The synth hum
+// plays until the recordings have loaded, and for good if they can't.
 //
 //   alarms     the danger horn, amber lamp chimes, the all-clear note
 //   radio      the click and static of someone keying the radio, and the crew's voices
-//   machinery  the diesel, the mud pump's chuff, the rotary whine, the choke
+//   machinery  the diesel, the mud pump, the rotary whine, the choke, the slips
 //
 // Each group has its own volume slider on the pause card. The cues come from
 // src/audio/cues.ts, which reads the sim; this file only makes the noise.
@@ -17,7 +17,7 @@
 import t from '../data/tuning/audio.json';
 import type { TourState } from '../sim/tour';
 import type { Urgency } from '../sim/radio';
-import { cuesBetween, dangerLit, machinery, snapshot, type Cue, type SoundSnapshot } from './cues';
+import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, snapshot, type Cue, type SoundSnapshot } from './cues';
 import { VOICE_PACK, voiceFile } from './voice';
 
 export type Bus = 'alarms' | 'radio' | 'machinery';
@@ -53,6 +53,12 @@ interface Engine {
 
 /** The machinery layers: long-running sources whose pitch and level follow the rig. */
 interface Hum {
+  /** Everything on the machinery bus goes through this, so an incident can quiet it all. */
+  duck: GainNode;
+  /** The synth's running sources, stopped once the recordings take over. */
+  synthSources: AudioScheduledSourceNode[];
+  /** The recorded machinery, once it has loaded. */
+  recorded: Recorded | null;
   engineOsc: OscillatorNode[];
   engineFilter: BiquadFilterNode;
   engineGain: GainNode;
@@ -69,6 +75,14 @@ export function createSound(): Sound {
   let lastHornAt = -Infinity;
   let lastRadioAt = -Infinity;
   let lastHumAt = -Infinity;
+  /** After an incident the radio waits until this time (the quiet beat). */
+  let quietUntil = -Infinity;
+  /** Radio calls held back for the quiet beat; dropped on pause or a new tour. */
+  const held = new Set<number>();
+  const dropHeld = (): void => {
+    held.forEach((id) => window.clearTimeout(id));
+    held.clear();
+  };
   const voices = createVoices();
 
   // The first touch or key press lets the browser start sound; later ones
@@ -100,13 +114,46 @@ export function createSound(): Sound {
       case 'allClear':
         chime(e, now, t.chime.clearHz, t.chime.clearLevel);
         break;
-      case 'radio':
-        if (now - lastRadioAt >= t.radio.minGapSeconds) {
-          lastRadioAt = now;
-          // A call with a recorded voice needs no beeps: the voice carries it.
-          radioClick(e, now, cue.urgency, cue.line === null);
+      case 'radio': {
+        const key = (): void => {
+          const at = e.ctx.currentTime;
+          if (at - lastRadioAt >= t.radio.minGapSeconds) {
+            lastRadioAt = at;
+            // A call with a recorded voice needs no beeps: the voice carries it.
+            radioClick(e, at, cue.urgency, cue.line === null);
+          }
+          if (cue.line) voices.say(e, cue.line, cue.urgency);
+        };
+        // Inside an incident's quiet beat, the call waits for the beat to end.
+        if (now >= quietUntil) key();
+        else {
+          const id = window.setTimeout(() => {
+            held.delete(id);
+            key();
+          }, (quietUntil - now) * 1000);
+          held.add(id);
         }
-        if (cue.line) voices.say(e, cue.line, cue.urgency);
+        break;
+      }
+      case 'incident': {
+        // Someone got hurt: the machinery drops away and the radio waits a
+        // beat. Nothing else: no cries, no injury sounds (plan v2.1).
+        const q = t.incident;
+        const g = e.hum.duck.gain;
+        g.cancelScheduledValues(now);
+        g.setTargetAtTime(q.duckLevel, now, 0.15);
+        g.setTargetAtTime(1, now + q.holdSeconds, q.returnSeconds / 3);
+        quietUntil = now + q.quietSeconds;
+        break;
+      }
+      case 'slipsIn': {
+        const r = t.machinery.recorded;
+        shot(e, e.hum.recorded?.slips, now, r.slipsLevel);
+        shot(e, e.hum.recorded?.clank, now + r.clankDelaySeconds, r.clankLevel);
+        break;
+      }
+      case 'slipsOut':
+        shot(e, e.hum.recorded?.slips, now, t.machinery.recorded.slipsLevel);
         break;
       case 'voice':
         voices.say(e, cue.line, 'info');
@@ -131,6 +178,7 @@ export function createSound(): Sound {
         // Nothing sounds under the pause cover, and the hum fades out. The
         // snapshot isn't kept, so whatever changed shows up on resume.
         if (engine) voices.hush(engine);
+        dropHeld();
         if (engine && engine.ctx.currentTime - lastHumAt >= 0.1) {
           lastHumAt = engine.ctx.currentTime;
           setHum(engine, null, 0);
@@ -159,6 +207,8 @@ export function createSound(): Sound {
     reset() {
       prev = null;
       lastHornAt = -Infinity;
+      quietUntil = -Infinity;
+      dropHeld();
       if (engine) voices.hush(engine);
     },
     preview(bus, volumes) {
@@ -204,11 +254,15 @@ function start(): Engine | null {
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
-  return { ctx, buses, noise, hum: startHum(ctx, buses.machinery, noise) };
+  const e: Engine = { ctx, buses, noise, hum: startHum(ctx, buses.machinery, noise) };
+  loadMachinery(e);
+  return e;
 }
 
-function startHum(ctx: AudioContext, out: GainNode, noise: AudioBuffer): Hum {
+function startHum(ctx: AudioContext, bus: GainNode, noise: AudioBuffer): Hum {
   const m = t.machinery;
+  const out = ctx.createGain();
+  out.connect(bus);
   // Diesel: two saw waves an octave apart, slightly out of tune, darkened by
   // a low-pass filter, with a slow wobble in level like a big engine.
   const engineFilter = ctx.createBiquadFilter();
@@ -282,7 +336,19 @@ function startHum(ctx: AudioContext, out: GainNode, noise: AudioBuffer): Hum {
   chokeGain.gain.value = 0;
   chokeNoise.connect(chokeFilter).connect(chokeGain).connect(out);
 
-  return { engineOsc, engineFilter, engineGain, pumpPulse, pumpDepth, rotaryOsc, rotaryGain, chokeGain };
+  return {
+    duck: out,
+    synthSources: [...engineOsc, wobble, pumpNoise, pumpPulse, rotaryOsc, waver],
+    recorded: null,
+    engineOsc,
+    engineFilter,
+    engineGain,
+    pumpPulse,
+    pumpDepth,
+    rotaryOsc,
+    rotaryGain,
+    chokeGain,
+  };
 }
 
 /** Moves the hum toward what the rig is doing, or toward silence (state null). */
@@ -294,10 +360,25 @@ function setHum(e: Engine, state: TourState | null, scale: number): void {
   const glide = (param: AudioParam, value: number): void => {
     param.setTargetAtTime(value, now, tc);
   };
-  glide(h.engineGain.gain, (m?.engineLevel ?? 0) * scale);
-  glide(h.pumpDepth.gain, (m?.pumpLevel ?? 0) * scale);
-  glide(h.rotaryGain.gain, (m?.rotaryLevel ?? 0) * scale);
+  // Once the recordings play, the synth's diesel, pump and rotary fade out.
+  const rec = h.recorded;
+  const synth = rec ? 0 : 1;
+  glide(h.engineGain.gain, (m?.engineLevel ?? 0) * scale * synth);
+  glide(h.pumpDepth.gain, (m?.pumpLevel ?? 0) * scale * synth);
+  glide(h.rotaryGain.gain, (m?.rotaryLevel ?? 0) * scale * synth);
   glide(h.chokeGain.gain, (m?.chokeLevel ?? 0) * scale);
+  if (rec) {
+    const r = t.machinery.recorded;
+    glide(rec.engine.gain.gain, (m?.engineLevel ?? 0) * scale * r.engineGain);
+    glide(rec.pump.gain.gain, (m?.pumpLevel ?? 0) * scale * r.pumpGain);
+    glide(rec.rotary.gain.gain, (m?.rotaryLevel ?? 0) * scale * r.rotaryGain);
+    if (m) {
+      glide(rec.engine.src.playbackRate, m.engineRate);
+      glide(rec.pump.src.playbackRate, m.pumpRate);
+      glide(rec.rotary.src.playbackRate, m.rotaryRate);
+    }
+    return;
+  }
   if (!m) return;
   if (m.engineHz > 0) {
     h.engineOsc.forEach((osc, i) => glide(osc.frequency, m.engineHz * (i === 0 ? 1 : 2.01)));
@@ -305,6 +386,83 @@ function setHum(e: Engine, state: TourState | null, scale: number): void {
   }
   glide(h.pumpPulse.frequency, Math.max(0.01, m.pumpPulseHz));
   if (m.rotaryHz > 0) glide(h.rotaryOsc.frequency, m.rotaryHz);
+}
+
+// ------------------------------------------------------ recorded machinery
+
+/** One running loop and its level. */
+interface Loop {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+}
+
+/** The recorded machinery (Freesound CC0, credits in CREDITS.md). */
+interface Recorded {
+  engine: Loop;
+  pump: Loop;
+  rotary: Loop;
+  slips: AudioBuffer | null;
+  clank: AudioBuffer | null;
+}
+
+/**
+ * Fetches the machinery pack once sound has started (it's in packs/, never
+ * the first load). When the three loops are in, they take over from the
+ * synth's layers and the synth stops; if any loop fails, the synth carries
+ * on. The slips and the clank are extras: without them a connection is just
+ * quieter.
+ */
+function loadMachinery(e: Engine): void {
+  const r = t.machinery.recorded;
+  const get = (name: string): Promise<AudioBuffer | null> =>
+    fetch(`${r.pack}${name}.mp3`)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
+      .then((bytes) => e.ctx.decodeAudioData(bytes))
+      .catch(() => null);
+  void Promise.all(MACHINERY_FILES.map(get)).then(([engine, pump, rotary, slips, clank]) => {
+    if (!engine || !pump || !rotary) return;
+    const h = e.hum;
+    h.recorded = {
+      engine: startLoop(e, engine, r.loopSeconds.engine),
+      pump: startLoop(e, pump, r.loopSeconds.pump),
+      rotary: startLoop(e, rotary, r.loopSeconds.rotary),
+      slips: slips ?? null,
+      clank: clank ?? null,
+    };
+    // The next hum update crossfades; then the synth can stop for good.
+    window.setTimeout(() => h.synthSources.forEach((src) => src.stop()), (t.machinery.smoothSeconds * 6 + 0.5) * 1000);
+  });
+}
+
+/**
+ * Starts a loop silent. Each file holds the loop with a little of its own
+ * sound before and after, so looping the middle stays seamless even if the
+ * decoder shifts the audio by a few milliseconds.
+ */
+function startLoop(e: Engine, buffer: AudioBuffer, seconds: number): Loop {
+  const pad = t.machinery.recorded.loopPadSeconds;
+  const src = e.ctx.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  src.loopStart = pad;
+  src.loopEnd = pad + seconds;
+  const gain = e.ctx.createGain();
+  gain.gain.value = 0;
+  src.connect(gain).connect(e.hum.duck);
+  src.start(0, pad);
+  return { src, gain };
+}
+
+/** A one-off machinery sound (slips, a clank), if it has loaded. */
+function shot(e: Engine, buffer: AudioBuffer | null | undefined, at: number, level: number): void {
+  if (!buffer) return;
+  const src = e.ctx.createBufferSource();
+  src.buffer = buffer;
+  const g = e.ctx.createGain();
+  g.gain.value = level;
+  src.connect(g).connect(e.hum.duck);
+  src.onended = (): void => g.disconnect();
+  src.start(at);
 }
 
 function setVolumes(e: Engine, volumes: Volumes): void {

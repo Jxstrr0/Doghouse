@@ -1254,6 +1254,61 @@
       "changes": "generation 5IAVONfsi7n2SHOlgsYE; re-encoded to mono 24 kHz 48 kbps for the radio",
       "fetched": "2026-12-17",
       "used_in": "crew radio: lostTimeRecord (not wired yet)"
+    },
+    {
+      "id": "sfx-engine",
+      "file": "packs/machinery/engine.mp3",
+      "title": "large diesel emergency generator is running",
+      "author": "Garuda1982",
+      "source_url": "https://freesound.org/people/Garuda1982/sounds/606933/",
+      "licence": "CC0-1.0",
+      "changes": "6 s from 0:53.5, looped with a 0.4 s crossfade, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-17",
+      "used_in": "machinery: the diesel, pitched with the load"
+    },
+    {
+      "id": "sfx-rotary",
+      "file": "packs/machinery/rotary.mp3",
+      "title": "Fracking.ND.DrillRig.Whine.mp3",
+      "author": "fkunze",
+      "source_url": "https://freesound.org/people/fkunze/sounds/407454/",
+      "licence": "CC0-1.0",
+      "changes": "6 s from 0:11, looped with a 0.4 s crossfade, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-17",
+      "used_in": "machinery: the rotary whine, pitched with rpm"
+    },
+    {
+      "id": "sfx-pump",
+      "file": "packs/machinery/pump.mp3",
+      "title": "pump.wav",
+      "author": "BeroundSound",
+      "source_url": "https://freesound.org/people/BeroundSound/sounds/696035/",
+      "licence": "CC0-1.0",
+      "changes": "30 strokes (3.95 s) from 0:43, looped with a 0.4 s crossfade, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-17",
+      "used_in": "machinery: the mud pump, sped up or slowed to the pump rate"
+    },
+    {
+      "id": "sfx-slips",
+      "file": "packs/machinery/slips.mp3",
+      "title": "Slips air release v1",
+      "author": "mcpable",
+      "source_url": "https://freesound.org/people/mcpable/sounds/131934/",
+      "licence": "CC0-1.0",
+      "changes": "trimmed to 0:00.2–0:02.8 with a fade out, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-17",
+      "used_in": "connections: the air slips set and released"
+    },
+    {
+      "id": "sfx-clank",
+      "file": "packs/machinery/clank.mp3",
+      "title": "Metal pipe being dropped.mp3",
+      "author": "Anzbot",
+      "source_url": "https://freesound.org/people/Anzbot/sounds/562162/",
+      "licence": "CC0-1.0",
+      "changes": "first 0.65 s with a fade out, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-17",
+      "used_in": "connections: the stand stabbed into the box"
     }
   ]
 }

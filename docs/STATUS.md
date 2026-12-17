@@ -127,6 +127,38 @@ reads "A Longlight Interactive game, made in Canada" with the studio's maple
 leaf (`mapleLeaf` in `src/ui/screen.ts`, the same SVG as longlight.games and
 the other games). When the start screen comes, the line moves to its foot.
 
+## Milestone 6: career v1 and safety on Esker Plains (done, 0.6.0.0)
+
+How the career works is in `docs/CAREER.md`; the wells in `docs/WELLS.md`;
+Esker's rules, targets and what was built in `docs/rules/ESKER.md`.
+
+- [x] Well templates: the schema, a checker (`npm run wells`) and eight Esker
+      wells, each drawn fresh from a seed; the double rig
+- [x] Rig upgrades (PVT, gas detector, iron roughneck, heated floor, extra
+      pump, shakers, autodriller), new or second-hand, and what each changes
+- [x] Career rules: ranks (relief driller and driller for now), promotion,
+      reputation gates on the job board, the bank line, the upgrade and rig
+      shop (save version 8 carries the kit, the assists and the career)
+- [x] Freeze-ups, shallow water flows and crew incidents: near misses,
+      recordables and lost-time incidents rolled per crew task on their own
+      seeded stream, the stop-work call and the CREW lamp (save version 9)
+- [x] The safety record on the plan screen, the well report and the share
+      card, and the incident report card
+- [x] Tutorial wells: a dirty hole, a tired bit and losing mud, with tips
+      from the toolpush that fade as you learn
+- [x] Assists (slower kicks, early calls, a kill coach) on the pause card;
+      an assisted well is marked on its report
+- [x] The career screen, the job board and the rig shop
+- [x] The balance bot: four drivers over 1,000 wells and whole careers
+      (`npm run balance`, report in `docs/BALANCE.md`). Its first run moved
+      daywork overtime to rig cost and added rig repairs after a blowout
+- [ ] Targets the bot still misses, for Kelbo to weigh (in `docs/BALANCE.md`):
+      greedy crews' incidents at 2.8x careful (target 3x), half of kicks in
+      the 30 to 90 second band, the first upgrade affordable at once with
+      $250k to start
+- [ ] Water from a shallow flow barely changes the mud weight (the hopper
+      puts it back): the radio and the washed-out shoe carry it for now
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
@@ -134,7 +166,6 @@ and the newcomer catches a kick by their second tour.
 
 **Esker Plains to release quality**
 
-6. Career v1 and safety on Esker Plains, with the balance bot.
 7. Audio pass 1 and the Supporter slice.
 
 **The wider world**: 8 Coldspring Foothills, 9 full 3D cab, 10 Fireweed

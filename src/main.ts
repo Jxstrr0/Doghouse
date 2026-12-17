@@ -30,6 +30,7 @@
 import '@fontsource-variable/sofia-sans-condensed/wght.css';
 import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance, steadyFastDrops } from './sim/clock';
+import { setAssists } from './sim/assists';
 import {
   ACTIVE_SLOT_KEY,
   activeSlot,
@@ -244,6 +245,8 @@ async function boot(): Promise<void> {
       mount();
     },
     onSettings(): void {
+      // An assist turned on or off reaches the tour at once (and marks it Assisted).
+      setAssists(session.tour, session.settings.assists);
       saveSession(session);
     },
     onSoundPreview(bus: Bus): void {

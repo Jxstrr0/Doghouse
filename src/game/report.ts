@@ -6,6 +6,7 @@
 // lays them out and src/ui/shareCard.ts draws them.
 
 import { wallClock } from '../sim/clock';
+import type { Incident } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { getWell, kickReport, spent, type LostReason, type TourState } from '../sim/tour';
 import { parFor } from '../sim/plan';
@@ -52,6 +53,8 @@ export interface WellReport {
   shutIns: number;
   /** Drilled with an assist on (milestone 6): a small mark on the report. */
   assisted: boolean;
+  /** The crew's incidents this tour, in order (milestone 6, src/sim/crew.ts). */
+  incidents: Incident[];
   /**
    * The drilling curve: depth against hours as the tour logged it (null with
    * fewer than two points, as on a tour saved before the log), and par's.
@@ -60,15 +63,9 @@ export interface WellReport {
   par: { hours: number[]; depthFt: number[] };
 }
 
-/** The tour fields the report reads that later milestones add. */
-type Extras = {
-  assisted?: boolean;
-};
-
 /** Builds the report from a finished (or lost) tour. */
 export function buildReport(tour: TourState, settlement: Settlement): WellReport {
   const well = getWell(tour.wellId);
-  const extras = tour as TourState & Extras;
   const hours = tour.seconds / 3600;
   const parHours = settlement.parHours;
   const kicks = kickReport(tour).map((k, i) => ({ n: i + 1, ...k }));
@@ -104,7 +101,8 @@ export function buildReport(tour: TourState, settlement: Settlement): WellReport
     maxGainBbl: tour.stats.maxGainBbl,
     maxCasingPsi: tour.stats.maxCasingPsi,
     shutIns: tour.stats.shutIns,
-    assisted: extras.assisted === true,
+    assisted: tour.assistedEver,
+    incidents: tour.crew.incidents.map((i) => ({ ...i })),
     log,
     par: { hours: parCurve.map((p) => p.hours), depthFt: parCurve.map((p) => p.depthFt) },
   };
@@ -117,7 +115,9 @@ export function buildReport(tour: TourState, settlement: Settlement): WellReport
 export function verdictOf(tour: TourState, grades: Record<KickGrade, number>, vsPar: number): Verdict {
   if (tour.lost) return 'lost';
   if (grades.writeUp > 0) return 'writeUp';
-  if (spent(tour) <= tour.plan.budget && vsPar <= 0) return 'clean';
+  // A clean well is under par and budget with nobody hurt (a near miss is not an injury).
+  const hurt = tour.crew.incidents.some((i) => i.kind !== 'nearMiss');
+  if (!hurt && spent(tour) <= tour.plan.budget && vsPar <= 0) return 'clean';
   return 'handedOver';
 }
 

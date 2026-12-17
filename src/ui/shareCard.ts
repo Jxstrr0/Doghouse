@@ -91,20 +91,31 @@ export function drawShareCard(view: ReportView): HTMLCanvasElement {
   } while (size >= 60 && x.measureText(view.title).width > inner);
   x.fillText(fit(x, view.title, inner), PAD, 238);
 
+  // A row of small chips: the crew's safety this tour, and Assisted when an
+  // assist was on. An incident fills its chip amber or red; the words say it.
   let y = 268;
-  if (view.assisted) {
-    x.font = `700 30px ${font}`;
-    const w = x.measureText(view.assisted).width + 36;
-    rounded(x, PAD, y, w, 46, 23);
-    x.strokeStyle = col.line;
-    x.lineWidth = 2;
-    x.stroke();
-    x.fillStyle = col.dim;
-    x.fillText(view.assisted, PAD + 18, y + 33);
-    y += 62;
-  } else {
-    y += 16;
-  }
+  x.font = `700 30px ${font}`;
+  let chipX = PAD;
+  const chip = (text: string, level: ReportLevel): void => {
+    const w = Math.min(x.measureText(text).width + 36, W - PAD - chipX);
+    if (w < 80) return;
+    rounded(x, chipX, y, w, 46, 23);
+    if (level === 'ok') {
+      x.strokeStyle = col.line;
+      x.lineWidth = 2;
+      x.stroke();
+      x.fillStyle = col.dim;
+    } else {
+      x.fillStyle = level === 'danger' ? col.danger : col.warn;
+      x.fill();
+      x.fillStyle = level === 'danger' ? col.dangerInk : col.warnInk;
+    }
+    x.fillText(fit(x, text, w - 36), chipX + 18, y + 33);
+    chipX += w + 14;
+  };
+  chip(view.safety.chip, view.safety.level);
+  if (view.assisted) chip(view.assisted, 'ok');
+  y += 62;
 
   // The hero panel: the big number, what it is, and the hours.
   const heroH = 316;

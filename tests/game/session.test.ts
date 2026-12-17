@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inputsFrom, loadSession, newTour, saveSession } from '../../src/game/session';
+import { TOUR_STATE_VERSION } from '../../src/sim/tour';
 
 /** A stand-in for localStorage, as a plain map. */
 function fakeStorage(initial: Record<string, string> = {}): Storage {
@@ -62,6 +63,6 @@ describe('saving', () => {
       'localStorage',
       fakeStorage({ 'doghouse.tour.v1': JSON.stringify({ tour: { version: 0 }, faders: {} }) }),
     );
-    expect(loadSession().tour.version).toBe(1);
+    expect(loadSession().tour.version).toBe(TOUR_STATE_VERSION);
   });
 });

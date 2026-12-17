@@ -34,6 +34,13 @@ export interface RigSpec {
   /** Feet added per connection: one joint on a single, two on a double, three on a triple. */
   standFt: number;
   connectionMinutes: number;
+  /** Surface hole diameter, in. */
+  surfaceHoleIn: number;
+  /** Main hole diameter (below the surface casing), in. */
+  holeIn: number;
+  /** Drill pipe outside and inside diameters, in. */
+  pipeOdIn: number;
+  pipeIdIn: number;
 }
 
 export const RIGS = rigsJson as unknown as Record<RigId, RigSpec>;

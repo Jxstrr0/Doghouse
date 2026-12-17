@@ -7,6 +7,22 @@
     "flowExponent": 1.8,
     "referenceFlowGpm": 1000
   },
+  "standpipe": {
+    "about": "Standpipe pressure (plan v2) = string loss + bit loss + annular loss. String loss = kPipe x MW x (Q / referenceFlowGpm)^flowExponent x MD / 1000, like the annulus. Bit loss = MW x Q^2 / (bitConstant x TFA^2), the standard nozzle formula. kPipe 20 is for 5 in pipe; a 0.6 sq in nozzle area gives 2,705 psi for 11.3 ppg at 850 gpm and 4,500 ft, inside Kick's 2,188 to 3,211 psi. kickPsiPerBbl takes pressure off for each bbl of light kick fluid in the annulus.",
+    "kPipe": 20,
+    "tfaSqIn": 0.6,
+    "bitConstant": 12031,
+    "kickPsiPerBbl": 4
+  },
+  "geometry": {
+    "about": "Pipe and hole volumes: capacity in bbl per ft = diameter in inches squared / capacityConstant. Pump output is bbl per stroke (plan v2 start value).",
+    "capacityConstant": 1029.4,
+    "pumpBblPerStroke": 0.1
+  },
+  "kill": {
+    "about": "Kill mud is mixed in steps of mixStepPpg, always rounded up (plan v2: 11.22 ppg is mixed as 11.3).",
+    "mixStepPpg": 0.1
+  },
   "influx": {
     "about": "Kick influx rate in bbl/min = cPerm x underbalance psi x open permeable ft / 1000. cPerm runs from tight sand to fractured carbonate.",
     "cPermTight": 0.0005,

@@ -16,7 +16,7 @@ Kelbo can test on his phone.
 - [x] A plain portrait screen: four gauges, five faders, alarm lamps and the
       radio strip driving the sim, no 3D yet; pause cover, units switch
       (oilfield or metric) and autosave with resume
-- [ ] Line the sim up with plan v2: standpipe pressure formula (2,705 psi
+- [x] Line the sim up with plan v2: standpipe pressure formula (2,705 psi
       test), clock speeds per rig state, the eleven-lamp table, pipe and
       annulus volumes, and the kill sheet and MAASP maths as tested formulas
 - [ ] GitHub Pages deploy and a phone test link

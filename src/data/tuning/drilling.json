@@ -35,12 +35,8 @@
     "settledWithinPsi": 5
   },
   "hole": {
-    "about": "8.75 in hole with 5 in drill pipe. Capacities in bbl per ft: hole = 8.75^2 / 1029.4; annulus = (8.75^2 - 5^2) / 1029.4.",
-    "holeBblPerFt": 0.07438,
-    "annulusBblPerFt": 0.05009,
+    "about": "Hole cleaning and drag. Hole and pipe sizes come from the rig (rigs.json). Annular velocity = annularVelocityFactor x Q / (Dhole^2 - Dpipe^2), ft/min; under minAnnularVelocityFtMin cuttings build a bed.",
     "annularVelocityFactor": 24.5,
-    "holeDiameterIn": 8.75,
-    "pipeDiameterIn": 5,
     "minAnnularVelocityFtMin": 120,
     "cuttingsDragPctPer100Ft": 1,
     "shaleSwellPctPerHour": 1,
@@ -55,12 +51,6 @@
     "dollarsPerBbl": 45,
     "weightUpDollarsPerPpgBbl": 12,
     "activeSystemBbl": 450
-  },
-  "spp": {
-    "about": "Standpipe pressure = annular loss + (stringPsiPer1000Ft x MD / 1000 + bitPsi) x MW/10 x (Q / 1000)^1.8, minus kickPsiPerBbl for each bbl of light kick fluid in the annulus. Not in the plan: starting values that land in Kick's 2,188 to 3,211 psi drilling range.",
-    "stringPsiPer1000Ft": 350,
-    "bitPsi": 2300,
-    "kickPsiPerBbl": 4
   },
   "gas": {
     "about": "Gas units at the shakers. Background wanders between backgroundMin and backgroundMax. A connection with a thin overbalance brings a spike of connectionMin to connectionMax a bottoms-up later. Kick gas adds unitsPerKickBbl for each bbl of influx, also a bottoms-up later, and fades over decayMinutes.",

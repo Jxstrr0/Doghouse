@@ -20,7 +20,15 @@ never change another. Each stream's state is four numbers, saved with the game.
 | ECD | `ECD = MW + APL / (0.052 × TVD)` | 11.3 ppg at 850 gpm and 4,500 ft gives 11.56, inside Kick's 11.49 to 11.62 |
 | Influx | `q = cPerm × underbalance × open ft / 1000` | bbl/min; cPerm 0.0005 (tight sand) to 0.004 (fractured carbonate) |
 | Losses | `q = 0.002 × psi over fracture`, up to 20 bbl/min | starting value, not from Kick |
-| Kill mud | `KMW = MW + SIDPP / (0.052 × TVD)` | |
+| Standpipe | `SPP = P_string + P_bit + APL` | plan v2; 2,705 psi at 11.3 ppg, 850 gpm, 4,500 ft, inside Kick's 2,188 to 3,211; zero with pumps off |
+| String friction | `P_string = kPipe × MW × (Q/1000)^1.8 × MD/1000` | kPipe 20 for 5 in pipe |
+| Bit nozzles | `P_bit = MW × Q² / (12031 × TFA²)` | TFA 0.6 sq in |
+| Pipe capacity | `C = ID² / 1029.4` | bbl/ft; 5 in pipe (4.276 in ID) holds 142 bbl at 8,000 ft, 1,421 strokes at 0.1 bbl a stroke |
+| Annulus capacity | `C = (Dhole² − OD²) / 1029.4` | bbl/ft; 8.75 in hole round 5 in pipe holds 401 bbl at 8,000 ft |
+| Kill mud | `KMW = MW + SIDPP / (0.052 × TVD)` | mixed rounded up to 0.1 ppg (11.22 is mixed as 11.3) |
+| ICP | `ICP = SIDPP + P_SCR` | 300 + 600 = 900 psi in plan v2's example |
+| FCP | `FCP = P_SCR × KMW / MW` | 600 × 11.3 / 10.5 = 646 psi |
+| MAASP | `MAASP = (EMW_LOT − MW) × 0.052 × TVD_shoe` | 13.5 ppg leak-off, 10.5 ppg mud, 3,500 ft shoe: 546 psi |
 | Differential sticking | still over 2 min, over 1,500 psi against open permeable rock | |
 
 `readOpenHole` reads every open layer (below the casing shoe, above the bit)
@@ -35,7 +43,18 @@ the psi gap is biggest.
 
 ## Known simplifications
 
-- Vertical wells only so far (TVD = MD). Horizontals come with Hollin Basin.
+- Vertical wells only so far (TVD = MD). Horizontals come with Fireweed Basin.
+- One mud in the hole: plan v2's fluid column (a stack of slugs in the string
+  and the annulus) comes with milestone 2's kills. The kill sheet formulas
+  above are tested now and wired in then.
+- The annulus uses the rig's main hole size all the way up (no casing inside
+  diameter above the shoe yet). kHole 1.6 and kPipe 20 were set for an 8.75 in
+  hole and 5 in pipe and are used as they are on the single rig.
+- Until leak-off tests arrive (milestone 2), the leak-off result at the shoe
+  is the fracture pressure of the rock just below it. The practice well's
+  surface shoe at 450 ft takes very little casing pressure, so shutting in a
+  deep kick lights SHOE: true to life, and the reason real wells set
+  intermediate casing.
 - Uses the browser's `Math.pow`, `Math.exp` and `Math.log`. They can differ in
   the last digit between browsers, which doesn't matter for saves (they store
   state, not replays). If shared replays or daily seeds ever need identical
@@ -82,17 +101,45 @@ the kick out; when the mud holds the zone, the well is dead and can be opened.
 
 ## Clock (`clock.ts`)
 
-Played time is 1 game minute per real second. Routine connections and trips
-run on the crew's fast clock and drop to played time on any warning sign (a
-lit lamp, a pit gain, gas, flow with the pumps off). The fast button is 4x
-played time unless a lamp is lit. Shut in, the clock slows to 10 game seconds
-per real second. Pausing is the screen's job. Every speed is in
+Game seconds per real second, by rig state (plan v2):
+
+| Rig state | Speed |
+| --- | --- |
+| Drilling, circulating | 60x (a 12-hour tour in about 12 real minutes) |
+| Fast button | 240x, back to 60x on any early sign or a crew warning call in the last 5 game minutes |
+| Routine connection, trip (crew clock) | 240x |
+| Played connection (a warning sign showed) | 15x: a 4-minute connection plays in 16 real seconds |
+| Flow check | 15x |
+| Shut in | 10x |
+
+A warning sign is a lamp that slows the clock, a pit gain, gas coming up, or
+flow with the pumps off; a trip drops to 60x on one. However fast the clock
+runs, the sim steps at most one game second at a time, so speed never changes
+the well. Pausing is the screen's job. Every speed is in
 `src/data/tuning/time.json`.
 
 ## Lamps (`alarms.ts`)
 
-KICK, GAS, H2S, LOSS, BIT, HOLE, DRAG and CSG, each off, amber (warn) or red
-(danger), from thresholds in `src/data/tuning/alarms.json`.
+Plan v2's eleven lamps, thresholds in `src/data/tuning/alarms.json`:
+
+| Lamp | Amber | Red | Slows the clock |
+| --- | --- | --- | --- |
+| KICK | 5 bbl gain, or flow on a flow check | 10 bbl gain | yes |
+| GAS | 50 units over background | 200 over | yes |
+| H2S | 10 ppm | 15 ppm | yes (no sour gas in Esker Plains) |
+| LOSS | 5 bbl an hour lost | 20 bbl an hour | yes |
+| SHOE | casing pressure 80% of MAASP | 95% | yes |
+| DRAG | 20% | 30% | at red |
+| HOLE | 60% | 40% | no |
+| BIT | 25% life left | 10% | no |
+| TEMP | 275 °F | 300 °F | no |
+| COST | 90% of budget | 100% | no |
+| BOP | white while the BOP is closed (a status) | | no |
+
+The first eight sit on the main panel; TEMP, COST and BOP are a swipe away,
+with a narrow marker at the end of the main row that lights for them. Amber
+lamps carry a dot and red ones a triangle and flash, so colour is never the
+only signal.
 
 ## The practice well
 

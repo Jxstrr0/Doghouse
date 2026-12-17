@@ -105,6 +105,85 @@ export function killMudPpg(mudPpg: number, sidppPsi: number, tvdFt: number): num
   return mudPpg + psiToPpg(Math.max(0, sidppPsi), tvdFt);
 }
 
+/**
+ * Mixed kill mud: the kill weight rounded up to the next step the mud
+ * engineer can mix (0.1 ppg). Rounding up keeps the kill on the safe side.
+ */
+export function mixedKillMudPpg(killPpg: number, step: number = tuning.kill.mixStepPpg): number {
+  // The tiny nudge stops 11.3 coming out as 11.4 from floating-point dust.
+  return Math.ceil(killPpg / step - 1e-9) * step;
+}
+
+/**
+ * Initial circulating pressure, the drillpipe pressure to hold as the kill
+ * starts: ICP = SIDPP + P_SCR (the slow circulating rate pressure).
+ */
+export function icpPsi(sidppPsi: number, slowRatePsi: number): number {
+  return sidppPsi + slowRatePsi;
+}
+
+/**
+ * Final circulating pressure, held once kill mud reaches the bit:
+ * FCP = P_SCR x KMW / MW (heavier mud costs more friction to pump).
+ */
+export function fcpPsi(slowRatePsi: number, killPpg: number, mudPpg: number): number {
+  return (slowRatePsi * killPpg) / mudPpg;
+}
+
+/**
+ * Maximum allowable annular surface pressure: the most casing pressure the
+ * shoe can take before it breaks down.
+ *   MAASP = (EMW_LOT - MW) x 0.052 x TVD_shoe
+ * EMW_LOT is the leak-off test result at the shoe, as a ppg equivalent.
+ */
+export function maaspPsi(leakOffPpg: number, mudPpg: number, shoeTvdFt: number): number {
+  return Math.max(0, hydrostaticPsi(leakOffPpg - mudPpg, shoeTvdFt));
+}
+
+/** Inside a pipe, bbl per ft: C = ID^2 / 1029.4 (ID in inches). */
+export function pipeCapacityBblPerFt(idIn: number): number {
+  return (idIn * idIn) / tuning.geometry.capacityConstant;
+}
+
+/** Between the hole wall and the pipe, bbl per ft: C = (Dhole^2 - OD^2) / 1029.4. */
+export function annulusCapacityBblPerFt(holeIn: number, odIn: number): number {
+  return Math.max(0, holeIn * holeIn - odIn * odIn) / tuning.geometry.capacityConstant;
+}
+
+/** Pump strokes to move a volume (bbl), at the pump's output per stroke. */
+export function strokesFor(bbl: number, bblPerStroke: number = tuning.geometry.pumpBblPerStroke): number {
+  return bbl / bblPerStroke;
+}
+
+/**
+ * Friction inside the drill string, psi:
+ *   P_string = kPipe x MW x (Q / 1000)^1.8 x MD / 1000
+ */
+export function stringLossPsi(mudPpg: number, flowGpm: number, mdFt: number): number {
+  if (flowGpm <= 0 || mdFt <= 0) return 0;
+  const { flowExponent, referenceFlowGpm } = tuning.annularFriction;
+  return tuning.standpipe.kPipe * mudPpg * Math.pow(flowGpm / referenceFlowGpm, flowExponent) * (mdFt / 1000);
+}
+
+/**
+ * Pressure drop across the bit nozzles, psi (the standard nozzle formula):
+ *   P_bit = MW x Q^2 / (12031 x TFA^2), TFA the total nozzle area in sq in.
+ */
+export function bitLossPsi(mudPpg: number, flowGpm: number, tfaSqIn: number = tuning.standpipe.tfaSqIn): number {
+  if (flowGpm <= 0 || tfaSqIn <= 0) return 0;
+  return (mudPpg * flowGpm * flowGpm) / (tuning.standpipe.bitConstant * tfaSqIn * tfaSqIn);
+}
+
+/**
+ * Standpipe pressure, what the pumps push against:
+ *   SPP = P_string + P_bit + APL
+ * Zero with the pumps off.
+ */
+export function standpipePsi(mudPpg: number, flowGpm: number, mdFt: number): number {
+  if (flowGpm <= 0) return 0;
+  return stringLossPsi(mudPpg, flowGpm, mdFt) + bitLossPsi(mudPpg, flowGpm) + annularLossPsi(mudPpg, flowGpm, mdFt);
+}
+
 /** How a layer of open hole sits against the wellbore pressure. */
 export interface LayerReading {
   layer: Layer;

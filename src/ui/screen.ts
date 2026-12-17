@@ -12,7 +12,7 @@
 // sim's state itself. All words come from the string table.
 
 import { t, tDynamic, type StringKey } from '../data/strings';
-import { LAMPS } from '../sim/alarms';
+import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import { act, getWell, type Action } from '../sim/tour';
 import { faderSteps, inputsFrom, type FaderId, type Session } from '../game/session';
 import { el, setAttr, setData, setText } from './dom';
@@ -78,13 +78,19 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   cab.corners.right.append(speedButton);
 
   // --- Lamps -------------------------------------------------------------------
+  // Eight lamps in fixed places on page one; swipe for TEMP, COST and BOP.
+  // The narrow last cell on page one lights to match the worst lamp over there.
   const lampEls = new Map<string, HTMLElement>();
-  const lampRow = el('div', { class: 'lamps', role: 'group', 'aria-label': t('lamp.panel') });
-  for (const id of LAMPS) {
+  const makeLamp = (id: LampId): HTMLElement => {
     const lamp = el('span', { class: 'lamp', role: 'img', 'data-level': 'off' }, [t(`lamp.${id}`)]);
     lampEls.set(id, lamp);
-    lampRow.append(lamp);
-  }
+    return lamp;
+  };
+  const moreLamp = el('span', { class: 'lamp lamp--more', role: 'img', 'data-level': 'off' }, ['›']);
+  const lampRow = el('div', { class: 'lamps', role: 'group', 'aria-label': t('lamp.panel'), tabindex: 0 }, [
+    el('div', { class: 'lamps__page' }, [...MAIN_LAMPS.map(makeLamp), moreLamp]),
+    el('div', { class: 'lamps__page', role: 'group', 'aria-label': t('lamp.more') }, MORE_LAMPS.map(makeLamp)),
+  ]);
 
   // --- Radio -------------------------------------------------------------------
   const radioSpeaker = el('span', { class: 'radio__speaker' });
@@ -332,6 +338,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setData(lamp, 'level', view.lamps[id].level);
         setAttr(lamp, 'aria-label', view.lamps[id].spoken);
       }
+      setData(moreLamp, 'level', view.moreLamps.level);
+      setAttr(moreLamp, 'aria-label', view.moreLamps.spoken);
 
       if (view.radio && view.radio.id !== lastRadioId) {
         lastRadioId = view.radio.id;

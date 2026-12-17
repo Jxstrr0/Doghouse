@@ -68,11 +68,17 @@ export const en = {
   'lamp.bit': 'Bit',
   'lamp.hole': 'Hole',
   'lamp.drag': 'Drag',
-  'lamp.csg': 'Csg',
+  'lamp.shoe': 'Shoe',
+  'lamp.temp': 'Temp',
+  'lamp.cost': 'Cost',
+  'lamp.bop': 'BOP',
+  'lamp.more': 'More lamps',
+  'lamp.moreLit': 'A lamp on the next page is lit: {lamps}',
   'lamp.panel': 'Alarm lamps',
   'lamp.warn': 'warning',
   'lamp.danger': 'danger',
   'lamp.off': 'clear',
+  'lamp.on': 'on',
   'lamp.state': '{lamp}: {level}',
 
   // Gauges

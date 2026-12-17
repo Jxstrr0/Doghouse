@@ -29,6 +29,8 @@ import { cabView, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createSaveControls } from './savecode';
+import { createSlotControls } from './slots';
+import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
 
@@ -45,6 +47,10 @@ export interface ScreenHooks {
   onGuideDone: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
   onLoadSave: (save: SaveData) => void;
+  /** Another save slot was picked on the pause card. */
+  onSlot: (slot: SlotNo) => void;
+  /** Another tab saved this tour since: load that newer save here. */
+  onReloadSave: () => void;
 }
 
 export interface Screen {
@@ -52,6 +58,12 @@ export interface Screen {
   render(session: Session, paused: boolean): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
+  /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
+  showSlots(records: SlotRecord[], active: SlotNo, now: number): void;
+  /** A line under the slots, or null to clear it. */
+  slotNote(text: string | null): void;
+  /** Another tab saved this tour since: the pause card says so and offers to load it. */
+  setElsewhere(on: boolean): void;
 }
 
 const FADERS: { id: FaderId; label: StringKey; long: StringKey }[] = [
@@ -320,6 +332,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   restart.dataset.hold = 'true';
   setText(restart.querySelector('.action__label') as HTMLElement, t('pause.restartConfirm'));
   const saveCode = createSaveControls(getSession, hooks.onLoadSave, actionButton);
+  const slots = createSlotControls(hooks.onSlot);
+  // Shown instead of Resume when another tab has saved this tour since.
+  const reload = el('button', { class: 'big-button', type: 'button' }, [t('slots.reload')]);
+  reload.addEventListener('click', () => hooks.onReloadSave());
+  const elsewhere = el('div', { class: 'overlay__warn', role: 'alert', hidden: true }, [
+    el('p', { class: 'overlay__note' }, [t('slots.elsewhere')]),
+    reload,
+  ]);
   const pauseWell = el('p', { class: 'overlay__note' });
   const pauseClock = el('p', { class: 'overlay__clock' });
   const pauseOverlay = el(
@@ -331,6 +351,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         pauseWell,
         pauseClock,
         el('p', { class: 'overlay__note' }, [t('pause.note')]),
+        elsewhere,
         resume,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.units') }, [
           el('span', { class: 'choices__label' }, [t('pause.units')]),
@@ -349,6 +370,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           ...wellChoices,
         ]),
         restart,
+        slots.root,
         saveCode.root,
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
@@ -408,6 +430,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   return {
     root,
     saveLoaded: (session) => saveCode.loaded(session),
+    showSlots: (records, active, now) => slots.show(records, active, getSession().settings.units, now),
+    slotNote: (text) => slots.note(text),
+    setElsewhere(on) {
+      elsewhere.hidden = !on;
+      resume.hidden = on;
+    },
     render(session, paused) {
       const { tour, settings } = session;
       const inputs = inputsFrom(session);

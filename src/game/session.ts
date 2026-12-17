@@ -13,6 +13,7 @@ import type { Units } from '../ui/format';
 import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
 import type { GaugeId } from '../ui/view';
 import { createGuide, type GuideState } from './guide';
+import { isSlotNo, type SlotNo } from './save/slots';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
 export type View = 'rig' | 'hole' | 'kill';
@@ -48,8 +49,11 @@ export interface Session {
   scene?: string;
 }
 
-const TOUR_KEY = 'doghouse.tour.v1';
+/** The tour being played: written on every autosave (localStorage finishes before the page closes). */
+export const TOUR_KEY = 'doghouse.tour.v1';
 const SETTINGS_KEY = 'doghouse.settings.v1';
+/** Which save slot (1 to 3) the tour being played belongs to. */
+export const ACTIVE_SLOT_KEY = 'doghouse.slots.v1';
 
 const DEFAULT_SETTINGS: Settings = {
   units: 'oilfield',
@@ -128,19 +132,43 @@ export function newTour(settings: Settings = loadSettings()): Session {
 }
 
 /** The saved session if there is one that still fits this version, or a new one. */
+/** The tour being played, from this browser's last autosave, or null if there's none that loads. */
+export function loadWorkingSave(): SaveData | null {
+  const saved = read<unknown>(TOUR_KEY);
+  if (saved === null) return null;
+  try {
+    // 0.2.0.0 kept { tour, faders, guide } with no version or well of its own.
+    const raw = typeof saved === 'object' && 'version' in saved ? saved : fromLocalRecord(saved);
+    return migrate(raw);
+  } catch (err) {
+    console.warn('Doghouse: the saved tour could not be read; starting a new one', err);
+    return null;
+  }
+}
+
 export function loadSession(): Session {
   const settings = loadSettings();
-  const saved = read<unknown>(TOUR_KEY);
-  if (saved !== null) {
-    try {
-      // 0.2.0.0 kept { tour, faders, guide } with no version or well of its own.
-      const raw = typeof saved === 'object' && 'version' in saved ? saved : fromLocalRecord(saved);
-      return sessionFromSave(migrate(raw), settings);
-    } catch (err) {
-      console.warn('Doghouse: the saved tour could not be read; starting a new one', err);
-    }
-  }
-  return newTour(settings);
+  const save = loadWorkingSave();
+  return save ? sessionFromSave(save, settings) : newTour(settings);
+}
+
+/** The slot the tour being played belongs to (slot 1 for a save from before slots). */
+export function activeSlot(): SlotNo {
+  const active = read<{ active?: unknown }>(ACTIVE_SLOT_KEY)?.active;
+  return isSlotNo(active) ? active : 1;
+}
+
+export function setActiveSlot(slot: SlotNo): void {
+  write(ACTIVE_SLOT_KEY, { active: slot });
+}
+
+// Set when another tab has saved a newer copy of the tour: this tab stops
+// writing, so its older copy never lands on top (main.ts offers to load it).
+let held = false;
+
+/** Stops (or restarts) every save from this tab. */
+export function holdSaves(on: boolean): void {
+  held = on;
 }
 
 /** What a save keeps of a session: the tour, faders, guide and the well itself. */
@@ -161,7 +189,7 @@ export function sessionFromSave(save: SaveData, settings: Settings): Session {
 }
 
 export function saveSession(session: Session): void {
-  if (session.scene) return; // a test scene never touches the player's save
+  if (session.scene || held) return; // a test scene never touches the player's save
   write(TOUR_KEY, toSave(session));
   write(SETTINGS_KEY, session.settings);
 }

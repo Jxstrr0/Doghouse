@@ -12,11 +12,34 @@
 //
 // Anonymous play counts (src/game/analytics.ts) note when the game is ready,
 // when a tour starts and when one is handed over: numbers only, never a save.
+//
+// Saves (docs/SAVES.md): the tour being played is written to localStorage
+// every few seconds and when the page hides; its save slot in IndexedDB is
+// written at each connection, lamp change, pause and hide. If another tab
+// saves this tour, this tab stops saving and offers to load the newer one.
 
 import '@fontsource-variable/sofia-sans-condensed/wght.css';
 import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance } from './sim/clock';
-import { inputsFrom, loadSession, loadSettings, newTour, saveSession, sessionFromSave, type Session } from './game/session';
+import {
+  ACTIVE_SLOT_KEY,
+  activeSlot,
+  holdSaves,
+  inputsFrom,
+  loadSettings,
+  loadWorkingSave,
+  newTour,
+  saveSession,
+  sessionFromSave,
+  setActiveSlot,
+  toSave,
+  TOUR_KEY,
+  type Session,
+} from './game/session';
+import { openSlotStore, switchSlot, type SlotNo, type SlotStore } from './game/save/slots';
+import { lamps } from './sim/alarms';
+import type { TourState } from './sim/tour';
+import { t } from './data/strings';
 import type { SaveData } from './game/save/migrations';
 import { sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
@@ -35,6 +58,16 @@ function loadGaugeFont(): void {
 const MAX_FRAME_S = 0.25;
 /** Autosave every this many real seconds while playing. */
 const AUTOSAVE_S = 5;
+
+/** Changes at each connection and each lamp change: the moments a save slot is written. */
+function momentKey(tour: TourState): string {
+  return `${tour.mode}|${Object.values(lamps(tour)).join(',')}`;
+}
+
+/** A copy of the tour as it is now (a slot write may finish a moment later, after the tour has moved on). */
+function snapshot(session: Session): SaveData {
+  return structuredClone(toSave(session));
+}
 
 /** False on a test scene: nothing is counted. */
 let counting = true;
@@ -56,14 +89,28 @@ function noteFinished(session: Session): void {
   });
 }
 
-function boot(): void {
+async function boot(): Promise<void> {
   loadGaugeFont();
   // ?scene=kill and friends (src/game/scenes.ts): a set moment for testing,
   // never saved and never counted.
   const scene = sceneFromUrl(location.search);
   counting = scene === null;
   if (counting) startCounts();
-  let session: Session = scene ? sceneSession(scene, loadSettings()) : loadSession();
+  // The save slots open in the background; a scene never touches them.
+  const storeReady: Promise<SlotStore | null> = scene ? Promise.resolve(null) : openSlotStore();
+  let store: SlotStore | null = null;
+  let slot: SlotNo = activeSlot();
+  let session: Session;
+  if (scene) session = sceneSession(scene, loadSettings());
+  else {
+    // The working copy in localStorage is the newest. Only without one (a
+    // first visit, or a browser that kept IndexedDB but not localStorage)
+    // does the boot wait for the slot.
+    const working = loadWorkingSave();
+    const record = working ? null : await (await storeReady)?.get(slot);
+    const save = working ?? record?.save ?? null;
+    session = save ? sessionFromSave(save, loadSettings()) : newTour(loadSettings());
+  }
   // A resumed tour starts paused, so the player isn't dropped into it mid-kick.
   let paused = !scene && session.tour.seconds > 0;
   const resumed = paused;
@@ -77,12 +124,36 @@ function boot(): void {
     count('game_started', { how, first: !resumed });
   }
 
+  // Set when another tab has saved this tour since this one last did.
+  let elsewhere = false;
+  let lastMoment = momentKey(session.tour);
+
+  /** Writes the tour into its save slot (in the background). */
+  function storeSlot(): void {
+    if (!store || session.scene || elsewhere) return;
+    void store.put({ slot, savedAt: Date.now(), save: snapshot(session) });
+  }
+  /** Shows the three slots on the pause card, the one being played as it is now. */
+  async function refreshSlots(): Promise<void> {
+    if (!store || store.kind === 'none' || session.scene) return;
+    const records = (await store.list()).filter((r) => r.slot !== slot);
+    records.push({ slot, savedAt: Date.now(), save: toSave(session) });
+    screen.showSlots(records, slot, Date.now());
+  }
+  function pause(): void {
+    paused = true;
+    saveSession(session);
+    storeSlot();
+    void refreshSlots();
+  }
+
   const sound = createSound();
   const app = document.getElementById('app') as HTMLElement;
   const hooks = {
     onPause(p: boolean): void {
-      paused = p;
-      if (!p) noteStarted('continue');
+      if (p) return pause();
+      paused = false;
+      noteStarted('continue');
       saveSession(session);
     },
     onRestart(): void {
@@ -92,6 +163,7 @@ function boot(): void {
       finishNoted = false;
       noteStarted('again');
       saveSession(session);
+      storeSlot();
       // Rebuild the screen so the faders take the new well's starting positions.
       mount();
     },
@@ -115,14 +187,40 @@ function boot(): void {
       paused = true;
       finishNoted = session.tour.mode === 'done';
       saveSession(session);
+      storeSlot();
       mount();
       screen.saveLoaded(session);
+    },
+    async onSlot(target: SlotNo): Promise<void> {
+      if (!store || session.scene || elsewhere) return;
+      // This tour goes into its own slot first; if that fails, nothing moves.
+      const result = await switchSlot(store, { slot, save: snapshot(session) }, target, Date.now());
+      if (!result.ok) {
+        screen.slotNote(t('slots.switchFailed'));
+        return;
+      }
+      slot = target;
+      setActiveSlot(target);
+      // An empty slot starts a new tour on the Next well.
+      session = result.save ? sessionFromSave(result.save, session.settings) : newTour(session.settings);
+      sound.reset();
+      paused = true;
+      finishNoted = session.tour.mode === 'done';
+      lastMoment = momentKey(session.tour);
+      saveSession(session);
+      storeSlot();
+      mount();
+    },
+    onReloadSave(): void {
+      location.reload();
     },
   };
   let screen = createScreen(() => session, hooks);
   function mount(): void {
     screen = createScreen(() => session, hooks);
+    screen.setElsewhere(elsewhere);
     app.replaceChildren(screen.root);
+    void refreshSlots();
   }
   app.classList.remove('boot');
   app.replaceChildren(screen.root);
@@ -131,12 +229,26 @@ function boot(): void {
 
   // Pause the moment the page is hidden, and save.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      paused = true;
-      saveSession(session);
-    }
+    if (document.visibilityState === 'hidden') pause();
   });
   window.addEventListener('pagehide', () => saveSession(session));
+
+  // Another tab or window saved the tour (the storage event only fires in
+  // the other tabs): stop saving here, so this older copy never lands on top.
+  window.addEventListener('storage', (e) => {
+    if (session.scene || (e.key !== TOUR_KEY && e.key !== ACTIVE_SLOT_KEY)) return;
+    elsewhere = true;
+    holdSaves(true);
+    paused = true;
+    screen.setElsewhere(true);
+  });
+
+  // Once the slots open: a save from before slots becomes slot 1's tour.
+  void storeReady.then((opened) => {
+    store = opened;
+    storeSlot();
+    void refreshSlots();
+  });
 
   let last = performance.now();
   let sinceSave = 0;
@@ -159,6 +271,12 @@ function boot(): void {
         if (session.settings.well === 'first' && session.tour.wellId === 'first') session.settings.well = 'practice';
         saveSession(session);
       }
+      // Each connection and lamp change also writes the save slot.
+      const key = momentKey(session.tour);
+      if (key !== lastMoment) {
+        lastMoment = key;
+        storeSlot();
+      }
       sinceSave += dt;
       if (sinceSave >= AUTOSAVE_S) {
         sinceSave = 0;
@@ -172,4 +290,4 @@ function boot(): void {
   requestAnimationFrame(frame);
 }
 
-boot();
+void boot();

@@ -171,15 +171,15 @@ How the sound works is in `docs/SOUND.md`; the voices in `docs/VOICES.md`.
       version ready" bar when an update lands (never on a first visit), and
       a home-screen icon
 - [x] Cloud backup: every save slot kept online under a cloud code, restored
-      by typing the code on another phone. Switched off until the saves
-      Worker with Doghouse in it is uploaded to Cloudflare (Kelbo's yes)
+      by typing the code on another phone (on since 0.7.0.1, once the saves
+      Worker with Doghouse in it was uploaded with Kelbo's yes)
 - [x] Longlight Passport stamp from the career, the Supporter check and the
       Support Longlight link (no perks yet: Kelbo picks them)
 - [x] The site's side: Doghouse in the saves and account Workers' lists, and
       in the Passport registry (Kelbo.Website PRs 603 and 604). Play counts,
       Web Analytics and the Workbench listing came in 0.1.1
-- [ ] Upload the saves and account Workers to Cloudflare, then switch cloud
-      backup on (`CLOUD_LIVE` in `src/game/save/cloud.ts`)
+- [x] The saves and account Workers uploaded to Cloudflare with Doghouse in
+      them (17 December 2026), and cloud backup switched on
 
 ## Next milestones (plan v2)
 

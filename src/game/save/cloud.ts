@@ -28,10 +28,10 @@ import { isSlotNo, type SlotNo } from './slots';
 
 /**
  * True once the saves Worker takes Doghouse's copies (Kelbo.Website's
- * saves.js lists `doghouse` and Kelbo has uploaded it to Cloudflare). Until
- * then the Cloud backup group stays off the pause card.
+ * saves.js lists `doghouse` and Kelbo has uploaded it to Cloudflare; done
+ * 17 Dec 2026). False keeps the Cloud backup group off the pause card.
  */
-export const CLOUD_LIVE = false;
+export const CLOUD_LIVE = true;
 
 /** The Worker's address for Doghouse's copies (also in vite.config.ts's page policy). */
 export const CLOUD_URL = 'https://saves.longlight.games/v1/doghouse/';

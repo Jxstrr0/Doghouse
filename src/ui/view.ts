@@ -7,7 +7,9 @@ import alarmTuning from '../data/tuning/alarms.json';
 import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
 import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
-import { NO_MARGIN, budgetLeft, gasUnits, getWell, holePct, spent, type TourState } from '../sim/tour';
+import { NO_MARGIN, budgetLeft, gasUnits, getWell, holePct, kickReport, spent, type TourState } from '../sim/tour';
+import { kickGrade, type KickRecord } from '../sim/kill';
+import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
 
@@ -70,13 +72,34 @@ export interface CabView {
   gauges: Record<GaugeId, GaugeView>;
   /** The ECD gauge's safe band, ppg (null if nothing to show). */
   ecdBand: { pore: number | null; frac: number | null };
+  /** The SPP gauge's band during a kill: the schedule, give or take the coach's tolerance, psi. */
+  sppBand: { from: number | null; to: number | null };
+  /** The Kill sheet view in the cab window. */
+  killSheet: KillSheetView;
   helper: string;
   faders: Record<'wob' | 'rotary' | 'pumps' | 'mud' | 'choke', FaderView>;
   actions: Record<'flowCheck' | 'shutIn' | 'casing' | 'bitTrip', ActionView>;
-  /** The end-of-well card: handed over, or lost in a blowout. */
-  done: null | { title: string; note: string | null; rows: [string, string][] };
+  /** The end-of-well card: handed over, or lost in a blowout, with a line per kick. */
+  done: null | { title: string; note: string | null; rows: [string, string][]; kicks: string[] };
   /** Labels for the Hole view, in the player's units. */
   hole: { bit: string; ecd: string; shoe: string; casingPoint: string | null; pore: string; frac: string };
+}
+
+/** The Kill sheet view: a status line, the schedule as a chart, and the sheet's rows. */
+export interface KillSheetView {
+  status: string;
+  /** The drillpipe schedule, psi against strokes, and where the kill is on it (null before a kill sheet). */
+  chart: null | {
+    icp: number;
+    fcp: number;
+    toBit: number;
+    total: number;
+    strokes: number | null;
+    dp: number | null;
+    /** True for the driller's first circulation, which holds ICP all the way round. */
+    flat: boolean;
+  };
+  rows: [string, string][];
 }
 
 /** The fader settings the player has chosen, in real units. */
@@ -156,6 +179,11 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     radioLog,
     gauges,
     ecdBand: { pore, frac },
+    sppBand:
+      live.killTargetPsi === null
+        ? { from: null, to: null }
+        : { from: live.killTargetPsi - wellTuning.kill.coachTolerancePsi, to: live.killTargetPsi + wellTuning.kill.coachTolerancePsi },
+    killSheet: killSheetView(state, f),
     helper: helperLine(state, f, gauges, selected, pore, frac),
     faders: faderViews(state, f, faders),
     actions: actionViews(state, well.tdFt),
@@ -239,6 +267,16 @@ function helperLine(
   frac: number | null,
 ): string {
   const live = state.live;
+  if (state.mode === 'shutIn' && live.gpm > 0 && live.killTargetPsi !== null && state.killSheet) {
+    const sheet = state.killSheet;
+    return t('help.kill', {
+      dp: f.full(f.pressure, live.sppPsi),
+      target: f.full(f.pressure, live.killTargetPsi),
+      verdict: t(scheduleVerdict(live.sppPsi, live.killTargetPsi)),
+      strokes: num(live.killStrokes),
+      total: num(sheet.strokesToBit + sheet.strokesBitToSurface),
+    });
+  }
   if (state.mode === 'shutIn') {
     return live.shutInSettled
       ? t('help.shutIn', {
@@ -278,6 +316,86 @@ function helperLine(
     case 'bit':
       return t('help.bit', { pct: `${gauges.bit.text}%` });
   }
+}
+
+/** On the schedule, or which way to move the choke. */
+function scheduleVerdict(dp: number, target: number): StringKey {
+  const off = dp - target;
+  if (Math.abs(off) <= wellTuning.kill.coachTolerancePsi) return 'kill.verdict.on';
+  return off > 0 ? 'kill.verdict.high' : 'kill.verdict.low';
+}
+
+/** The Kill sheet view: what the toolpush filled in, and where the kill stands. */
+function killSheetView(state: TourState, f: Formatter): KillSheetView {
+  const sheet = state.killSheet;
+  const live = state.live;
+  if (!sheet) return { status: t('kill.none'), chart: null, rows: [] };
+  const kill = state.kill;
+  const total = sheet.strokesToBit + sheet.strokesBitToSurface;
+  const p = (psi: number): string => f.full(f.pressure, psi);
+  // What the driller needs while pumping comes first: the window shows
+  // about five rows before it scrolls.
+  const rows: [string, string][] = [
+    [t('kill.row.icp'), p(sheet.icpPsi)],
+    [t('kill.row.fcp'), p(sheet.fcpPsi)],
+    [t('kill.row.kmw'), t('kill.kmwValue', { kmw: f.full(f.density, sheet.killPpg), mix: f.full(f.density, sheet.mixPpg) })],
+    [t('kill.row.toBit'), num(sheet.strokesToBit)],
+    [t('kill.row.toSurface'), num(sheet.strokesBitToSurface)],
+    [t('kill.row.maasp'), t('kill.maaspValue', { now: p(sheet.maaspPsi), kill: p(sheet.maaspKillPsi) })],
+    [t('kill.row.sidpp'), p(sheet.sidppPsi)],
+    [t('kill.row.sicp'), p(sheet.sicpPsi)],
+    [t('kill.row.gain'), f.full(f.volume, sheet.gainBbl)],
+    [t('kill.row.mud'), f.full(f.density, sheet.mudPpg)],
+    [t('kill.row.scr'), t('kill.scrValue', { psi: p(sheet.scrPsi), spm: num(sheet.scrSpm), depth: f.full(f.depth, sheet.scrDepthFt) })],
+  ];
+  let status: string;
+  const open = state.mode === 'shutIn' && sheet.atSeconds >= state.shutIn.startedAt;
+  if (!open) status = t('kill.closed');
+  else if (!kill) status = t('kill.ready', { mix: f.full(f.density, sheet.mixPpg), icp: p(sheet.icpPsi) });
+  else if (kill.phase === 'dead') status = t('kill.dead');
+  else if (kill.phase === 'check') status = t('kill.check');
+  else if (kill.phase === 'weightUp') status = t('kill.weightUp', { mix: f.full(f.density, sheet.mixPpg) });
+  else
+    status = t('kill.circulating', {
+      method: t(kill.method === 'waitWeight' ? 'kill.method.waitWeight' : 'kill.method.drillers'),
+      n: num(kill.circulation),
+      strokes: num(kill.strokes),
+      total: num(total),
+    });
+  const onSchedule = open && kill !== null && (kill.phase === 'circulating' || kill.phase === 'weightUp');
+  return {
+    status,
+    chart: {
+      icp: sheet.icpPsi,
+      fcp: sheet.fcpPsi,
+      toBit: sheet.strokesToBit,
+      total,
+      strokes: onSchedule ? Math.min(kill.strokes, total) : null,
+      dp: onSchedule && live.gpm > 0 ? live.sppPsi : null,
+      flat: onSchedule && kill.method === 'drillers' && kill.circulation === 1,
+    },
+    rows,
+  };
+}
+
+/** One kick in words for the report: size, method, casing against MAASP, how it ended, grade. */
+export function kickLine(kick: KickRecord, n: number, f: Formatter): string {
+  const ending =
+    kick.deadAt !== null
+      ? t('done.kick.dead', { hours: num((kick.deadAt - kick.shutInAt) / 3600, 1) })
+      : kick.openedLive
+        ? t('done.kick.openedLive')
+        : t('done.kick.notKilled');
+  const method = kick.method === null ? t('kill.method.none') : t(kick.method === 'waitWeight' ? 'kill.method.waitWeight' : 'kill.method.drillers');
+  return t('done.kick', {
+    n: num(n),
+    size: f.full(f.volume, kick.sizeBbl),
+    method,
+    casing: f.full(f.pressure, kick.maxCasingPsi),
+    maasp: f.full(f.pressure, kick.maaspPsi),
+    ending,
+    grade: tDynamic(`kill.grade.${kickGrade(kick)}`),
+  });
 }
 
 /**
@@ -348,6 +466,7 @@ function doneRows(state: TourState, f: Formatter): NonNullable<CabView['done']> 
       [t('done.shutIns'), num(state.stats.shutIns)],
       [t('done.bits'), num(state.bit.count)],
     ],
+    kicks: kickReport(state).map((r, i) => kickLine(r.kick, i + 1, f)),
   };
 }
 

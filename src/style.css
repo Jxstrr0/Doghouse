@@ -1240,7 +1240,44 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* --- Assists (src/ui/assists.ts) ---------------------------------------------- */
+.choice.assist {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 8px 36px 8px 12px; /* room on the right for the tick */
+  text-align: left;
+}
+
+.choice.assist[aria-pressed='true']::after {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+}
+
+.assist__name {
+  font-weight: 700;
+}
+
+.assist__about {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
 /* --- End-of-well report (src/ui/report.ts) ----------------------------------- */
+/* The safety line: the words say it; amber or red only backs them up. */
+.report__safety {
+  margin: 0;
+}
+
+.report__safety[data-level='warn'] {
+  color: var(--warn);
+}
+
+.report__safety[data-level='danger'] {
+  color: var(--danger);
+}
+
 .report__head {
   display: flex;
   flex-wrap: wrap;

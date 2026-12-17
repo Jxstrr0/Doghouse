@@ -31,6 +31,7 @@ import { cabView, GAUGE_PAGES, GAUGES, steamDue, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
+import { createAssistControls } from './assists';
 import { createReport } from './report';
 import { createSaveControls, type BackupState } from './savecode';
 import type { FileResult } from '../game/save/safety';
@@ -351,6 +352,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   countsOffButton.addEventListener('click', () => setCountsOn(false));
   const sound = createSoundControls(getSession, hooks.onSettings, hooks.onSoundPreview);
   const graphics = createGraphicsControls(getSession, hooks.onSettings);
+  const assists = createAssistControls(getSession, hooks.onSettings);
   const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
   // Next well: where "Hold to start again" (and Drill another) starts.
@@ -397,6 +399,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           unitsOilfield,
           unitsMetric,
         ]),
+        assists.root,
         sound.root,
         graphics.root,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.counts') }, [
@@ -610,6 +613,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setAttr(countsOffButton, 'aria-pressed', counting ? 'false' : 'true');
         sound.sync(session);
         graphics.sync(session);
+        assists.sync(session);
       }
 
       // Once the card is up it stays up, even if the 3D window starts the scene late.

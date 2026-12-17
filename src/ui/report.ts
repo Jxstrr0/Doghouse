@@ -7,6 +7,7 @@
 
 import { t, tDynamic } from '../data/strings';
 import type { Settlement } from '../game/economy';
+import type { IncidentKind } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { shareFileName, type WellReport } from '../game/report';
 import { el, setData, setText, svg } from './dom';
@@ -53,6 +54,12 @@ export interface ReportView {
   money: { title: string; rows: [string, string][]; total: [string, string] };
   /** Reputation gained or lost, with the reasons. */
   reputation: { title: string; reasons: string[] };
+  /**
+   * The crew's safety this tour: a summary line, a line for each recordable
+   * or lost-time incident, and a short chip for the share card. Amber for a
+   * recordable, red for a lost-time incident.
+   */
+  safety: { title: string; summary: string; lines: string[]; chip: string; level: ReportLevel };
   kicks: { text: string; grade: string; level: ReportLevel }[];
 }
 
@@ -110,11 +117,37 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
       title: t('report.reputation', { change: signedNum(s.reputation.change) }),
       reasons: repReasons(s),
     },
+    safety: safetyView(report),
     kicks: report.kicks.map((k) => ({
       text: kickLine(k.kick, k.n, f),
       grade: tDynamic(`kill.grade.${k.grade}`),
       level: GRADE_LEVEL[k.grade],
     })),
+  };
+}
+
+/** The safety section: counts by kind, worst first, and the injuries in a line each. */
+export function safetyView(report: WellReport): ReportView['safety'] {
+  const count = (kind: IncidentKind): number => report.incidents.filter((i) => i.kind === kind).length;
+  const parts = (['lostTime', 'recordable', 'nearMiss'] as const)
+    .filter((kind) => count(kind) > 0)
+    .map((kind) => tDynamic(`report.safety.${kind}.${count(kind) === 1 ? 'one' : 'many'}`, { n: num(count(kind)) }));
+  const lines = report.incidents
+    .filter((i) => i.kind !== 'nearMiss')
+    .map((i) =>
+      t('report.safety.incident', {
+        kind: tDynamic(`incident.kind.${i.kind}`),
+        hours: num(i.atSeconds / 3600, 1),
+        what: tDynamic(`incident.what.${i.what}`),
+        task: tDynamic(`incident.task.${i.task}`),
+      }),
+    );
+  return {
+    title: t('report.safety'),
+    summary: parts.length === 0 ? t('report.safety.none') : t('report.safety.list', { counts: parts.join(', ') }),
+    lines,
+    chip: parts.length === 0 ? t('share.safety.none') : parts.join(' · '),
+    level: count('lostTime') > 0 ? 'danger' : count('recordable') > 0 ? 'warn' : 'ok',
   };
 }
 
@@ -257,6 +290,9 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
   const moneyList = el('dl', { class: 'summary report__money' });
   const repTitle = el('h3', { class: 'overlay__subtitle' });
   const repList = el('ul', { class: 'overlay__kicks', hidden: true });
+  const safetyTitle = el('h3', { class: 'overlay__subtitle' });
+  const safetySummary = el('p', { class: 'report__safety' });
+  const safetyList = el('ul', { class: 'overlay__kicks', hidden: true });
   // One line per kick, with its grade as a chip (the word says it; the colour only backs it up).
   const kicksTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('done.kicks')]);
   const kicks = el('ul', { class: 'report__kicks', hidden: true });
@@ -296,6 +332,9 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
         moneyList,
         repTitle,
         repList,
+        safetyTitle,
+        safetySummary,
+        safetyList,
         kicksTitle,
         kicks,
         el('div', { class: 'report__actions' }, [share, again]),
@@ -348,6 +387,12 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
       setText(repTitle, view.reputation.title);
       repList.hidden = view.reputation.reasons.length === 0;
       repList.replaceChildren(...view.reputation.reasons.map((r) => el('li', {}, [r])));
+
+      setText(safetyTitle, view.safety.title);
+      setText(safetySummary, view.safety.summary);
+      setData(safetySummary, 'level', view.safety.level);
+      safetyList.hidden = view.safety.lines.length === 0;
+      safetyList.replaceChildren(...view.safety.lines.map((line) => el('li', {}, [line])));
 
       kicksTitle.hidden = kicks.hidden = view.kicks.length === 0;
       kicks.replaceChildren(

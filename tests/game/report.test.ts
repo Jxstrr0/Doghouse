@@ -102,8 +102,8 @@ describe('the well report', () => {
   });
 
   it('carries the Assisted mark when the tour says an assist was on', () => {
-    const s = handedOver() as TourState & { assisted?: boolean };
-    s.assisted = true;
+    const s = handedOver();
+    s.assistedEver = true;
     expect(report(s).assisted).toBe(true);
     expect(reportView(report(s), formatter('oilfield')).assisted).toBe('Assisted');
   });
@@ -175,6 +175,34 @@ describe('the report card in words', () => {
       expect(v.kicks[0]?.text).toMatch(/^Kick 1: .*never killed\.$/);
       checkWords(v);
     }
+  });
+
+  it('says the crew had no incidents, or counts them worst first with the injuries in a line each', () => {
+    const quiet = reportView(report(handedOver()), formatter('oilfield'));
+    expect(quiet.safety.summary).toBe('No incidents this tour.');
+    expect(quiet.safety.chip).toBe('No incidents');
+    expect(quiet.safety.level).toBe('ok');
+    expect(quiet.safety.lines).toEqual([]);
+
+    const s = handedOver();
+    const base = { task: 'connection', cause: 'fastMode', tourHour: 6, depthFt: 4000 } as const;
+    s.crew.incidents.push(
+      { ...base, kind: 'nearMiss', what: 'slipOnFloor', atSeconds: 3600 },
+      { ...base, kind: 'nearMiss', what: 'backStrain', atSeconds: 7200 },
+      { ...base, kind: 'recordable', what: 'pinchedHand', atSeconds: 6.25 * 3600 },
+    );
+    const v = reportView(report(s), formatter('oilfield'));
+    checkWords(v);
+    expect(v.safety.summary).toBe('1 recordable injury, 2 near misses.');
+    expect(v.safety.chip).toBe('1 recordable injury · 2 near misses');
+    expect(v.safety.level).toBe('warn');
+    expect(v.safety.lines).toEqual(['Recordable, 6.3 h in: A pinched hand in the tongs during a connection.']);
+
+    // Someone hurt: under par and budget, but not a clean well.
+    expect(quiet.title).toBe('Clean well');
+    expect(v.title).toBe('Well handed over');
+    s.crew.incidents.push({ ...base, kind: 'lostTime', what: 'struckByPipe', atSeconds: 9 * 3600 });
+    expect(reportView(report(s), formatter('oilfield')).safety.level).toBe('danger');
   });
 
   it('shows a loss in red', () => {

@@ -20,8 +20,19 @@
     "pumpBblPerStroke": 0.1
   },
   "kill": {
-    "about": "Kill mud is mixed in steps of mixStepPpg, always rounded up (plan v2: 11.22 ppg is mixed as 11.3).",
-    "mixStepPpg": 0.1
+    "about": "Kill mud is mixed in steps of mixStepPpg, always rounded up (plan v2: 11.22 ppg is mixed as 11.3). The crew takes the slow circulating rate pressure at scrSpm (plan v2: 30 to 40 strokes a minute; 30 x 0.1 bbl = 126 gpm) at the start of the tour and on the next connection after every retakeEveryFt drilled or a mud change of retakeMudPpg. Pits within weightTolerancePpg of the mixed kill weight count as kill mud (that tells wait and weight from the driller's method). The toolpush coaches when the drillpipe gauge strays more than coachTolerancePsi from the schedule, or the pumps more than coachRateShare from the kill rate, no more than every coachEverySeconds, after coachGraceSeconds for bringing the pumps up. Waiting on kill mud, the toolpush says to bleed once the drillpipe has climbed bleedAbovePsi past its shut-in reading. Kick scoring (plan v2): under goodGainBbl at shut-in is good, over writeUpGainBbl is a write-up.",
+    "mixStepPpg": 0.1,
+    "scrSpm": 30,
+    "retakeEveryFt": 500,
+    "retakeMudPpg": 0.2,
+    "weightTolerancePpg": 0.05,
+    "coachTolerancePsi": 50,
+    "coachRateShare": 0.15,
+    "coachEverySeconds": 120,
+    "coachGraceSeconds": 90,
+    "bleedAbovePsi": 100,
+    "goodGainBbl": 10,
+    "writeUpGainBbl": 25
   },
   "influx": {
     "about": "Kick influx rate in bbl/min = cPerm x underbalance psi x open permeable ft / 1000. cPerm runs from tight sand to fractured carbonate.",

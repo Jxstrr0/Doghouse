@@ -105,6 +105,56 @@ mud three times as easily, and the toolpush says what it will hold now.
 At TD, Run casing hands the well over (production casing is the next
 crew's job).
 
+## Kills (`kill.ts`)
+
+**Slow pump rate.** The crew takes the slow circulating pressure (P_SCR) at
+30 strokes a minute (0.1 bbl a stroke, 126 gpm) when the tour starts, and
+again on the next connection after every 500 ft or a 0.2 ppg mud change. It
+is the standpipe pressure at that rate with the well open: friction down the
+string, across the bit and up the annulus.
+
+**Kill sheet.** Filled in once the shut-in pressures settle: SIDPP, SICP, the
+kick size (what came in since the well was last opened up), kill mud
+(`KMW = MW + SIDPP / (0.052 x TVD)`, mixed rounded up to 0.1), ICP
+(`SIDPP + P_SCR`), FCP (`P_SCR x KMW / MW`), strokes to the bit and from the
+bit to surface, and MAASP with the old and the kill mud. With gas in the
+hole, migration keeps the gauges climbing (about a mud column's weight per
+1,000 ft an hour), so the reading is taken once they only climb at that pace.
+
+**Running a kill.** The driller does it with the faders: pumps at the kill
+rate, choke holding the drillpipe gauge on the schedule. The mud says which
+method it is when the pumps come on:
+
+- Wait and weight (pits already at kill weight): drillpipe falls in a
+  straight line from ICP to FCP over the strokes to the bit, then holds FCP
+  until kill mud is back at surface.
+- Driller's method (old mud): hold ICP for a whole circulation to get the
+  kick out; stop, weight up, and the second circulation runs on the wait and
+  weight schedule.
+
+When kill mud is round the toolpush says to stop and read. Both gauges under
+5 psi with nothing left in the hole is a dead well. If pressure is still
+there, a new kill sheet goes up and the kill runs again.
+
+**Coaching.** The toolpush watches the casing as the pumps come up (it
+should hold near SICP), then the pump rate (within 15% of 30 spm) and the
+drillpipe gauge (within 50 psi of the schedule), every 2 game minutes at
+most. Waiting on kill mud, when migrating gas has pushed the drillpipe 100
+psi past its reading, the call is to bleed a little through the choke (the
+volumetric method, run on the drillpipe gauge).
+
+**Kick report.** Each kick records its size at shut-in, the shut-in
+pressures, the highest casing pressure against the lowest MAASP meanwhile,
+the method, when the well was dead and whether it was opened up live. Plan
+v2's grading: under 10 bbl, under MAASP and killed is good; over 25 bbl,
+past MAASP or opened live is a write-up; anything else is fair.
+
+**The column during a kill.** Oil or water that trickles in while the pumps
+run mixes into the mud going past (cut mud). When the stack of slugs is
+full, the neighbouring pair whose blend changes least (volume times change
+in weight) is blended, and a blend with mud in it is mud, so the kill mud
+front stays sharp and a sliver of oil never passes for a big kick.
+
 ## Known simplifications
 
 - Vertical wells only so far (TVD = MD). Horizontals come with Fireweed Basin.
@@ -194,7 +244,9 @@ Game seconds per real second, by rig state (plan v2):
 | Running and cementing casing (crew clock) | 1,440x: about 15 game hours in 40 real seconds |
 | Played connection (a warning sign showed) | 15x: a 4-minute connection plays in 16 real seconds |
 | Flow check | 15x |
-| Shut in | 10x |
+| Shut in, pressures building | 10x |
+| Shut in, pressures read, waiting on kill mud | 60x (10x if SHOE lights) |
+| Circulating a kill | 30x: plan v2's 181-minute kill in 6 real minutes |
 
 A warning sign is a lamp that slows the clock, a pit gain, gas coming up, or
 flow with the pumps off; a trip, a casing job or a leak-off test drops to 60x

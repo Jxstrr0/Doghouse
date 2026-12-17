@@ -15,7 +15,8 @@
 // from the seed when the tour starts. The screens show the forecast window,
 // and the truth shows through as kicks, gas and drilling breaks. Casing is
 // run at the plan's casing points, and a leak-off test after drilling out
-// measures what the new shoe really holds.
+// measures what the new shoe really holds. Once a shut-in settles, the
+// kill sheet is filled in and the kill is coached (kill.ts).
 //
 // Pure: no DOM, no clock, no Math.random.
 
@@ -38,6 +39,7 @@ import {
 import {
   addAtBottom,
   annulusLayout,
+  cutAtBottom,
   annulusPsiAt,
   averagePpg,
   createColumn,
@@ -67,6 +69,20 @@ import {
   ropFtPerHr,
   temperatureF,
 } from './drilling';
+import {
+  advanceKill,
+  kickGrade,
+  makeKillSheet,
+  scheduleTargetPsi,
+  slowRateDue,
+  startKill,
+  takeSlowRate,
+  type Kill,
+  type KillEvent,
+  type KillSheet,
+  type KickRecord,
+  type SlowRate,
+} from './kill';
 import { createRadio, say, type RadioLog } from './radio';
 import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
 import { drawTruth, trueLayerAt, withShoe, type TrueLayer, type Truth } from './truth';
@@ -81,6 +97,7 @@ import {
   pipeCapacityBblPerFt,
   readOpenHole,
   stringLossPsi,
+  strokesFor,
   type Layer,
 } from './well';
 
@@ -92,7 +109,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 4; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests
+export const TOUR_STATE_VERSION = 5; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills
 
 /** What the rig is doing. */
 export type Mode =
@@ -203,6 +220,12 @@ export interface Live {
    */
   windowPorePpg: number | null;
   windowFracPpg: number | null;
+  /** Pump strokes a minute. */
+  spm: number;
+  /** The drillpipe pressure the kill schedule wants now, psi (null when no kill is on). */
+  killTargetPsi: number | null;
+  /** Strokes pumped in this kill circulation. */
+  killStrokes: number;
 }
 
 export interface TourState {
@@ -246,7 +269,16 @@ export interface TourState {
    * The pit, bbl. gainBbl is the true gain (+) or loss (-) since the tour
    * started; shownBbl is what the gauge last read. The rest are totals.
    */
-  pit: { gainBbl: number; shownBbl: number; nextReadAt: number; influxBbl: number; lossBbl: number; ventedBbl: number };
+  pit: {
+    gainBbl: number;
+    shownBbl: number;
+    nextReadAt: number;
+    influxBbl: number;
+    lossBbl: number;
+    ventedBbl: number;
+    /** influxBbl when the well was last opened up (or the tour began): the kick size counts from here. */
+    kickBaseBbl: number;
+  };
   /**
    * Gas at the shakers, units. Background wanders; creep is background gas
    * from rock the mud only just holds; arrived is kick and connection gas.
@@ -255,7 +287,26 @@ export interface TourState {
   /** Total mud pumped this tour, bbl (times connection gas). */
   circulatedBbl: number;
 
-  shutIn: { announced: boolean; settledSeconds: number; lastDpPsi: number; stillSeconds: number };
+  /**
+   * The present shut-in: when it started, the kick size at that moment, and
+   * whether the pressures have settled and been read out.
+   */
+  shutIn: {
+    startedAt: number;
+    sizeBbl: number;
+    announced: boolean;
+    settledSeconds: number;
+    lastDpPsi: number;
+    stillSeconds: number;
+  };
+  /** The last slow circulating rate the crew took. */
+  scr: SlowRate;
+  /** The kill sheet for the latest kick (kept after the kill for the report). */
+  killSheet: KillSheet | null;
+  /** The kill under way, if any. */
+  kill: Kill | null;
+  /** Every kick this tour, for the kick report and scoring. */
+  kicks: KickRecord[];
   /** Mud gone into broken-down rock while the well kicks, bbl (an underground blowout builds). */
   undergroundBbl: number;
   lost: null | { reason: LostReason; atSeconds: number };
@@ -311,7 +362,7 @@ export function createTour(wellId: string, seed: string): TourState {
     column: createColumn(geometry(rig, well.startDepthFt), well.startMudPpg),
     surfacePsi: 0,
     dpPsi: 0,
-    pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0 },
+    pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0, kickBaseBbl: 0 },
     gas: {
       backgroundUnits: streams.gas.range(g.backgroundMin, g.backgroundMax),
       creepUnits: 0,
@@ -320,7 +371,11 @@ export function createTour(wellId: string, seed: string): TourState {
       nextWanderAt: 60,
     },
     circulatedBbl: 0,
-    shutIn: { announced: false, settledSeconds: 0, lastDpPsi: 0, stillSeconds: 0 },
+    shutIn: newShutIn(0, 0, 0),
+    scr: takeSlowRate(well.startMudPpg, well.startDepthFt),
+    killSheet: null,
+    kill: null,
+    kicks: [],
     undergroundBbl: 0,
     lost: null,
     flowCheck: { sawFlow: false },
@@ -384,6 +439,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const pumpedBbl = (gpm / 42) * minutes;
   pump(col, pumpedBbl, state.mud.ppg);
   state.circulatedBbl += pumpedBbl;
+  if (shut) runKill(state, pumpedBbl);
 
   // 4. With the pumps off, gas slips up through the mud by itself.
   if (gpm <= 0) migrate(col, geo, (wellTuning.column.gasMigrationFtPerHour * dt) / 3600);
@@ -421,7 +477,10 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     const byFluid: Record<FormationFluid, number> = { gas: 0, oil: 0, water: 0 };
     for (const r of hole.layers) byFluid[(r.layer as TrueLayer).fluid] += r.influxBblPerMin;
     const main = (Object.keys(byFluid) as FormationFluid[]).reduce((a, b) => (byFluid[b] > byFluid[a] ? b : a));
-    addAtBottom(col, influxSlug(main, influxBbl, bhp));
+    // Oil or water coming in while pumping mixes into the mud going past
+    // (cut mud); gas, or anything with the pumps off, rides as its own slug.
+    if (gpm > 0) cutAtBottom(col, influxSlug(main, influxBbl, bhp));
+    else addAtBottom(col, influxSlug(main, influxBbl, bhp));
     state.pit.influxBbl += influxBbl;
   }
   for (const r of hole.layers) {
@@ -499,6 +558,12 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const sidpp = shut ? state.dpPsi : 0;
   const casingPsi = shut ? surfacePsi : 0;
   state.stats.maxCasingPsi = Math.max(state.stats.maxCasingPsi, casingPsi);
+  const maasp = shoeMaaspPsi(state.shoe, stringPpg);
+  const kick = shut ? openKick(state) : undefined;
+  if (kick) {
+    kick.maxCasingPsi = Math.max(kick.maxCasingPsi, casingPsi);
+    kick.maaspPsi = Math.min(kick.maaspPsi, maasp);
+  }
   state.live = {
     wobKlb: wob,
     rpm,
@@ -529,9 +594,12 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     shutInSettled: settled,
     killMudPpg: settled ? killMudPpg(stringPpg, sidpp, depth) : state.mud.ppg,
     casingPsi,
-    maaspPsi: shoeMaaspPsi(state.shoe, stringPpg),
+    maaspPsi: maasp,
     shoeFt: state.shoe.ft,
     ...forecastWindow(well, state.shoe, depth),
+    spm: strokesFor(gpm / 42),
+    killTargetPsi: state.kill && state.killSheet ? scheduleTargetPsi(state.killSheet, state.kill) : null,
+    killStrokes: state.kill?.strokes ?? 0,
   };
 
   // 15. Timed modes run out; a blowout ends the well.
@@ -561,7 +629,9 @@ export function act(state: TourState, action: Action): boolean {
       if (state.mode === 'shutIn' || state.mode === 'done' || state.mode === 'lost') return false;
       state.mode = 'shutIn';
       state.modeSecondsLeft = 0;
-      state.shutIn = { announced: false, settledSeconds: 0, lastDpPsi: state.dpPsi, stillSeconds: 0 };
+      // Kick size: what has come in since the well was last opened up.
+      state.shutIn = newShutIn(t, state.pit.influxBbl - state.pit.kickBaseBbl, state.dpPsi);
+      state.kill = null;
       state.stats.shutIns += 1;
       say(state.radio, t, 'floorhand', 'radio.shutIn', 'warn', {}, 0);
       return true;
@@ -571,7 +641,14 @@ export function act(state: TourState, action: Action): boolean {
       const dead = drill.shutIn.deadWithinPsi;
       const stillLive = state.live.sidppPsi > dead || state.live.casingPsi > dead;
       state.mode = restingMode(state, well);
-      state.shutIn = { announced: false, settledSeconds: 0, lastDpPsi: state.dpPsi, stillSeconds: 0 };
+      const kick = openKick(state);
+      if (kick) {
+        kick.openedAt = t;
+        kick.openedLive = stillLive;
+      }
+      state.kill = null;
+      state.pit.kickBaseBbl = state.pit.influxBbl;
+      state.shutIn = newShutIn(t, 0, state.dpPsi);
       say(state.radio, t, 'toolpush', stillLive ? 'radio.openUpLive' : 'radio.openUpDead', stillLive ? 'danger' : 'info', {}, 0);
       return true;
     }
@@ -702,7 +779,16 @@ function updateSettling(state: TourState, gpm: number, dt: number): boolean {
   const ratePerMin = (Math.abs(state.dpPsi - state.shutIn.lastDpPsi) / dt) * 60;
   state.shutIn.lastDpPsi = state.dpPsi;
   state.shutIn.stillSeconds += dt;
-  state.shutIn.settledSeconds = ratePerMin < s.settledPsiPerMin ? state.shutIn.settledSeconds + dt : 0;
+  // With gas in the hole the pressures never stop: migrating gas carries
+  // them up by about a mud column's weight per 1,000 ft an hour. The build-up
+  // is over once they only climb at about that pace (plan v2: read them once
+  // they settle over 2 to 5 game minutes).
+  const migratingPsiPerMin =
+    state.live.gasInHoleBbl > s.gasInHoleBbl
+      ? (wellTuning.psiPerFtPerPpg * state.live.annulusPpg * wellTuning.column.gasMigrationFtPerHour) / 60
+      : 0;
+  const limit = s.settledPsiPerMin + migratingPsiPerMin * s.migrationAllowance;
+  state.shutIn.settledSeconds = ratePerMin < limit ? state.shutIn.settledSeconds + dt : 0;
   return state.shutIn.settledSeconds >= s.settledSeconds || state.shutIn.stillSeconds >= s.maxSettleMinutes * 60;
 }
 
@@ -872,6 +958,12 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
   switch (state.mode) {
     case 'connection': {
       state.mode = 'drilling';
+      // The crew takes a fresh slow pump rate when the last one is stale.
+      const stringPpg = stringPpgOf(state.column);
+      if (slowRateDue(state.scr, stringPpg, state.holeDepthFt)) {
+        state.scr = takeSlowRate(stringPpg, state.holeDepthFt);
+        say(state.radio, t, 'derrickhand', 'radio.scr', 'info', { psi: Math.round(state.scr.psi), spm: wellTuning.kill.scrSpm }, 0);
+      }
       // A thin overbalance shows up as a gas spike a bottoms-up later.
       const g = drill.gas;
       const margin = Math.min(state.live.staticMarginPpg, bitMarginPpg(state));
@@ -932,12 +1024,30 @@ function crewCalls(state: TourState): void {
   if (live.gpm > 0 && live.gpm < a.lowFlowGpm && state.mode === 'drilling' && live.wobKlb > 0) say(state.radio, t, 'toolpush', 'radio.lowFlow', 'warn');
   if (state.mode === 'shutIn' && live.shutInSettled && !state.shutIn.announced && live.sidppPsi + live.casingPsi > drill.shutIn.deadWithinPsi) {
     state.shutIn.announced = true;
+    fillKillSheet(state, state.shutIn.sizeBbl);
+    state.kicks.push({
+      shutInAt: state.shutIn.startedAt,
+      sizeBbl: state.shutIn.sizeBbl,
+      sidppPsi: live.sidppPsi,
+      sicpPsi: live.sicpPsi,
+      maxCasingPsi: live.casingPsi,
+      maaspPsi: live.maaspPsi,
+      method: null,
+      deadAt: null,
+      openedAt: null,
+      openedLive: false,
+    });
     say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
   }
   const dead = drill.shutIn.deadWithinPsi;
-  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < 0.5) {
+  const wellDead = live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < 0.5;
+  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && wellDead) {
     say(state.radio, t, 'toolpush', 'radio.wellDead', 'info');
+    const kick = openKick(state);
+    if (kick && kick.deadAt === null) kick.deadAt = t;
+    if (state.kill) state.kill.phase = 'dead';
   }
+  coachKill(state, wellDead);
 }
 
 // ---------------------------------------------------------------------------
@@ -951,6 +1061,124 @@ function regionOf(well: WellSpec): RegionSpec {
 
 function openLayers(well: WellSpec): Layer[] {
   return well.layers.map(toPressureLayer);
+}
+
+/** A fresh shut-in record. */
+function newShutIn(atSeconds: number, sizeBbl: number, dpPsi: number): TourState['shutIn'] {
+  return { startedAt: atSeconds, sizeBbl, announced: false, settledSeconds: 0, lastDpPsi: dpPsi, stillSeconds: 0 };
+}
+
+/** The kick record for the present shut-in, if the shut-in found a kick. */
+function openKick(state: TourState): KickRecord | undefined {
+  const last = state.kicks[state.kicks.length - 1];
+  return last && last.shutInAt === state.shutIn.startedAt && last.openedAt === null ? last : undefined;
+}
+
+/** The toolpush fills in the kill sheet from the settled shut-in pressures. */
+function fillKillSheet(state: TourState, sizeBbl: number): void {
+  const geo = geometryOf(state);
+  state.killSheet = makeKillSheet({
+    atSeconds: state.seconds,
+    depthFt: state.holeDepthFt,
+    sidppPsi: state.live.sidppPsi,
+    sicpPsi: state.live.sicpPsi,
+    gainBbl: sizeBbl,
+    mudPpg: stringPpgOf(state.column),
+    scr: state.scr,
+    stringBbl: geo.stringBblPerFt * geo.depthFt,
+    annulusBbl: geo.annulusBblPerFt * geo.depthFt,
+    shoeFt: state.shoe.ft,
+    shoePpg: state.shoe.testedPpg ?? state.shoe.forecastPpg,
+  });
+}
+
+/**
+ * Shut in with the pumps on: start a kill once there's a kill sheet for
+ * this shut-in (the mud in the pits says which method), then count the
+ * strokes and say when each stage comes round.
+ */
+function runKill(state: TourState, pumpedBbl: number): void {
+  const sheet = state.killSheet;
+  if (pumpedBbl <= 0 || !sheet || sheet.atSeconds < state.shutIn.startedAt) return;
+  const t = state.seconds;
+  const toBit = Math.round(sheet.strokesToBit);
+  const round = Math.round(sheet.strokesToBit + sheet.strokesBitToSurface);
+  if (!state.kill) {
+    state.kill = startKill(sheet, state.mud.ppg, t);
+    const kick = openKick(state);
+    if (kick) kick.method = state.kill.method;
+    if (state.kill.method === 'waitWeight') {
+      say(state.radio, t, 'toolpush', 'radio.killStartWW', 'info', { icp: Math.round(sheet.icpPsi), fcp: Math.round(sheet.fcpPsi), strokes: toBit }, 0);
+    } else {
+      say(state.radio, t, 'toolpush', 'radio.killStartDrillers', 'info', { icp: Math.round(sheet.icpPsi), strokes: round }, 0);
+    }
+  }
+  const events = advanceKill(state.kill, sheet, pumpedBbl, state.mud.ppg);
+  const params: Record<KillEvent, Record<string, number>> = {
+    killMudAtBit: { fcp: Math.round(sheet.fcpPsi) },
+    kickOut: { kmw: sheet.mixPpg },
+    secondCirculation: { kmw: sheet.mixPpg, icp: Math.round(sheet.icpPsi), fcp: Math.round(sheet.fcpPsi) },
+    killMudAtSurface: {},
+  };
+  for (const e of events) say(state.radio, t, 'toolpush', `radio.${e}`, 'info', params[e], 0);
+}
+
+/**
+ * The toolpush on the kill: the pump rate, then the drillpipe gauge against
+ * the schedule. After kill mud is round and the gauges settle with pressure
+ * still on, a new kill sheet goes up.
+ */
+function coachKill(state: TourState, wellDead: boolean): void {
+  const kill = state.kill;
+  const sheet = state.killSheet;
+  const k = wellTuning.kill;
+  const live = state.live;
+  const t = state.seconds;
+  // Waiting on kill mud with gas in the hole: both gauges climb as it
+  // migrates, and the shoe takes the strain. Bleed to hold the drillpipe.
+  if (state.mode === 'shutIn' && sheet && sheet.atSeconds >= state.shutIn.startedAt && live.gpm <= 0 && kill?.phase !== 'check') {
+    if (live.sidppPsi > sheet.sidppPsi + k.bleedAbovePsi) {
+      say(state.radio, t, 'toolpush', 'radio.bleed', 'warn', { sidpp: Math.round(sheet.sidppPsi) }, k.coachEverySeconds);
+    }
+  }
+  if (state.mode !== 'shutIn' || !kill || !sheet) return;
+  if (kill.phase === 'check' && live.gpm <= 0 && live.shutInSettled && !wellDead) {
+    fillKillSheet(state, 0);
+    state.kill = null;
+    const next = state.killSheet as KillSheet | null;
+    say(state.radio, t, 'toolpush', 'radio.killNotDead', 'warn', {
+      sidpp: Math.round(live.sidppPsi),
+      sicp: Math.round(live.sicpPsi),
+      kmw: next ? next.mixPpg : sheet.mixPpg,
+    }, 0);
+    return;
+  }
+  if (live.gpm <= 0 || live.killTargetPsi === null) return;
+  // Bringing the pumps up: the choke should hold the casing where it was.
+  if (t - kill.startedAt < k.coachGraceSeconds) {
+    if (live.casingPsi > sheet.sicpPsi + k.coachTolerancePsi) {
+      say(state.radio, t, 'toolpush', 'radio.killStartHigh', 'warn', { sicp: Math.round(sheet.sicpPsi) }, k.coachEverySeconds);
+    }
+    return;
+  }
+  if (t - kill.coachedAt < k.coachEverySeconds) return;
+  if (Math.abs(live.spm - k.scrSpm) > k.scrSpm * k.coachRateShare) {
+    say(state.radio, t, 'toolpush', 'radio.killRate', 'warn', { spm: k.scrSpm }, 0);
+    kill.coachedAt = t;
+    return;
+  }
+  const off = live.sppPsi - live.killTargetPsi;
+  if (Math.abs(off) <= k.coachTolerancePsi) return;
+  say(state.radio, t, 'toolpush', off > 0 ? 'radio.killHigh' : 'radio.killLow', 'warn', {
+    psi: Math.round(live.sppPsi),
+    target: Math.round(live.killTargetPsi),
+  }, 0);
+  kill.coachedAt = t;
+}
+
+/** How the tour's kicks were handled, for the report. */
+export function kickReport(state: TourState): { kick: KickRecord; grade: ReturnType<typeof kickGrade> }[] {
+  return state.kicks.map((kick) => ({ kick, grade: kickGrade(kick) }));
 }
 
 /** The true layers with the shoe's own strength in the first ft below it. */
@@ -1091,6 +1319,9 @@ function emptyLive(well: WellSpec, shoe: Shoe): Live {
     maaspPsi: shoeMaaspPsi(shoe, well.startMudPpg),
     shoeFt: shoe.ft,
     ...forecastWindow(well, shoe, well.startDepthFt),
+    spm: 0,
+    killTargetPsi: null,
+    killStrokes: 0,
   };
 }
 

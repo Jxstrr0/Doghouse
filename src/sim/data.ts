@@ -3,6 +3,7 @@
 
 import regionsJson from '../data/regions.json';
 import rigsJson from '../data/rigs.json';
+import firstWell from '../data/wells/first.json';
 import practiceWell from '../data/wells/practice.json';
 import rockJson from '../data/tuning/rock.json';
 import type { Layer } from './well';
@@ -90,6 +91,10 @@ export interface WellSpec {
   possibleTransition?: { topFt: number; baseFt: number };
   /** This well's own chance of a real transition zone, if not the region's. */
   transitionChance?: number;
+  /** The rock is exactly as forecast: no offsets, no transition zone (the guided first tour). */
+  truthIsForecast?: boolean;
+  /** Where the guided tour's toolpush calls the drilling break and asks for a flow check, ft. */
+  guide?: { flowCheckFt: number };
   startDepthFt: number;
   startMudPpg: number;
   budget: number;
@@ -98,6 +103,7 @@ export interface WellSpec {
 }
 
 export const WELLS: Record<string, WellSpec> = {
+  first: firstWell as WellSpec,
   practice: practiceWell as WellSpec,
 };
 

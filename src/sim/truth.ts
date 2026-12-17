@@ -43,6 +43,8 @@ export interface Truth {
 
 /** Draws the true well from the forecast. The same rng state always gives the same well. */
 export function drawTruth(well: WellSpec, region: RegionSpec, rng: Rng): Truth {
+  // The guided well teaches one lesson the same way every time.
+  if (well.truthIsForecast) return forecastTruth(well);
   const t = tuning.truth;
   const band = region.offsetPpg;
   // One offset per layer for pore and one for fracture pressure, drawn in

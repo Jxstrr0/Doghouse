@@ -1,0 +1,49 @@
+{
+  "about": "The guided first tour (plan v2, Teaching and assists): a short Esker Plains well where the toolpush talks the player through the first connection, the first flow check, the first gain and the shut-in, then the kill. Drilled out of the surface shoe at 1,400 ft, it has one light-oil sand at 1,800 ft that wants a touch more mud than the start, so it flows when the pumps stop. The truth matches the forecast (no offsets, no transition zone), so the lesson is the same every time. The sand's cPerm is a little above the practice well's pay sand but the underbalance is small: a flow check 12 ft into it shows flow (about 0.5 bbl in the 15 minutes), and the gain reaches 3 bbl about a minute of play later, slow enough to talk about. Shut in at 3 bbl, SIDPP is about 47 psi and the kill mud 10.0 ppg. TD is the production casing point (handover).",
+  "id": "first",
+  "region": "esker",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 2100,
+  "shoeFt": 1400,
+  "casingPoints": [],
+  "truthIsForecast": true,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.5,
+  "budget": 120000,
+  "start": {
+    "month": 11,
+    "day": 1,
+    "minute": 360
+  },
+  "guide": {
+    "flowCheckFt": 1812
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1800,
+      "porePpg": 8.8,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1800,
+      "baseFt": 1880,
+      "porePpg": 10.0,
+      "fracPpg": 13.6,
+      "cPerm": 0.05,
+      "fluid": "oil"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1880,
+      "baseFt": 2200,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    }
+  ]
+}

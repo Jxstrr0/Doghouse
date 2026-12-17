@@ -27,6 +27,8 @@ export interface CabWindow {
   root: HTMLElement;
   /** The full kill sheet, which opens from the Kill tab over the panel below. */
   sheet: HTMLElement;
+  /** The view tabs, so the guided tour can point at one. */
+  tabs: Record<CabWindowView, HTMLElement>;
   /** The corner slots for the pause and speed buttons. */
   corners: { left: HTMLElement; right: HTMLElement };
   update(state: TourState, view: CabWindowView, labels: CabWindowLabels): void;
@@ -247,6 +249,7 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
   return {
     root,
     sheet,
+    tabs: { rig: tabRig, hole: tabHole, kill: tabKill },
     corners: { left, right },
     update(state, view, labels) {
       setText(clockChip, labels.clock);

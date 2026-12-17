@@ -606,8 +606,8 @@ button {
 .lamps__page {
   scroll-snap-align: start;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr)) 16px;
-  gap: 4px;
+  grid-template-columns: repeat(9, minmax(0, 1fr)) 16px;
+  gap: 3px; /* nine lamps and the marker share 360 px, even at large text */
 }
 
 .lamp {
@@ -616,7 +616,7 @@ button {
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0;
   padding: 5px 0;
   border-radius: 6px;
   border: 1px solid var(--cab-line);
@@ -732,6 +732,65 @@ button {
 .radio[data-speaker='floorhand'] .radio__speaker,
 .radio__speaker[data-speaker='floorhand'] {
   color: var(--speaker-floorhand);
+}
+
+/* Guided tour: the toolpush's card takes the place of the lamps and the
+   radio while the clock is stopped; tap it to carry on. A white ring
+   (pulsing, unless motion is reduced) marks the control to use. The words
+   name the control too, so the ring is never the only sign. */
+.guide {
+  width: 100%;
+  min-height: var(--tap);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--text);
+  background: var(--cab-1);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide__speaker {
+  flex: none;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--speaker-toolpush);
+}
+
+/* A chevron at the end: tap for more, like the radio. */
+.guide__text {
+  font-size: 0.9rem;
+}
+
+.guide__text::after {
+  content: ' \203A';
+  color: var(--text-dim);
+}
+
+[data-guide='on'] {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+  animation: guide-ring 1.2s ease-in-out infinite alternate;
+}
+
+/* Gauges sit in a sideways scroller that would clip a ring outside them. */
+.gauge[data-guide='on'] {
+  outline-offset: -3px;
+  animation: none;
+  border-radius: var(--radius);
+}
+
+@keyframes guide-ring {
+  to {
+    outline-offset: 5px;
+  }
 }
 
 .radio__text {
@@ -1138,12 +1197,12 @@ button {
 }
 
 .overlay__subtitle {
-  margin: 12px 0 4px;
+  margin: 0 0 -6px; /* sits close to its list; the card's grid gap does the rest */
   font-size: 0.9rem;
 }
 
 .overlay__kicks {
-  margin: 0 0 12px;
+  margin: 0;
   padding-left: 1.2em;
   font-size: 0.85rem;
   color: var(--text-dim);

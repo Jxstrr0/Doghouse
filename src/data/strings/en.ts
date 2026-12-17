@@ -78,6 +78,7 @@ export const en = {
   'lamp.hole': 'Hole',
   'lamp.drag': 'Drag',
   'lamp.shoe': 'Shoe',
+  'lamp.crew': 'Crew',
   'lamp.temp': 'Temp',
   'lamp.cost': 'Cost',
   'lamp.bop': 'BOP',
@@ -160,6 +161,14 @@ export const en = {
 
   // Radio speakers
   'speaker.toolpush': 'Toolpush',
+
+  // --- Guided first tour (src/game/guide.ts): the clock stops for each ---
+  'guide.carryOn': 'Tap to carry on.',
+  'guide.connection': 'First connection. Every {joint} the crew adds a joint and the pumps stop, so only the mud\u2019s weight holds the well. Watch the pit: if it climbs now, she\u2019s flowing.',
+  'guide.flowCheck': 'Drilling break: the bit sped up, so you\u2019re in the sand, and sands carry pressure. Tap Flow check: pumps off, and watch the pit for 15 minutes.',
+  'guide.gain': 'She\u2019s flowing: the pit is gaining with the pumps off. That\u2019s a kick, and every barrel makes it harder to kill. Hold Shut in.',
+  'guide.killSheet': 'Shut in and settled. The kill sheet is on the Kill tab. Pumps up to {rate} with the choke half open, then work the choke to hold the drillpipe on schedule.',
+  'guide.dead': 'Well\u2019s dead. Hold Open up, pumps back on, and drill to TD. That\u2019s a tour.',
   'speaker.mudLogger': 'Mud logger',
   'speaker.derrickhand': 'Derrickhand',
   'speaker.floorhand': 'Floorhand',
@@ -212,6 +221,7 @@ export const en = {
   'radio.killRate': 'Bring the pumps to the kill rate, {spm} spm.',
   'radio.killHigh': 'Drillpipe\u2019s {psi}, schedule says {target}. Open the choke a touch.',
   'radio.killLow': 'Drillpipe\u2019s {psi}, schedule says {target}. Close the choke a touch.',
+  'radio.trapped': 'Both gauges read {psi}, and the kill mud is round. That\u2019s trapped pressure: crack the choke, bleed it off, then shut it again.',
   'radio.killNotDead': 'Still {sidpp} on the drillpipe and {sicp} on the casing. New kill sheet: kill mud {kmw}.',
   'radio.td': 'That\u2019s TD at {depthFt}. Circulate it clean, then we run casing.',
   'radio.lost.bop': 'Casing pressure\u2019s past what the BOP can hold! Everybody off the floor!',
@@ -240,10 +250,14 @@ export const en = {
   'pause.countsOff': 'Off',
   'pause.countsNote': 'Anonymous notes on how the game is played, sent from this game only. Nothing about you or your save. Details at longlight.games/privacy.html.',
   'pause.restart': 'Start the well again',
+  'pause.next': 'Next well',
+  'pause.next.first': 'First tour (guided)',
+  'pause.next.practice': 'Practice well',
   'pause.restartConfirm': 'Hold to start again',
   'pause.well': '{well} · {region}',
   'pause.clock': '{clock}, {mode}',
   'well.practice': 'Practice well',
+  'well.first': 'First tour',
   'region.esker': 'Esker Plains',
 
   // End of the well

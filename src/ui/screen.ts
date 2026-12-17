@@ -3,7 +3,9 @@
 //   readouts   depth · rate · budget left
 //   window     the rig or the hole, wall clock, rig state, pause and speed
 //   lamps      the annunciator: dark until something is wrong
-//   radio      the crew talking: speaker, line, colour by urgency
+//   radio      the crew talking: speaker, line, colour by urgency (on the
+//              guided tour, the toolpush's guide card takes its place while
+//              the clock is stopped, and a ring marks the control to use)
 //   gauges     four core gauges, swipe for six more; a helper line under them
 //   faders     WOB, rotary, pumps, mud, choke
 //   actions    flow check, shut in (hold), casing, bit trip (hold)
@@ -14,7 +16,11 @@
 import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import { act, getWell, type Action } from '../sim/tour';
-import { faderSteps, inputsFrom, type FaderId, type Session } from '../game/session';
+import { RIGS } from '../sim/data';
+import { slowRateGpm } from '../sim/kill';
+import { formatter } from './format';
+import { faderSteps, inputsFrom, WELL_CHOICES, type FaderId, type Session } from '../game/session';
+import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
 import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText } from './dom';
 import { createFader, type Fader } from './fader';
@@ -34,6 +40,8 @@ export interface ScreenHooks {
   onSettings: () => void;
   /** A sound slider was let go: play a sample at its new level. */
   onSoundPreview: (bus: Bus) => void;
+  /** The guided tour's card was answered (Carry on, or the control it pointed at). */
+  onGuideDone: () => void;
 }
 
 export interface Screen {
@@ -67,6 +75,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const cab = createCabWindow((view) => {
     getSession().settings.view = view;
     hooks.onSettings();
+    if (view === 'kill') hooks.onGuideDone();
   });
   const pauseButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('action.pause') }, [
     el('span', { class: 'icon icon--pause', 'aria-hidden': 'true' }),
@@ -115,6 +124,19 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     lastLogId = -1; // redraw
   });
   const radioBox = el('section', { class: 'radio-box', 'aria-label': t('radio.label') }, [radioButton, radioLog, radioLive]);
+
+  // --- Guide card (guided tour only) ------------------------------------------------
+  // Takes the place of the lamps and the radio while the clock is stopped
+  // (the phone has no room for both). The card is a button: tapping it
+  // carries on, and so does using the control it points at.
+  const guideText = el('span', { class: 'guide__text', 'aria-live': 'polite' });
+  const guideBox = el('button', { class: 'guide', type: 'button', hidden: true }, [
+    el('span', { class: 'guide__speaker' }, [t('speaker.toolpush')]),
+    guideText,
+    el('span', { class: 'visually-hidden' }, [` ${t('guide.carryOn')}`]),
+  ]);
+  guideBox.addEventListener('click', () => hooks.onGuideDone());
+  let guideShown: string | null = null;
 
   // --- Gauges ------------------------------------------------------------------
   const ranges: Record<GaugeId, [number, number, number?]> = {
@@ -242,6 +264,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   };
   const press = (action: Action): void => {
     const session = getSession();
+    hooks.onGuideDone(); // using a control answers the guide card
     if (act(session.tour, action) && action === 'shutIn') {
       // Shutting in: the crew picks up, stops the rotary and the pumps as the
       // BOP closes. The faders follow, so pumping again is a choice.
@@ -280,6 +303,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const graphics = createGraphicsControls(getSession, hooks.onSettings);
   const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
+  // Next well: where "Hold to start again" (and Drill another) starts.
+  const wellChoices = WELL_CHOICES.map((id) => {
+    const button = el('button', { class: 'choice', type: 'button', 'data-well': id }, [tDynamic(`pause.next.${id}`)]);
+    button.addEventListener('click', () => {
+      getSession().settings.well = id;
+      hooks.onSettings();
+    });
+    return button;
+  });
   const restart = actionButton('restart', () => hooks.onRestart());
   restart.dataset.hold = 'true';
   setText(restart.querySelector('.action__label') as HTMLElement, t('pause.restartConfirm'));
@@ -308,6 +340,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           countsOffButton,
         ]),
         el('p', { class: 'overlay__fine' }, [t('pause.countsNote')]),
+        el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.next') }, [
+          el('span', { class: 'choices__label' }, [t('pause.next')]),
+          ...wellChoices,
+        ]),
         restart,
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
@@ -340,7 +376,16 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   );
 
   // The kill sheet opens over the top of the panel, under the cab window.
-  const panel = el('div', { class: 'panel' }, [cab.sheet, lampRow, radioBox, gaugesBox, faderRow, actionBar]);
+  const panel = el('div', { class: 'panel' }, [cab.sheet, lampRow, guideBox, radioBox, gaugesBox, faderRow, actionBar]);
+
+  /** The element the guide card points at. */
+  const guideTargets: Record<GuideTarget, HTMLElement> = {
+    pit: (gauges.get('pit') as Gauge).root,
+    flowCheck: actions.flowCheck,
+    shutIn: actions.shutIn,
+    openUp: actions.shutIn,
+    killTab: cab.tabs.kill,
+  };
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
     readouts,
@@ -368,6 +413,32 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       setData(budgetBox, 'low', view.budgetLow ? 'true' : 'false');
 
       cab.update(tour, settings.view, view);
+
+      // The guide card, and the ring on the control it points at.
+      const showing = session.guide?.showing ?? null;
+      const guideKey = showing && `${showing}:${settings.units}`;
+      if (guideKey !== guideShown) {
+        guideShown = guideKey;
+        guideBox.hidden = showing === null;
+        radioBox.hidden = showing !== null;
+        lampRow.hidden = showing !== null;
+        for (const target of Object.values(guideTargets)) delete target.dataset.guide;
+        if (showing) {
+          const f = formatter(settings.units);
+          setText(
+            guideText,
+            tDynamic(`guide.${showing}`, {
+              joint: f.full(f.depth, RIGS[getWell(tour.wellId).rig].standFt),
+              // The kill rate, as the pumps fader shows it (to the nearest 10 gpm).
+              rate: f.full(f.flow, Math.round(slowRateGpm() / 10) * 10),
+            }),
+          );
+          const target = GUIDE_TARGET[showing];
+          guideTargets[target].dataset.guide = 'on';
+          // The pit gauge is on the first page of gauges.
+          if (target === 'pit') pager.scrollTo({ left: 0, behavior: 'instant' });
+        }
+      }
       setAttr(speedButton, 'aria-pressed', settings.speed === 'fast' ? 'true' : 'false');
       setText(speedButton, settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
 
@@ -439,6 +510,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       setAttr(panel, 'inert', paused ? '' : null);
       if (paused && !wasPaused) resume.focus();
       wasPaused = paused;
+      for (const b of wellChoices) setAttr(b, 'aria-pressed', b.dataset.well === settings.well ? 'true' : 'false');
       setAttr(unitsOilfield, 'aria-pressed', settings.units === 'oilfield' ? 'true' : 'false');
       setAttr(unitsMetric, 'aria-pressed', settings.units === 'metric' ? 'true' : 'false');
       if (paused) {

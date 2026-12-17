@@ -133,8 +133,12 @@ method it is when the pumps come on:
   weight schedule.
 
 When kill mud is round the toolpush says to stop and read. Both gauges under
-5 psi with nothing left in the hole is a dead well. If pressure is still
-there, a new kill sheet goes up and the kill runs again.
+5 psi with nothing left in the hole is a dead well. If both gauges still
+read but the drillpipe's mud already holds the true pore pressure at the bit
+(within `kill.trappedMarginPpg`), the choke was shut on the pumps' friction:
+the toolpush calls it trapped pressure and says to bleed it off, and once
+bled it stays off. Otherwise the formation is still winning: a new kill
+sheet goes up and the kill runs again.
 
 **Coaching.** The toolpush watches the casing as the pumps come up (it
 should hold near SICP), then the pump rate (within 15% of 30 spm) and the
@@ -257,7 +261,7 @@ the well. Pausing is the screen's job. Every speed is in
 
 ## Lamps (`alarms.ts`)
 
-Plan v2's eleven lamps, thresholds in `src/data/tuning/alarms.json`:
+Plan v2's twelve lamps, thresholds in `src/data/tuning/alarms.json`:
 
 | Lamp | Amber | Red | Slows the clock |
 | --- | --- | --- | --- |
@@ -269,11 +273,12 @@ Plan v2's eleven lamps, thresholds in `src/data/tuning/alarms.json`:
 | DRAG | 20% | 30% | at red |
 | HOLE | 60% | 40% | no |
 | BIT | 25% life left | 10% | no |
+| CREW | a crew incident calls a stop-work (from milestone 6; dark until then) | | yes |
 | TEMP | 275 °F | 300 °F | no |
 | COST | 90% of budget | 100% | no |
 | BOP | white while the BOP is closed (a status) | | no |
 
-The first eight sit on the main panel; TEMP, COST and BOP are a swipe away,
+The first nine sit on the main panel, in one row; TEMP, COST and BOP are a swipe away,
 with a narrow marker at the end of the main row that lights for them. Amber
 lamps carry a dot and red ones a triangle and flash, so colour is never the
 only signal.
@@ -290,3 +295,19 @@ about 11.5 if there isn't one. Drilled at steady settings, casing job
 included, it takes about 11 real minutes; with 11.5 ppg mud and nobody
 watching, the wells that hide a transition zone blow out, so the player has
 to read the gas.
+
+## The guided first tour
+
+`src/data/wells/first.json`: where every new player starts (plan v2,
+"Teaching and assists"). Drilled out of the surface shoe at 1,400 ft to
+2,100 ft, it has one light-oil sand at 1,800 to 1,880 ft with a 10.0 ppg
+pore pressure against the 9.5 ppg start mud. `truthIsForecast` makes the
+rock exactly as forecast, so the lesson is the same on every seed.
+
+The toolpush stops the clock at five moments (`src/game/guide.ts`): the
+first connection (the pit gauge), the drilling break 12 ft into the sand
+(Flow check), the flow (Shut in), the kill sheet (the Kill tab) and the dead
+well (Open up). A flow check there sees flow (about 0.5 bbl in its 15
+minutes); shut in near 3 bbl, SIDPP is about 47 psi and the kill mud
+10.0 ppg, one circulation by wait and weight. After the guided tour the next
+well is the practice well; the pause card's Next well choice brings it back.

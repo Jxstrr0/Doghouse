@@ -1,0 +1,4 @@
+{
+  "about": "The guided first tour (src/game/guide.ts). gainBbl: the pit gain, as the gauge shows it, at which the toolpush calls the kick and points at Shut in.",
+  "gainBbl": 1
+}

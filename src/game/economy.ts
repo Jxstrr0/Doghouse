@@ -9,7 +9,7 @@
 import economy from '../data/tuning/economy.json';
 import { kickGrade } from '../sim/kill';
 import type { ContractType } from '../sim/plan';
-import { getWell, type TourState } from '../sim/tour';
+import { getWell, rigOf, type TourState } from '../sim/tour';
 
 /** Why reputation moved, for the report to name each line. */
 export type ReputationReason = 'cleanWell' | 'underPar' | 'kickKilledCleanly' | 'bigKick' | 'blowout' | 'recordable' | 'lostTime';
@@ -24,7 +24,8 @@ export interface Settlement {
   /** Daywork's safety and quality bonus, dollars (0 on other contracts). */
   bonus: number;
   /** What the well cost, dollars. Rig time is Sundog's own cost of running the rig. */
-  costs: { rig: number; bits: number; mud: number; casing: number; other: number };
+  /** repairs: a blowout's fire damage to the rig, paid by Sundog on any contract. */
+  costs: { rig: number; repairs: number; bits: number; mud: number; casing: number; other: number };
   /** Who paid the bits, mud and casing: the operator on daywork, Sundog otherwise. */
   consumablesPaidBy: 'operator' | 'sundog';
   /** Fee and bonus less what Sundog paid, dollars. */
@@ -39,7 +40,9 @@ export function settle(tour: TourState): Settlement {
   const c = economy.contracts;
   const outcome = tour.lost ? 'lost' : tour.mode === 'done' ? 'handedOver' : 'drilling';
   const hours = tour.seconds / 3600;
-  const costs = { rig: tour.money.rig, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: 0 };
+  // A blowout's fire damages the rig: Sundog pays the repairs on any contract.
+  const repairs = outcome === 'lost' ? rigOf(tour).price * economy.blowout.repairShare : 0;
+  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: 0 };
   const consumables = costs.bits + costs.mud + costs.casing + costs.other;
   const wellCost = costs.rig + consumables;
 
@@ -47,9 +50,16 @@ export function settle(tour: TourState): Settlement {
   let bonus = 0;
   switch (plan.contract) {
     case 'daywork':
-      // Every rig hour is paid, even on a lost well; the bonus needs the well
-      // at TD inside the operator's budget with no lost-time incident.
-      fee = hours * plan.rate;
+      // Every rig hour is paid, even on a lost well: at the rig rate up to the
+      // operator's budget of hours (par plus the budget slack), and at
+      // Sundog's own rig cost past it, so slow trouble never pays better than
+      // a clean well. The bonus needs the well at TD inside the operator's
+      // budget with no lost-time incident.
+      {
+        const budgetHours = plan.parHours * (1 + c.dayworkBudgetSlack);
+        const overtimeRate = (plan.rate / (1 + c.dayworkMarkup)) * (1 + c.dayworkOvertimeMarkup);
+        fee = Math.min(hours, budgetHours) * plan.rate + Math.max(0, hours - budgetHours) * overtimeRate;
+      }
       if (outcome === 'handedOver' && wellCost <= plan.budget && !incidentsOf(tour, 'lostTime')) bonus = fee * c.bonusShare;
       break;
     case 'footage':
@@ -62,7 +72,7 @@ export function settle(tour: TourState): Settlement {
       break;
   }
   const consumablesPaidBy = plan.contract === 'daywork' ? 'operator' : 'sundog';
-  const paid = costs.rig + (consumablesPaidBy === 'sundog' ? consumables : 0);
+  const paid = costs.rig + costs.repairs + (consumablesPaidBy === 'sundog' ? consumables : 0);
   return {
     contract: plan.contract,
     outcome,

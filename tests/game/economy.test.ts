@@ -60,6 +60,25 @@ describe('settling a well', () => {
     expect(s.consumablesPaidBy).toBe('operator');
   });
 
+  it('charges the rig repairs after a blowout, so a lost daywork well costs money (balance bot, 17 Dec 2026)', () => {
+    const s = settle(atPar('daywork', 'lost'));
+    expect(s.costs.repairs).toBe(RIGS.single.price * economy.blowout.repairShare);
+    expect(s.profit).toBeLessThan(0);
+    expect(settle(atPar('daywork')).costs.repairs).toBe(0);
+  });
+
+  it('pays daywork hours past the budget at rig cost, so a slow well never beats a clean one', () => {
+    const clean = atPar('daywork');
+    const slow = atPar('daywork');
+    // Twice par: the rig ran twice as long, with the same consumables.
+    slow.seconds *= 2;
+    slow.money.rig *= 2;
+    const budgetHours = clean.plan.parHours * (1 + economy.contracts.dayworkBudgetSlack);
+    const cost = clean.plan.rate / (1 + economy.contracts.dayworkMarkup);
+    expect(settle(slow).fee).toBeCloseTo(budgetHours * clean.plan.rate + (2 * clean.plan.parHours - budgetHours) * cost, 3);
+    expect(settle(slow).profit).toBeLessThan(settle(clean).profit);
+  });
+
   it('loses the daywork bonus over budget', () => {
     const tour = atPar('daywork');
     expect(settle(tour).bonus).toBeGreaterThan(0);

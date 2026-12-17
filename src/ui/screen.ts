@@ -24,7 +24,7 @@ import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
 import type { TipTarget } from '../game/tips';
 import { tipView } from './tips';
 import { countsWanted, setCountsOn } from '../game/analytics';
-import { el, setAttr, setData, setText } from './dom';
+import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
 import { cabView, GAUGE_PAGES, GAUGES, steamDue, type GaugeId } from './view';
@@ -40,6 +40,18 @@ import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
 import type { PlanChoices } from '../sim/plan';
 import { createPlanScreen } from './plan';
+
+
+/** The Longlight maple leaf (24 by 24), the same drawing in every Longlight game and on longlight.games. */
+const MAPLE_LEAF =
+  'm11.46 24 0.27-5.14a0.57 0.57 0 0 0-0.66-0.58l-5.12 0.9 0.69-1.91a0.39 0.39 0 0 0-0.12-0.43l-5.6-4.54 1.26-0.59a0.39 0.39 0 0 0 0.2-0.47l-1.11-3.41 3.23 0.68a0.39 0.39 0 0 0 0.43-0.23l0.63-1.47 2.52 2.7a0.39 0.39 0 0 0 0.66-0.34l-1.21-6.27 1.95 1.13a0.39 0.39 0 0 0 0.54-0.16l1.98-3.88 1.98 3.88a0.39 0.39 0 0 0 0.54 0.16l1.95-1.13-1.21 6.27a0.39 0.39 0 0 0 0.66 0.34l2.52-2.7 0.63 1.47a0.39 0.39 0 0 0 0.43 0.23l3.23-0.68-1.11 3.41a0.39 0.39 0 0 0 0.2 0.47l1.26 0.59-5.6 4.54a0.39 0.39 0 0 0-0.12 0.43l0.69 1.91-5.12-0.9a0.57 0.57 0 0 0-0.66 0.58l0.27 5.14z';
+
+/** The leaf as a small inline mark in the text colour. */
+function mapleLeaf(): SVGSVGElement {
+  return svg('svg', { class: 'leaf', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, [
+    svg('path', { d: MAPLE_LEAF }),
+  ]);
+}
 
 export interface ScreenHooks {
   /** The player paused, or asked to resume. */
@@ -401,6 +413,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         slots.root,
         saveCode.root,
         saveCode.backupRoot,
+        el('p', { class: 'overlay__fine' }, [t('game.made'), mapleLeaf()]),
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
           t('game.copyright', { year: 2026 }),

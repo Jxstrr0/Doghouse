@@ -13,6 +13,7 @@ export const en = {
   // Game and studio
   'game.title': 'Doghouse',
   'game.studio': 'Longlight Interactive',
+  'game.made': 'A Longlight Interactive game, made in Canada',
   'game.copyright': '© {year} Kelbo / Longlight Interactive',
   'game.version': 'v{version}',
 

@@ -1,0 +1,80 @@
+/*
+ * Doghouse look: "Night tour". A steel-blue cab at night, safety-yellow derrick,
+ * sodium-orange floodlights, cream instrument faces, and annunciator lamps in
+ * red, amber and white. Every colour is a variable here; nothing inline.
+ * One accent per meaning: white normal, amber warning, red danger.
+ */
+:root {
+  --cab-0: #0e1621;      /* deepest steel blue: page background */
+  --cab-1: #16212f;      /* panels */
+  --cab-2: #1f2d3e;      /* raised panels, fader tracks */
+  --cab-line: #2f4157;   /* hairlines */
+  --text: #e8eef5;       /* normal text */
+  --text-dim: #93a3b6;   /* helper text */
+  --face: #f1e9d2;       /* cream gauge face */
+  --face-ink: #1b1e22;   /* ink on the face */
+  --derrick: #f2c230;    /* safety yellow */
+  --sodium: #ff9a3c;     /* floodlight orange */
+  --ok: #e8eef5;         /* normal: white */
+  --warn: #ffb020;       /* warning: amber */
+  --danger: #ff4a3d;     /* danger: red */
+  --focus: #7cc4ff;      /* keyboard focus ring */
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--cab-0);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.boot {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 24px;
+  gap: 8px;
+}
+
+.boot__title {
+  margin: 0;
+  font-size: 2.5rem;
+  letter-spacing: 0.04em;
+  color: var(--derrick);
+}
+
+.boot__line {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.boot__version {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

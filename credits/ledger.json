@@ -1,0 +1,4 @@
+{
+  "note": "One row for every outside file in the game (models, textures, skies, sounds, fonts, voices, music). Add the row BEFORE the file enters the repo. `file` is the path under public/ (for example assets/sky/night_snow.ktx2), or npm:<package> for a font or library bundled from npm. ElevenLabs files carry their generation id in `changes`. Run `npm run credits` after editing to rewrite CREDITS.md; the tests fail if a file has no row or CREDITS.md is out of date.",
+  "rows": []
+}

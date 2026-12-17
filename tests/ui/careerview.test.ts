@@ -75,4 +75,56 @@ describe('the career screen', () => {
     expect(past.money.level).toBe('danger');
     checkWords(past);
   });
+
+  it('lists the rig shop: new and second-hand prices, and what is on the rig', () => {
+    const v = careerView(newCareer('test'), formatter('oilfield'));
+    const pvt = v.shop.items.find((item) => item.id === 'pvt');
+    expect(pvt).toMatchObject({
+      name: expect.any(String),
+      kind: 'Travels with you',
+      owned: null,
+      buyNew: { label: 'New $40,000', price: 40000, affordable: true },
+      buySecondHand: { label: 'Second-hand $24,000', price: 24000, affordable: true },
+    });
+    // With $200,000 on hand the extra pump is only affordable second-hand.
+    const short = careerView({ ...newCareer('test'), money: 200000 }, formatter('oilfield'));
+    const pump = short.shop.items.find((item) => item.id === 'extraPump');
+    expect(pump?.kind).toBe('Stays with the rig');
+    expect(pump?.buyNew?.affordable).toBe(false);
+    expect(pump?.buySecondHand?.affordable).toBe(true);
+
+    // Second-hand on the rig: it can still be swapped for new, not bought again.
+    const used = careerView({ ...newCareer('test'), upgrades: [{ id: 'pvt', secondHand: true }] }, formatter('oilfield'));
+    const usedPvt = used.shop.items.find((item) => item.id === 'pvt');
+    expect(usedPvt?.owned).toBe('On the rig, second-hand');
+    expect(usedPvt?.buyNew).not.toBeNull();
+    expect(usedPvt?.buySecondHand).toBeNull();
+    // New on the rig: nothing left to buy.
+    const owned = careerView({ ...newCareer('test'), upgrades: [{ id: 'pvt', secondHand: false }] }, formatter('oilfield'));
+    const ownedPvt = owned.shop.items.find((item) => item.id === 'pvt');
+    expect(ownedPvt?.owned).toBe('On the rig');
+    expect(ownedPvt?.buyNew).toBeNull();
+    expect(ownedPvt?.buySecondHand).toBeNull();
+    checkWords(used);
+  });
+
+  it('offers the double from Driller, less the single as a trade-in', () => {
+    const relief = careerView(newCareer('test'), formatter('oilfield'));
+    expect(relief.shop.rigs).toHaveLength(1);
+    const [double] = relief.shop.rigs;
+    expect(double?.rig).toBe('double');
+    expect(double?.facts).toBe('$600,000, less $150,000 for the single: $450,000 to pay.');
+    // A relief driller can't own the double yet, and the screen says when.
+    expect(double?.buy).toBeNull();
+    expect(double?.note).toBe('Opens at Driller.');
+
+    const driller = careerView({ ...newCareer('test'), rank: 'driller', money: 500000 }, formatter('oilfield'));
+    expect(driller.shop.rigs[0]?.buy).toEqual({ label: 'Move to the double', price: 450000, affordable: true });
+    expect(driller.shop.rigs[0]?.note).toMatch(/travels comes along/);
+    checkWords(driller);
+
+    // In metric the prices stay dollars.
+    const metric = careerView(newCareer('test'), formatter('metric'));
+    expect(metric.shop.rigs[0]?.facts).toBe(double?.facts);
+  });
 });

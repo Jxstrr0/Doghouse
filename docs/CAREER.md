@@ -103,3 +103,10 @@ mud hand reads the gas as often, until Sundog buys the kit.
 - The office talks: the dispatcher when the board opens, on a promotion and
   after a lost-time incident; the company man at spud on footage or
   turnkey, and at the end of a clean or written-up well.
+- **Rig shop**, under the board: every upgrade with its new and
+  second-hand price (`buyKitFor`), then the other rig with the trade-in
+  worked out (`buyRigFor`). Each buy takes two taps ("Tap again to pay"),
+  so a stray tap never spends money; an unaffordable button still answers
+  with why. Money on hand only, never the bank line. Kit bought mid-well goes
+  on the next well; a rig move waits until the well on hand is finished. The
+  dispatcher calls in a rig move.

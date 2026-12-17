@@ -151,3 +151,30 @@ Red: a lost-time incident, until the stop-work is over.
 | Kicks | from the first sign, 10 bbl in 30 to 90 real seconds |
 | Money | first upgrade affordable after 2 to 3 wells; each upgrade pays back in 2 to 4 |
 | Reputation | Driller (rank 2) after 3 wells with no lost-time incident; Senior driller's bar (8 wells, reputation 40) met by well 8 for a careful player, by well 15 for a beginner |
+
+## 7. As built (save version 9)
+
+The code is `src/sim/crew.ts` (weather, freeze-ups, crew tasks, incidents,
+the CREW lamp) and `src/sim/tour.ts` (shallow water flows), with the numbers
+in `src/data/tuning/safety.json` and `regions.json`. Choices made while
+building it:
+
+- **Crew jobs don't freeze.** On a trip, a casing job or a leak-off test the
+  crew drains and winterizes the lines; only the driller's own pumps-off
+  time (connections, flow checks, shut-ins, waiting at a casing point or TD)
+  builds ice. Otherwise every long casing job in winter would end frozen.
+- **The guided well and the lesson wells have no freeze-ups or incidents.**
+  They teach one thing the same way every time.
+- **Steam lines** is the casing button while a freeze-up warning is up (the
+  action bar keeps four buttons at 360 px).
+- **The clock.** A freeze-up warning slows the clock like a well-control
+  lamp. A crew member down (CREW amber) doesn't, and a lost-time stop runs
+  the clock on at the crew's casing pace to the next crew change, unless the
+  well shows a sign. The driller's pumps stay as they were left through the
+  stop; the bit is off bottom.
+- **Water cut.** Water reaching the surface lightens the pits by the
+  formula above, but the hopper keeps mixing toward the mud fader's weight,
+  so on Esker's small flows it shows mostly as the mud logger's call.
+- Trip stands roll as the trip goes (out and back in, a stand at a time);
+  casing rolls a joint every 40 ft; a weight-up rolls when the mud fader
+  asks for 0.1 ppg or more over the pits.

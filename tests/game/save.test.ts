@@ -18,6 +18,9 @@
 //   v8.json        the first career save: a new career with second-hand pit
 //                  sensors, its first job-board well (esker-02) on daywork
 //                  with Early calls on, two hours in, mid-connection
+//   v9.json        the first save with the crew and the cold: a career well
+//                  on esker-08 in December, an hour in, then twenty minutes
+//                  with the pumps off (ice in the lines) and a near miss
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -189,6 +192,28 @@ describe('the depth log (version 7)', () => {
     const depth = session.tour.holeDepthFt;
     for (let i = 0; i < 1800; i++) step(session.tour, { ...GOOD, mudTargetPpg: save.tour.mud.targetPpg }, 1);
     expect(session.tour.holeDepthFt).toBeGreaterThan(depth);
+  });
+
+  it('brings v8.json up with a clean crew, dry lines and its own weather', () => {
+    const save = migrate(JSON.parse(fixture('v8.json')));
+    expect(save.tour.crew.incidents).toEqual([]);
+    expect(save.tour.freeze.ice).toBe(0);
+    expect(save.tour.truth.flows).toEqual([]);
+    expect(save.tour.rng.incident).toHaveLength(4);
+    expect(save.tour.weather.day).toBe(0);
+    // The same save comes up the same way every time.
+    expect(migrate(JSON.parse(fixture('v8.json'))).tour.weather).toEqual(save.tour.weather);
+  });
+
+  it('loads v9.json with its ice and its near miss, and plays on', () => {
+    const save = migrate(JSON.parse(fixture('v9.json')));
+    expect(save.tour.freeze.ice).toBeGreaterThan(5);
+    expect(save.tour.crew.incidents).toEqual([expect.objectContaining({ kind: 'nearMiss', what: 'pinchedHand' })]);
+    expect(save.career?.wellsDrilled).toBe(1);
+    const session = sessionFromSave(save, settings());
+    // Pumping melts the ice.
+    for (let i = 0; i < 600; i++) step(session.tour, { ...GOOD, wobKlb: 0, rpm: 0, mudTargetPpg: save.tour.mud.targetPpg }, 1);
+    expect(session.tour.freeze.ice).toBe(0);
   });
 
   it('refuses a save with unknown kit or a bent career', () => {

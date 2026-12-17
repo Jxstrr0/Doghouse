@@ -70,6 +70,17 @@ export interface RegionSpec {
   transitionChance: number;
   /** The range of well depths (TD) the region's templates may reach, ft. */
   depthFt: [number, number];
+  /** The air the sim feels (docs/rules/ESKER.md, section 1). */
+  climate?: { monthMeanF: number[]; daySpreadF: number; swingF: number; warmestHour: number };
+  /** How shallow water sands behave (section 3). */
+  shallowWater?: {
+    chance: number;
+    ppg: [number, number];
+    waterPpg: number;
+    washoutFt: number;
+    washoutPpgPerBbl: number;
+    washoutMaxPpg: number;
+  };
 }
 
 export const REGIONS = regionsJson as unknown as Record<string, RegionSpec>;

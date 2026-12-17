@@ -25,7 +25,7 @@ import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
-import { cabView, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
+import { cabView, GAUGE_PAGES, GAUGES, steamDue, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -314,7 +314,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const actions = {
     flowCheck: actionButton('flowCheck', () => press('flowCheck')),
     shutIn: actionButton('shutIn', () => press(getSession().tour.mode === 'shutIn' ? 'openUp' : 'shutIn')),
-    casing: actionButton('casing', () => press('runCasing')),
+    casing: actionButton('casing', () => press(steamDue(getSession().tour) ? 'steamLines' : 'runCasing')),
     bitTrip: actionButton('bitTrip', () => press('bitTrip')),
   };
   const actionBar = el('nav', { class: 'actions' }, Object.values(actions));

@@ -12,7 +12,7 @@ import type { ContractType } from '../sim/plan';
 import { getWell, type TourState } from '../sim/tour';
 
 /** Why reputation moved, for the report to name each line. */
-export type ReputationReason = 'cleanWell' | 'underPar' | 'kickKilledCleanly' | 'bigKick' | 'blowout';
+export type ReputationReason = 'cleanWell' | 'underPar' | 'kickKilledCleanly' | 'bigKick' | 'blowout' | 'recordable' | 'lostTime';
 
 export interface Settlement {
   contract: ContractType;
@@ -48,10 +48,9 @@ export function settle(tour: TourState): Settlement {
   switch (plan.contract) {
     case 'daywork':
       // Every rig hour is paid, even on a lost well; the bonus needs the well
-      // at TD inside the operator's budget (and, from milestone 6, no
-      // lost-time incident).
+      // at TD inside the operator's budget with no lost-time incident.
       fee = hours * plan.rate;
-      if (outcome === 'handedOver' && wellCost <= plan.budget) bonus = fee * c.bonusShare;
+      if (outcome === 'handedOver' && wellCost <= plan.budget && !incidentsOf(tour, 'lostTime')) bonus = fee * c.bonusShare;
       break;
     case 'footage':
       // Paid by the foot drilled; a lost hole isn't paid for.
@@ -78,7 +77,12 @@ export function settle(tour: TourState): Settlement {
   };
 }
 
-/** Plan v2's reputation table, for what milestone 5 can see (incidents join in milestone 6). */
+/** How many incidents of a kind the crew had on this tour. */
+function incidentsOf(tour: TourState, kind: 'recordable' | 'lostTime'): number {
+  return tour.crew.incidents.filter((i) => i.kind === kind).length;
+}
+
+/** Plan v2's reputation table: the well, its kicks and the crew's incidents. */
 function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlement['reputation'] {
   const r = economy.reputation;
   const reasons: { id: ReputationReason; change: number }[] = [];
@@ -92,5 +96,8 @@ function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlem
     if (kick.sizeBbl > r.bigKickBbl) reasons.push({ id: 'bigKick', change: r.bigKick });
   }
   if (outcome === 'lost') reasons.push({ id: 'blowout', change: r.blowout });
+  // Each recordable and lost-time incident on the well (plan v2.1).
+  for (let i = 0; i < incidentsOf(tour, 'recordable'); i++) reasons.push({ id: 'recordable', change: r.recordable });
+  for (let i = 0; i < incidentsOf(tour, 'lostTime'); i++) reasons.push({ id: 'lostTime', change: r.lostTime });
   return { change: reasons.reduce((sum, x) => sum + x.change, 0), reasons };
 }

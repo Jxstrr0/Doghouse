@@ -194,10 +194,9 @@ export function payCareerWell(session: Session): CareerChange | null {
     wellId: tour.wellId,
     settlement: settle(tour),
     kicksKilledCleanly: kickReport(tour).filter((k) => k.grade === 'good').length,
-    // Crew incidents arrive with the next save version.
-    nearMisses: 0,
-    recordables: 0,
-    lostTime: 0,
+    nearMisses: tour.crew.incidents.filter((i) => i.kind === 'nearMiss').length,
+    recordables: tour.crew.incidents.filter((i) => i.kind === 'recordable').length,
+    lostTime: tour.crew.incidents.filter((i) => i.kind === 'lostTime').length,
     assisted: tour.assistedEver,
   });
   session.career = change.career;

@@ -1,0 +1,52 @@
+{
+  "about": "Relief driller lesson 3, losses. The last crew weighted the mud up to 10.2 ppg for a gas sand an offset well found; this well's forecast doesn't need it (nothing below holds more than 9.0). A vuggy dolomite from 1,900 to 2,050 ft (cLoss 0.02, plan v2's top of the range for vuggy carbonate) breaks down at 10.0 ppg, so the heavy mud loses into it even standing still, and with the pumps at the usual 850 gpm the LOSS lamp goes amber (about 5 bbl an hour) and the pit falls. Easing the pumps cuts the ECD and the rate at once; cutting the mud fader to about 9.4 stops it for good once the lighter mud is round. The open dolomite stays open to TD, so heavy mud or hard pumping will find it again.",
+  "id": "losses",
+  "region": "esker",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 2600,
+  "shoeFt": 1200,
+  "casingPoints": [],
+  "contracts": [
+    "daywork"
+  ],
+  "budgetSlack": 1,
+  "truthIsForecast": true,
+  "tutorial": {
+    "lesson": "losses"
+  },
+  "startDepthFt": 1200,
+  "startMudPpg": 10.2,
+  "start": {
+    "month": 8,
+    "day": 9,
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1900,
+      "porePpg": 8.8,
+      "fracPpg": 13.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 1900,
+      "baseFt": 2050,
+      "porePpg": 8.6,
+      "fracPpg": 10.0,
+      "cPerm": 0,
+      "cLoss": 0.02
+    },
+    {
+      "rock": "shale",
+      "topFt": 2050,
+      "baseFt": 2700,
+      "porePpg": 9.0,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    }
+  ]
+}

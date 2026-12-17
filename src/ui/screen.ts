@@ -21,6 +21,8 @@ import { slowRateGpm } from '../sim/kill';
 import { formatter } from './format';
 import { faderSteps, inputsFrom, WELL_CHOICES, type FaderId, type Session } from '../game/session';
 import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
+import type { TipTarget } from '../game/tips';
+import { tipView } from './tips';
 import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText } from './dom';
 import { createFader, type Fader } from './fader';
@@ -415,6 +417,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // The kill sheet opens over the top of the panel, under the cab window.
   const panel = el('div', { class: 'panel' }, [cab.sheet, lampRow, guideBox, radioBox, gaugesBox, faderRow, actionBar]);
 
+  /** The control a toolpush tip rings (src/game/tips.ts). */
+  const tipTargets: Record<TipTarget, HTMLElement> = {
+    pumps: (faders.get('pumps') as Fader).root,
+    wob: (faders.get('wob') as Fader).root,
+    bitTrip: actions.bitTrip,
+  };
+  let tipShown: string | null = null;
+
   /** The element the guide card points at. */
   const guideTargets: Record<GuideTarget, HTMLElement> = {
     pit: (gauges.get('pit') as Gauge).root,
@@ -497,14 +507,33 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       setData(moreLamp, 'level', view.moreLamps.level);
       setAttr(moreLamp, 'aria-label', view.moreLamps.spoken);
 
-      if (view.radio && view.radio.id !== lastRadioId) {
+      // A toolpush tip, while one is on, has the radio strip; the crew's calls
+      // still go to the radio log under it.
+      const tip = tipView(session.tips, tour, settings.units);
+      if ((tip?.key ?? null) !== tipShown) {
+        tipShown = tip?.key ?? null;
+        for (const target of Object.values(tipTargets)) delete target.dataset.tip;
+        if (tip) {
+          setText(radioSpeaker, `${t('speaker.toolpush')} \u00b7 ${t('tip.label')}`);
+          setText(radioText, tip.text);
+          setData(radioButton, 'urgency', 'info');
+          setData(radioButton, 'speaker', 'toolpush');
+          setData(radioButton, 'tip', 'on');
+          setText(radioLive, `${t('speaker.toolpush')}: ${tip.text}`);
+          if (tip.target) tipTargets[tip.target].dataset.tip = 'on';
+        } else {
+          delete radioButton.dataset.tip;
+          lastRadioId = -1; // back to the newest crew call
+        }
+      }
+      if (!tip && view.radio && view.radio.id !== lastRadioId) {
         lastRadioId = view.radio.id;
         setText(radioSpeaker, view.radio.speaker);
         setText(radioText, view.radio.text);
         setData(radioButton, 'urgency', view.radio.urgency);
         setData(radioButton, 'speaker', view.radio.speakerId);
         setText(radioLive, `${view.radio.speaker}: ${view.radio.text}`);
-      } else if (!view.radio) {
+      } else if (!tip && !view.radio) {
         setText(radioText, t('radio.quiet'));
       }
       if (!radioLog.hidden && view.radio && view.radio.id !== lastLogId) {

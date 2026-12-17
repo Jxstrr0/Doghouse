@@ -1,0 +1,14 @@
+{
+  "about": "The Relief driller's lesson wells and the toolpush's tips (src/game/tips.ts, plan v2: 'hints that fade as the player shows they know'). startFaders: where the faders sit when a lesson well starts, so the lesson bites (pumps under the 200 gpm the bit needs on the dirty-hole well; light weight on bit so the PDC bounces on the tired-bit well). A lesson well's opening line has the radio strip to itself for its first introMinutes. A tip shows for showMinutes of game time or until its sign clears. A player who does the right thing within respondMinutes of the sign has handled it; handled fullUnder times or more and the toolpush only gives the short line, silentAt or more and the toolpush says nothing. A sign left unanswered takes one handled away, so a tip comes back to a player who has forgotten. lossBblPerHour: the loss rate that counts as losing mud (the LOSS lamp's amber).",
+  "startFaders": {
+    "holeCleaning": { "gpm": 180 },
+    "bitWear": { "wobKlb": 20 }
+  },
+  "introMinutes": 10,
+  "showMinutes": 30,
+  "respondMinutes": 45,
+  "fullUnder": 1,
+  "silentAt": 2,
+  "maxHandled": 4,
+  "lossBblPerHour": 5
+}

@@ -1,0 +1,52 @@
+{
+  "about": "Relief driller lesson 2, bit wear and trips. The PDC that drilled the surface hole goes back in at 40% life (startBitPct 40). A 600 ft dolomite from 1,500 ft wears it about 1.8% per 100 ft, more if it bounces: the weight on bit starts light (src/data/tuning/tutorial.json), so the PDC chatters until the player adds weight or cuts the rotary. Drilled steady, the bit reaches the 25% call around 2,400 ft and the rate has fallen off; the lesson is to trip for a new one (about an hour and a half on a 2,400 ft well). No kick and no losses.",
+  "id": "bitTrip",
+  "region": "esker",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 2800,
+  "shoeFt": 1200,
+  "casingPoints": [],
+  "contracts": [
+    "daywork"
+  ],
+  "budgetSlack": 1,
+  "truthIsForecast": true,
+  "tutorial": {
+    "lesson": "bitWear",
+    "startBitPct": 40
+  },
+  "startDepthFt": 1200,
+  "startMudPpg": 9.2,
+  "start": {
+    "month": 9,
+    "day": 22,
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.7,
+      "fracPpg": 13.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 1500,
+      "baseFt": 2100,
+      "porePpg": 8.8,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 2100,
+      "baseFt": 2900,
+      "porePpg": 8.9,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    }
+  ]
+}

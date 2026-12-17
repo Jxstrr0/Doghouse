@@ -369,9 +369,10 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan): TourS
     nextConnectionFt: well.startDepthFt + rig.standFt,
     layerIndex: layerIndexAt(well, well.startDepthFt),
     warnedLayer: layerIndexAt(well, well.startDepthFt),
-    bit: { type: planned.bit, lifePct: 100, ftDrilled: 0, count: 1 },
+    // A lesson well may start on a part-worn bit or a dirty hole (WellSpec.tutorial).
+    bit: { type: planned.bit, lifePct: well.tutorial?.startBitPct ?? 100, ftDrilled: 0, count: 1 },
     mud: { ppg: well.startMudPpg, targetPpg: well.startMudPpg },
-    hole: { cuttingsPct: 0, swellPct: 0 },
+    hole: { cuttingsPct: well.tutorial?.startCuttingsPct ?? 0, swellPct: 0 },
     truth,
     shoe,
     casing: { next: 0, paid: false },

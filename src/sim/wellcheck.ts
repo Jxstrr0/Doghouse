@@ -9,7 +9,7 @@
 
 import tuning from '../data/tuning/wells.json';
 import { CONTRACTS, casingRange, defaultChoices, plannedMudPpg, sectionsOf } from './plan';
-import { HAZARDS, OPERATORS, REGIONS, RIGS, ROCKS, layerAt, type WellLayer, type WellSpec } from './data';
+import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, layerAt, type WellLayer, type WellSpec } from './data';
 import { generateWell, type WellTemplate } from './templates';
 
 const c = tuning.check;
@@ -85,12 +85,20 @@ export function checkWell(w: WellSpec): string[] {
   for (const s of sectionsOf(w, defaultChoices(w).casingPoints)) {
     const mud = plannedMudPpg(w, s.shoeFt, s.baseFt);
     if (!inside(mud, rig.mudPpg)) say(`planned mud ${mud} ppg below ${s.shoeFt} ft is outside the rig's range`);
-    if (s.mudOverFrac) say(`planned mud ${mud} ppg below ${s.shoeFt} ft breaks the rock in that section`);
+    // The losses lesson starts on mud that breaks a weak zone on purpose:
+    // the plan screen's warning and the losses that follow are the lesson.
+    if (s.mudOverFrac && w.tutorial?.lesson !== 'losses') say(`planned mud ${mud} ppg below ${s.shoeFt} ft breaks the rock in that section`);
   }
 
   if (w.possibleTransition) {
     const { topFt, baseFt } = w.possibleTransition;
     if (!(topFt > w.shoeFt && topFt < baseFt && baseFt <= w.tdFt)) say('the possible transition zone must sit between the shoe and TD');
+  }
+  if (w.tutorial) {
+    const { lesson, startBitPct, startCuttingsPct } = w.tutorial;
+    if (!(LESSONS as readonly string[]).includes(lesson)) say(`unknown lesson ${lesson}`);
+    if (startBitPct !== undefined && !inside(startBitPct, [0, 100])) say(`tutorial startBitPct ${startBitPct} out of range`);
+    if (startCuttingsPct !== undefined && !inside(startCuttingsPct, [0, 100])) say(`tutorial startCuttingsPct ${startCuttingsPct} out of range`);
   }
   const contracts = w.contracts ?? ['daywork'];
   if (contracts.length === 0 || contracts.some((k) => !(CONTRACTS as readonly string[]).includes(k))) say('unknown contract');

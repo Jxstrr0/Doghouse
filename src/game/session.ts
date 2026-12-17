@@ -15,6 +15,7 @@ import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
 import { DEFAULT_GRAPHICS, cleanGraphics, type Graphics } from '../render/tiers';
 import type { GaugeId } from '../ui/view';
 import { createGuide, type GuideState } from './guide';
+import { createTips, lessonFaders, type TipState } from './tips';
 import { isSlotNo, type SlotNo } from './save/slots';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
@@ -22,9 +23,10 @@ export type View = 'rig' | 'hole' | 'kill';
 
 /**
  * The wells a tour can start on, in menu order: the guided first tour (where
- * every new player starts) and the practice well.
+ * every new player starts), the Relief driller's three lesson wells, and the
+ * practice well. Each well done moves Next well on to the one after it.
  */
-export const WELL_CHOICES = ['first', 'practice'] as const;
+export const WELL_CHOICES = ['first', 'cleanHole', 'bitTrip', 'losses', 'practice'] as const;
 export type WellChoice = (typeof WELL_CHOICES)[number];
 
 /** Fader positions, 0 (bottom) to 1 (top). */
@@ -49,6 +51,8 @@ export interface Session {
   settings: Settings;
   /** The toolpush's guided moments, on the guided well only. */
   guide: GuideState | null;
+  /** The toolpush's tips on every other well (src/game/tips.ts). Not saved. */
+  tips: TipState | null;
   /** Set for a test scene (src/game/scenes.ts): nothing is saved. */
   scene?: string;
   /**
@@ -79,10 +83,12 @@ const DEFAULT_SETTINGS: Settings = {
 function startingFaders(tour: TourState): FaderPositions {
   const well = getWell(tour.wellId);
   const rig = RIGS[well.rig];
+  // A lesson well may start a fader where the lesson needs it (tuning/tutorial.json).
+  const lesson = lessonFaders(well.tutorial?.lesson);
   return {
-    wob: toPosition(35, rig.wobKlb),
+    wob: toPosition(lesson.wobKlb ?? 35, rig.wobKlb),
     rotary: toPosition(170, rig.rpm),
-    pumps: toPosition(850, rig.gpm),
+    pumps: toPosition(lesson.gpm ?? 850, rig.gpm),
     mud: toPosition(well.startMudPpg, rig.mudPpg),
     choke: 0,
   };
@@ -139,7 +145,7 @@ export function newTour(settings: Settings = loadSettings()): Session {
   forgetSavedWells(); // a new tour runs on today's well files
   const tour = createTour(settings.well, newSeed());
   const guide = createGuide(tour);
-  return { tour, faders: startingFaders(tour), settings, guide, planning: needsPlan(tour, guide) };
+  return { tour, faders: startingFaders(tour), settings, guide, tips: createTips(tour), planning: needsPlan(tour, guide) };
 }
 
 /**
@@ -159,6 +165,7 @@ export function spud(session: Session, choices: PlanChoices): void {
   const { wellId, seed } = session.tour;
   session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices));
   session.faders = startingFaders(session.tour);
+  session.tips = createTips(session.tour);
   session.planning = false;
 }
 
@@ -217,7 +224,7 @@ export function toSave(session: Session): SaveData {
 export function sessionFromSave(save: SaveData, settings: Settings): Session {
   useSavedWell(save.well);
   const guide = save.guide ?? createGuide(save.tour);
-  return { tour: save.tour, faders: save.faders, settings, guide, planning: needsPlan(save.tour, guide) };
+  return { tour: save.tour, faders: save.faders, settings, guide, tips: createTips(save.tour), planning: needsPlan(save.tour, guide) };
 }
 
 export function saveSession(session: Session): void {

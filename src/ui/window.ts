@@ -195,6 +195,15 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
     const watcher = new ResizeObserver(measure);
     watcher.observe(holeView);
     watcher.observe(top);
+    // The kill view stops just above the tab strip, which grows to two rows
+    // in big text, so its bottom edge follows the strip's real height.
+    const fitKillView = (): void => {
+      const strip = root.getBoundingClientRect().bottom - bottom.getBoundingClientRect().top;
+      if (strip > 0) killView.style.bottom = `${Math.ceil(strip) + 4}px`;
+    };
+    const stripWatcher = new ResizeObserver(fitKillView);
+    stripWatcher.observe(bottom);
+    stripWatcher.observe(root);
   }
   /** Hides a label placed above its line if it would run under the chips. */
   function keepClearOfChips(label: HTMLElement): void {

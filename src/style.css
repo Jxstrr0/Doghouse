@@ -327,7 +327,7 @@ button {
 .cab__killview {
   position: absolute;
   top: 0;
-  bottom: 54px;
+  bottom: 54px; /* until window.ts measures the tab strip */
   left: 0;
   right: 0;
   display: flex;

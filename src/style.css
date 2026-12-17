@@ -1482,3 +1482,46 @@ button {
 .savecode__status[data-tone='warn'] {
   color: var(--warn);
 }
+
+/* --- Save slots on the pause card -------------------------------------------- */
+.slot {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding-block: 6px;
+}
+
+.slot__title {
+  font-weight: 700;
+}
+
+.slot__detail {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* The tick sits on the slot's title line, not after its detail. */
+.slot[aria-pressed='true']::after {
+  content: none;
+}
+
+.slot[aria-pressed='true'] .slot__title::after {
+  content: ' ✓';
+}
+
+.overlay__warn {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius);
+  border: 2px solid var(--warn);
+}
+
+/* The quiet backup reminder at the top of the pause card. */
+.overlay__remind {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--warn);
+  background: var(--cab-2);
+  font-size: 0.9rem;
+}

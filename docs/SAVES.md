@@ -15,6 +15,25 @@ quotes, dashes, a lowercase prefix, words around the code). Anything else is
 refused with a message from the string table (`save.error.*`). Codes are
 decoded on the phone only: never send, log or commit a player's code.
 
+## Where saves live
+
+- **The tour being played**: localStorage `doghouse.tour.v1`, written every
+  5 seconds of play, on pause and when the page hides. localStorage finishes
+  before a page closes, so this copy is always the newest.
+- **Three save slots**: IndexedDB database `doghouse`, store `slots`, keyed
+  by slot number (`src/game/save/slots.ts`, a small wrapper with no
+  library). The slot being played is written at each connection, each lamp
+  change, on pause and on hide. Where IndexedDB won't open, the slots use
+  localStorage `doghouse.slot.<n>`; with no storage at all the slots hide.
+- **Which slot is being played**: localStorage `doghouse.slots.v1`. A save
+  from before slots (0.2.0.0) becomes slot 1's tour.
+- Switching slots writes the tour being played into its slot first; if that
+  write fails, the switch is refused so nothing is lost. An empty slot starts
+  a new tour on the Next well.
+- **Two tabs**: when another tab saves the tour (the `storage` event), this
+  tab stops saving and its pause card offers "Load the newer save", so an
+  older copy never lands on top of a newer one.
+
 ## What a save holds
 
 `SaveData` in `src/game/save/migrations.ts`: the save version, the tour
@@ -37,3 +56,22 @@ The save version is `TOUR_STATE_VERSION` (`src/sim/tour.ts`). Saves from
 
 Never edit or regenerate an old fixture: they are what players' saves looked
 like.
+
+## Save safety
+
+`src/game/save/safety.ts`, adapted from Lombard.
+
+- **Keep my storage:** once a tour reaches `progressSeconds`
+  (`src/data/tuning/save.json`, one game hour), the game asks the browser
+  once a visit to keep its storage (`navigator.storage.persist()`). Chrome
+  and Safari decide quietly; Firefox may ask the player. The Backups group
+  says whether the browser promised.
+- **Backup file:** "Save a backup file" makes
+  `doghouse-backup-YYYY-MM-DD.txt` with one line per slot (`Slot 2: DOG1:...`)
+  and hands it to the share sheet (Save to Files on iPhone), or downloads it.
+  "Load a backup file" reads one back and, after a hold, puts each tour in its
+  slot. A file holding a single bare code goes in the paste box instead.
+- **Last backup:** copying a save code or saving a backup file counts.
+  It's kept in localStorage `doghouse.backup.v1`.
+- **Reminder:** with progress and no backup for `backupReminderDays` (14),
+  a quiet amber line shows at the top of the pause card.

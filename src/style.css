@@ -1264,6 +1264,78 @@ button {
   color: var(--text-dim);
 }
 
+/* --- Career screen (src/ui/career.ts) ------------------------------------------ */
+.career {
+  background: var(--cab-0); /* solid: it can open over the pause card */
+}
+
+.career__intro,
+.career__body {
+  display: grid;
+  gap: 12px;
+}
+
+.career__line {
+  margin: 0;
+}
+
+.career__fine {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.career__money[data-level='warn'] {
+  color: var(--warn);
+}
+
+.career__money[data-level='danger'] {
+  color: var(--danger);
+}
+
+/* What the last well did; a promotion gets the derrick yellow edge. */
+.career__change {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--cab-line);
+  background: var(--cab-2);
+  border-radius: 4px;
+}
+
+.career__change[data-promoted='true'] {
+  border-left-color: var(--derrick);
+  font-weight: 700;
+}
+
+.career__board {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.career__offer {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--cab-line);
+  border-radius: 12px;
+  background: var(--cab-2);
+}
+
+.career__offer-title {
+  font-weight: 700;
+}
+
+.career__offer-facts {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+.career__take {
+  margin-top: 6px;
+}
+
 /* --- Incident report card (src/ui/incident.ts) ------------------------------- */
 .incident__title[data-level='warn'] {
   color: var(--warn);

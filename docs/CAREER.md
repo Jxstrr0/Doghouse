@@ -84,3 +84,22 @@ Free play runs on the free-play rig: pit sensors and a gas detector, so the
 gauges read live as they always have. A new career's rig has neither: the
 derrickhand calls the pit every 15 game minutes, rounded to 5 bbl, and the
 mud hand reads the gas as often, until Sundog buys the kit.
+
+## The career screen (`src/ui/career.ts`, words in `careerview.ts`)
+
+- Opened from the pause card's **Career** button. Before a career it says
+  what one is and offers **Start a career**; the tour on screen carries on as
+  free play, and the career begins with its first well off the board.
+- Shows Sundog's money (amber on the bank line, red past it), reputation,
+  how far the next promotion is, the safety record, what the last well did
+  (a promotion stands out), the job board and what is still to come.
+- **Take this well** runs `takeOffer` and opens the plan screen. Part-way
+  through a career well the board is for the next one (no Take buttons), and
+  the pause card has no Hold to start again: no rewinding.
+- A career well is paid in (`payCareerWell`) the moment it is handed over or
+  lost; **Drill another** on its report goes back to the career screen.
+  Free play (the guided, lesson and practice wells) keeps the career but is
+  never paid into it.
+- The office talks: the dispatcher when the board opens, on a promotion and
+  after a lost-time incident; the company man at spud on footage or
+  turnkey, and at the end of a clean or written-up well.

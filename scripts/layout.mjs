@@ -82,6 +82,16 @@ const SCENES = [
   },
   { name: 'end of well', query: '?scene=done', root: '.overlay:not(.overlay--cover)', open: async () => {} },
   { name: 'incident card', query: '?scene=incident', root: '[role="alertdialog"]', open: async () => {} },
+  {
+    // The career screen with a fresh career's job board, from the pause card.
+    name: 'career screen',
+    root: '.career',
+    open: async (page) => {
+      await page.click('.icon-button');
+      await page.click('.overlay--cover button:has-text("Career")');
+      await page.click('.career button:has-text("Start a career")');
+    },
+  },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
   {

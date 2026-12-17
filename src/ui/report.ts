@@ -10,6 +10,8 @@ import type { Settlement } from '../game/economy';
 import type { IncidentKind } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { shareFileName, type WellReport } from '../game/report';
+import { wellName } from '../game/wellname';
+import { getWell } from '../sim/tour';
 import { el, setData, setText, svg } from './dom';
 import { num, type Formatter } from './format';
 
@@ -94,7 +96,7 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
   return {
     wellId: report.wellId,
     kicker: t('report.kicker', {
-      well: tDynamic(`well.${report.wellId}`),
+      well: wellName(getWell(report.wellId)),
       region: tDynamic(`region.${report.region}`),
       rig: tDynamic(`report.rig.${report.rig}`),
     }),

@@ -65,7 +65,8 @@ async function readout(page) {
   const tier = text.split(' ')[0];
   const calls = Number(/calls (\d+)/.exec(text)?.[1] ?? NaN);
   const tris = Number(/tris ([\d.]+)k/.exec(text)?.[1] ?? NaN) * 1000;
-  return { tier, calls, tris, text };
+  const rig = /rig ([a-z-]+)/.exec(text)?.[1] ?? '';
+  return { tier, calls, tris, rig, text };
 }
 
 async function main() {
@@ -80,6 +81,8 @@ async function main() {
       await page.waitForTimeout(1500);
       const r = await readout(page);
       if (r.tier !== tier) fail(`${tier}: the readout says tier "${r.tier}"`);
+      // The Blender-built rig must load from public/packs/, not the stand-in.
+      if (r.rig !== 'baked') fail(`${tier}: the baked rig did not load (readout says "${r.rig}")`);
       if (!(r.tris <= BUDGET[tier].tris)) fail(`${tier}: ${r.tris} triangles, over ${BUDGET[tier].tris}`);
       if (!(r.calls <= BUDGET[tier].calls)) fail(`${tier}: ${r.calls} draw calls, over ${BUDGET[tier].calls}`);
       console.log(`${tier}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);

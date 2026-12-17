@@ -2,9 +2,10 @@
 // the derrick, the rig floor, and the moving parts (top drive, drilling line,
 // the pipe and the slips), lit by the sun or by the sodium floods.
 //
-// The static parts here are a stand-in built in code; the Blender-built,
-// light-baked rig replaces them in the next step of milestone 4. The moving
-// parts stay code-built: they follow the tour every frame.
+// The static parts (derrick, floor, lease) come from the Blender-built,
+// light-baked rig (src/render/bakedRig.ts, tools/blender/rig.py); a plain
+// stand-in built here shows if that can't load. The moving parts stay
+// code-built: they follow the tour every frame.
 //
 // Lengths in metres. The well centre is x 0, z 0 on the rig floor (y 0);
 // the doghouse and the camera sit toward +z, the V-door and catwalk toward -z.
@@ -16,6 +17,7 @@ import { wallClock } from '../sim/clock';
 import type { TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { rigPose } from './pose';
+import { loadBakedRig, type BakedRig } from './bakedRig';
 
 const R = tuning.rig;
 const C = tuning.colours;
@@ -24,6 +26,10 @@ const DEG = Math.PI / 180;
 export interface RigScene {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  /** False until the rig has loaded (the flat drawing shows until then). */
+  readonly ready: boolean;
+  /** Which static rig is showing: the baked one, or the plain stand-in. */
+  readonly rigKind: 'loading' | 'baked' | 'stand-in';
   /**
    * Moves the rig to match the tour. `dt` is real seconds since the last
    * drawn frame; with `still` (reduced motion) the view doesn't tilt.
@@ -147,7 +153,10 @@ const SKY_FRAGMENT = /* glsl */ `
   }
 `;
 
-export function createRigScene(): RigScene {
+/**
+ * Builds the scene. `small` picks the 1k lightmaps (phones) over the 2k ones.
+ */
+export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): RigScene {
   const scene = new THREE.Scene();
   const owned: { dispose(): void }[] = [];
   const own = <T extends { dispose(): void }>(x: T): T => {
@@ -212,7 +221,7 @@ export function createRigScene(): RigScene {
   const groundMaterial = lambert('#10161e');
   const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(1600, 1600)), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -R.floorHeight;
+  ground.position.y = -R.floorHeight - 0.3; // just under the lease pad
   scene.add(ground);
   scene.fog = new THREE.Fog(0x141d2a, 60, 420);
 
@@ -229,6 +238,7 @@ export function createRigScene(): RigScene {
   const lampMaterial = own(new THREE.MeshBasicMaterial({ color: colour(C.flood), fog: false }));
   const lampGeometry = own(new THREE.BoxGeometry(0.5, 0.35, 0.3));
   const lampGroup = new THREE.Group();
+  const lampBoxes: THREE.Mesh[] = [];
   for (const p of tuning.floods.lights) {
     const light = new THREE.PointLight(colour(tuning.floods.colour), tuning.floods.intensity, tuning.floods.range, 2);
     light.position.set(p.x, p.y, p.z);
@@ -236,7 +246,7 @@ export function createRigScene(): RigScene {
     scene.add(light);
     const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
     lamp.position.set(p.x, p.y, p.z);
-    lampGroup.add(lamp);
+    lampBoxes.push(lamp);
     const halo = new THREE.Sprite(glowMaterial);
     halo.position.set(p.x, p.y, p.z);
     halo.scale.setScalar(5);
@@ -244,49 +254,74 @@ export function createRigScene(): RigScene {
   }
   scene.add(lampGroup);
 
-  // --- Static rig (stand-in until the baked rig) --------------------------------
-  const derrick = new THREE.Mesh(own(derrickGeometry()), lambert(C.derrick));
-  scene.add(derrick);
+  // --- Static rig ----------------------------------------------------------------
+  // The Blender-built rig with its baked light (src/render/bakedRig.ts). If it
+  // can't load (offline before it was ever cached, a broken pack), a plain
+  // stand-in built here takes its place, so the window still shows a rig.
+  let baked: BakedRig | null = null;
+  let ready = false;
+  let rigKind: 'loading' | 'baked' | 'stand-in' = 'loading';
+  let disposed = false;
+  function buildStandIn(): void {
+    const standIn = new THREE.Group();
+    const derrick = new THREE.Mesh(own(derrickGeometry()), lambert(C.derrick));
+    standIn.add(derrick);
 
-  const floorParts: THREE.BufferGeometry[] = [
-    // The rig floor, with a gap at the V-door where the catwalk comes up.
-    block(R.floorHalf * 2, 0.3, R.floorHalf * 2, 0, -0.15, 0),
-    // Substructure boxes under the floor.
-    block(1.2, R.floorHeight, R.floorHalf * 2, -R.floorHalf + 0.6, -R.floorHeight / 2, 0),
-    block(1.2, R.floorHeight, R.floorHalf * 2, R.floorHalf - 0.6, -R.floorHeight / 2, 0),
-    // Handrails along the open sides.
-    block(0.06, 1.1, R.floorHalf * 2, R.floorHalf - 0.05, 0.55, 0),
-    block(R.floorHalf * 2, 0.06, 0.06, 0, 1.1, -R.floorHalf + 0.05),
-  ];
-  // The catwalk ramp from the V-door down to the pipe racks.
-  const ramp = new THREE.BoxGeometry(1.4, 0.2, 13);
-  ramp.rotateX(Math.atan2(R.floorHeight, 12));
-  ramp.translate(0, -R.floorHeight / 2, -R.floorHalf - 6);
-  floorParts.push(ramp, block(1.6, 0.8, 12, 0, -R.floorHeight + 0.4, -R.floorHalf - 18));
-  const floor = new THREE.Mesh(own(mergeGeometries(floorParts.map((g) => g.toNonIndexed()))), lambert(C.floor));
-  scene.add(floor);
+    const floorParts: THREE.BufferGeometry[] = [
+      // The rig floor, with a gap at the V-door where the catwalk comes up.
+      block(R.floorHalf * 2, 0.3, R.floorHalf * 2, 0, -0.15, 0),
+      // Substructure boxes under the floor.
+      block(1.2, R.floorHeight, R.floorHalf * 2, -R.floorHalf + 0.6, -R.floorHeight / 2, 0),
+      block(1.2, R.floorHeight, R.floorHalf * 2, R.floorHalf - 0.6, -R.floorHeight / 2, 0),
+      // Handrails along the open sides.
+      block(0.06, 1.1, R.floorHalf * 2, R.floorHalf - 0.05, 0.55, 0),
+      block(R.floorHalf * 2, 0.06, 0.06, 0, 1.1, -R.floorHalf + 0.05),
+    ];
+    // The catwalk ramp from the V-door down to the pipe racks.
+    const ramp = new THREE.BoxGeometry(1.4, 0.2, 13);
+    ramp.rotateX(Math.atan2(R.floorHeight, 12));
+    ramp.translate(0, -R.floorHeight / 2, -R.floorHalf - 6);
+    floorParts.push(ramp, block(1.6, 0.8, 12, 0, -R.floorHeight + 0.4, -R.floorHalf - 18));
+    const floor = new THREE.Mesh(own(mergeGeometries(floorParts.map((g) => g.toNonIndexed()))), lambert(C.floor));
+    standIn.add(floor);
 
-  // The drawworks: a blue housing on the floor to the right, with its drum.
-  const drawworks = new THREE.Mesh(own(new THREE.BoxGeometry(1.6, 1.5, 2.6)), lambert(C.drawworks));
-  drawworks.position.set(4.0, 0.75, 1.2);
-  scene.add(drawworks);
-  const drum = new THREE.Mesh(own(new THREE.CylinderGeometry(0.42, 0.42, 1.7, 18)), lambert(C.steel));
-  drum.rotation.x = Math.PI / 2;
-  drum.position.set(4.0, 1.55, 1.2);
-  scene.add(drum);
+    // The drawworks: a blue housing on the floor to the right.
+    const drawworks = new THREE.Mesh(own(new THREE.BoxGeometry(1.6, 1.5, 2.6)), lambert(C.drawworks));
+    drawworks.position.set(4.0, 0.75, 1.2);
+    standIn.add(drawworks);
 
-  // Pipe on the racks past the catwalk: one instanced cylinder.
-  const rackPipe = own(new THREE.CylinderGeometry(0.06, 0.06, 9.4, 8));
-  rackPipe.rotateX(Math.PI / 2);
-  const racks = new THREE.InstancedMesh(rackPipe, lambert(C.pipe), 30);
-  const m = new THREE.Matrix4();
-  for (let i = 0; i < 30; i++) {
-    const row = Math.floor(i / 10);
-    const col = i % 10;
-    m.makeTranslation(-3.2 + col * 0.15 + (col >= 5 ? 5.0 : 0), -R.floorHeight + 0.95 + row * 0.12, -R.floorHalf - 18);
-    racks.setMatrixAt(i, m);
+    // Pipe on the racks past the catwalk: one instanced cylinder.
+    const rackPipe = own(new THREE.CylinderGeometry(0.06, 0.06, 9.4, 8));
+    rackPipe.rotateX(Math.PI / 2);
+    const racks = new THREE.InstancedMesh(rackPipe, lambert(C.pipe), 30);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < 30; i++) {
+      const row = Math.floor(i / 10);
+      const col = i % 10;
+      m.makeTranslation(-3.2 + col * 0.15 + (col >= 5 ? 5.0 : 0), -R.floorHeight + 0.95 + row * 0.12, -R.floorHalf - 18);
+      racks.setMatrixAt(i, m);
+    }
+    standIn.add(racks);
+    scene.add(standIn);
+    lampGroup.add(...lampBoxes);
   }
-  scene.add(racks);
+  loadBakedRig(renderer, small).then(
+    (rig) => {
+      // The window may have closed (graphics lost, Flat chosen) while it loaded.
+      if (disposed) return rig.dispose();
+      baked = rig;
+      scene.add(rig.group);
+      rigKind = 'baked';
+      ready = true;
+    },
+    (err: unknown) => {
+      if (disposed) return;
+      console.warn('Doghouse: the baked rig did not load; showing the stand-in.', err);
+      buildStandIn();
+      rigKind = 'stand-in';
+      ready = true;
+    },
+  );
 
   // --- The doghouse window frame, in front of the camera ----------------------
   const frame = new THREE.Group();
@@ -355,8 +390,8 @@ export function createRigScene(): RigScene {
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
   let spinAngle = 0;
-  let lastQuill: number | null = null;
   const sunDir = new THREE.Vector3();
+  const bakedDay = new THREE.Color();
   const setColour = (c: THREE.Color, rgb: RGB): THREE.Color => c.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 
   function light(state: TourState): void {
@@ -387,6 +422,9 @@ export function createRigScene(): RigScene {
     stars.visible = look.stars > 0.01;
     for (const f of floods) f.visible = look.floods;
     lampGroup.visible = look.floods;
+    // The baked rig: the day map tinted by the sky, the night map by the floods.
+    bakedDay.copy(hemi.color).multiplyScalar(look.hemi);
+    baked?.setLight(bakedDay, look.floods ? 1 : 0, 0);
   }
 
   function update(state: TourState, dt: number, still: boolean): void {
@@ -395,9 +433,6 @@ export function createRigScene(): RigScene {
     const pose = rigPose(state, realClock);
     const q = pose.quillM;
     hoist.position.y = q;
-    // The drawworks drum turns as the block moves (it spools the line).
-    if (lastQuill !== null) drum.rotation.y += ((q - lastQuill) / 0.42) * 4;
-    lastQuill = q;
     const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
     for (const line of lines) {
       line.position.y = blockTop;
@@ -447,10 +482,18 @@ export function createRigScene(): RigScene {
   return {
     scene,
     camera,
+    get ready() {
+      return ready;
+    },
+    get rigKind() {
+      return rigKind;
+    },
     update,
     resize,
     dispose() {
+      disposed = true;
       for (const o of owned) o.dispose();
+      baked?.dispose();
     },
   };
 }

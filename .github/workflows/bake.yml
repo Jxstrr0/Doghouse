@@ -1,0 +1,80 @@
+# Rig bake: rebuilds the 3D rig and its baked light in Blender, by hand only.
+#
+# tools/blender/rig.py builds the rig floor, derrick and lease from
+# src/data/tuning/render.json and src/data/rig/materials.json, bakes the day
+# and night lightmaps, and scripts/rig-pack.mjs packs them for the game.
+# The result comes back as this run's artifact ("rig-pack"): unzip it over
+# public/packs/rig-single/ on a branch, check it with `npm run dev`, and open
+# a PR like any other change. This workflow never writes to the repo.
+#
+# Free: Blender is free software and Actions are free on this public repo.
+# A full bake takes a while on GitHub's computers; preview is quicker.
+
+name: Rig bake
+
+on:
+  workflow_dispatch:
+    inputs:
+      quality:
+        description: 'full (2048 px, for release) or preview (1024 px, quick look)'
+        type: choice
+        options: [full, preview]
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bake-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned Blender build and its published SHA-256 (download.blender.org).
+  BLENDER_VERSION: '4.5.15'
+  BLENDER_URL: https://download.blender.org/release/Blender4.5/blender-4.5.15-linux-x64.tar.xz
+  BLENDER_SHA256: 0d2b8bb2efe97e6c8eb57de6b7322f8800e1984e3125b60decca5f6771e4773e
+
+jobs:
+  bake:
+    name: Bake
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Fetch Blender (checked against its hash)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0
+          curl -fsSL "$BLENDER_URL" -o blender.tar.xz
+          echo "$BLENDER_SHA256  blender.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/blender"
+          tar -xJf blender.tar.xz -C "$RUNNER_TEMP/blender" --strip-components=1
+          rm blender.tar.xz
+          "$RUNNER_TEMP/blender/blender" --version | head -1
+
+      - name: Build and bake the rig
+        run: |
+          "$RUNNER_TEMP/blender/blender" --background --factory-startup \
+            --python tools/blender/rig.py -- --quality "${{ inputs.quality }}" --out "$RUNNER_TEMP/rigout"
+
+      - name: Pack for the game
+        run: node scripts/rig-pack.mjs --in "$RUNNER_TEMP/rigout"
+
+      - name: Check the pack fits its budget
+        run: npm run build && npm run size
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rig-pack
+          path: public/packs/rig-single/
+          retention-days: 14

@@ -4,7 +4,8 @@
 #   1. type check (TypeScript, strict),
 #   2. tests (sim formulas, credits ledger, and more as they arrive),
 #   3. build (Vite),
-#   4. first-load size budget (6 MB).
+#   4. first-load size budget (6 MB),
+#   5. layout check: every screen at 360 x 560, nothing clipped (scripts/layout.mjs).
 # A red check means one of those failed: open the run, the failing step says why.
 # Claude merges its own PRs once this is green (Kelbo, 17 Dec 2026).
 
@@ -52,3 +53,11 @@ jobs:
 
       - name: First-load size
         run: npm run size
+
+      # The layout check opens every screen in Chromium at 360 x 560, at normal
+      # and 200% text (scripts/layout.mjs). Playwright fetches the browser here.
+      - name: Install Chromium for the layout check
+        run: npx playwright install --with-deps chromium
+
+      - name: Layout check
+        run: npm run layout

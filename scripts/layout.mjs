@@ -1,0 +1,271 @@
+// Layout check: opens every screen on a 360 x 560 phone, at normal text and at
+// 200% text, and fails if any label is clipped (plan v2, "Automated checks").
+//
+//   npm run layout          after `npm run build`; part of `npm run check`
+//   LAYOUT_SHOTS=1 npm run layout   also saves a picture of each screen in
+//                                   layout-shots/ (not committed)
+//
+// "200% text" is the browser's own text size setting doubled (16 px to 32 px),
+// the same knob as the text size in Chrome's settings. Our CSS sizes text in
+// rem, so everything written follows it.
+//
+// What counts as clipped:
+//   - text cut off by a box that hides its overflow (including "..." endings),
+//   - text running off the side of the screen, or the page scrolling sideways,
+//   - two pieces of text drawn on top of each other.
+// At normal text the cab screen must also fit 360 x 560 with no scrolling.
+// 200% text is report only for now (see TEXT_SIZES): it turns strict with the
+// big-text layout.
+//
+// To check a new screen, add a scene to SCENES below: a name and the taps
+// that open it. Mark purely decorative text that is meant to sit under other
+// text with data-layout-skip.
+//
+// The browser: Playwright's Chromium. CI installs it with
+// `npx playwright install --with-deps chromium`. On a computer that already has
+// a Chromium somewhere else, point LAYOUT_CHROMIUM at it.
+
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const WIDTH = 360;
+const HEIGHT = 560;
+const PORT = 4174;
+const URL = `http://localhost:${PORT}/`;
+const SHOTS = process.env.LAYOUT_SHOTS === '1';
+
+/**
+ * Text sizes to try: 1 is the browser default (16 px), 2 is 200% text. A size
+ * that isn't `strict` only reports its problems: 200% text stays that way
+ * until the big-text layout lands, then it fails the check like normal text.
+ */
+const TEXT_SIZES = [
+  { scale: 1, strict: true },
+  { scale: 2, strict: false },
+];
+
+/**
+ * Every screen worth checking. `open` gets the Playwright page with a fresh
+ * tour loaded and does the taps that bring the screen up. `root` limits the
+ * check to the part of the page that is on top (an open card covers the rest).
+ * `layer` names a pop-up that is meant to sit over the screen: its text is not
+ * compared with the text it covers. `units` picks the units switch first.
+ */
+const SCENES = [
+  { name: 'cab, rig view', open: async () => {} },
+  { name: 'cab, rig view, metric', units: 'metric', open: async () => {} },
+  { name: 'cab, hole view', open: async (page) => page.click('.tab >> nth=1') },
+  { name: 'cab, hole view, metric', units: 'metric', open: async (page) => page.click('.tab >> nth=1') },
+  { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
+  { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
+  {
+    name: 'lamps, page 2',
+    open: async (page) => {
+      await page.$eval('.lamps', (lamps) => lamps.scrollTo({ left: lamps.scrollWidth, behavior: 'instant' }));
+    },
+  },
+  { name: 'radio log open', layer: '.radio-log', open: async (page) => page.click('.radio') },
+  { name: 'pause card', root: '.overlay--cover', open: async (page) => page.click('.icon-button') },
+];
+
+async function gaugePage(page, index) {
+  await page.$eval(
+    '.gauges__pager',
+    (pager, i) => pager.scrollTo({ left: i * pager.clientWidth, behavior: 'instant' }),
+    index,
+  );
+}
+
+/**
+ * Runs inside the page: finds every piece of visible text under `rootSelector`
+ * and returns the problems as plain strings.
+ */
+function findProblems({ rootSelector, layerSelector, mustFit }) {
+  const problems = [];
+  const root = document.querySelector(rootSelector);
+  if (!root) return [`nothing matches ${rootSelector}`];
+  const layer = layerSelector ? document.querySelector(layerSelector) : null;
+  if (layerSelector && !layer) return [`nothing matches ${layerSelector}`];
+  const vw = document.documentElement.clientWidth;
+  const vh = document.documentElement.clientHeight;
+
+  const name = (node) => {
+    const id = node.id ? `#${node.id}` : '';
+    const cls = typeof node.className === 'string' && node.className ? `.${node.className.trim().split(/\s+/)[0]}` : '';
+    return `${node.tagName.toLowerCase()}${id}${cls}`;
+  };
+  const shown = (node) => {
+    for (let n = node; n && n !== document.documentElement; n = n.parentElement) {
+      if (n.hasAttribute('data-layout-skip') || n.hidden) return false;
+      const s = getComputedStyle(n);
+      if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return false;
+      if (s.clipPath && s.clipPath !== 'none') return false; // screen-reader-only text
+    }
+    return true;
+  };
+  const hidesOverflow = (s) => s.overflowX !== 'visible' || s.overflowY !== 'visible';
+  const scrolls = (s) => /auto|scroll/.test(s.overflowX) || /auto|scroll/.test(s.overflowY);
+  const inside = (r, box) => r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+  const outside = (r, box) => r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom;
+
+  // Every element that holds text of its own, with one box per line of text.
+  const texts = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent.trim()) continue;
+    const owner = node.parentElement;
+    if (!owner || !shown(owner)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
+    if (lines.length) texts.push({ owner, lines, text: node.textContent.trim().slice(0, 40) });
+  }
+
+  const onScreen = [];
+  for (const item of texts) {
+    const { owner, lines, text } = item;
+    const where = `"${text}" (${name(owner)})`;
+    let offPage = false; // on a pager page that is scrolled out of view: fine
+    let clipped = false;
+
+    // "..." endings and other text cut short inside its own box.
+    const own = getComputedStyle(owner);
+    if (hidesOverflow(own) && !scrolls(own)) {
+      if (owner.scrollWidth > owner.clientWidth + 1 || owner.scrollHeight > owner.clientHeight + 1) {
+        problems.push(`${where} is cut off by its own box`);
+        clipped = true;
+      }
+    }
+
+    // Boxes further up that hide what spills out of them.
+    for (let n = owner; n && n !== document.body && !clipped && !offPage; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (!hidesOverflow(s)) continue;
+      const box = n.getBoundingClientRect();
+      for (const line of lines) {
+        if (inside(line, box)) continue;
+        if (scrolls(s) && lines.every((l) => outside(l, box))) {
+          offPage = true; // the whole piece is out of view on a scroller: you can swipe to it
+        } else if (n !== owner || !scrolls(s)) {
+          problems.push(`${where} is cut off by ${name(n)}`);
+          clipped = true;
+        }
+        break;
+      }
+    }
+    if (offPage || clipped) continue;
+
+    // The edges of the screen.
+    if (lines.some((l) => l.left < -1 || l.right > vw + 1)) {
+      problems.push(`${where} runs off the side of the screen`);
+      continue;
+    }
+    if (mustFit && lines.some((l) => l.bottom > vh + 1)) {
+      problems.push(`${where} is below the bottom of the screen`);
+      continue;
+    }
+    onScreen.push(item);
+  }
+
+  // Text drawn over other text (owners nested in each other don't count).
+  for (let i = 0; i < onScreen.length; i++) {
+    for (let j = i + 1; j < onScreen.length; j++) {
+      const a = onScreen[i];
+      const b = onScreen[j];
+      if (a.owner === b.owner || a.owner.contains(b.owner) || b.owner.contains(a.owner)) continue;
+      if (layer && layer.contains(a.owner) !== layer.contains(b.owner)) continue; // a pop-up over the screen
+      const hit = a.lines.some((la) =>
+        b.lines.some((lb) => {
+          const w = Math.min(la.right, lb.right) - Math.max(la.left, lb.left);
+          const h = Math.min(la.bottom, lb.bottom) - Math.max(la.top, lb.top);
+          return w > 2 && h > 2;
+        }),
+      );
+      if (hit) problems.push(`"${a.text}" (${name(a.owner)}) overlaps "${b.text}" (${name(b.owner)})`);
+    }
+  }
+
+  // Sideways scrolling, and at normal text, any scrolling at all.
+  const doc = document.documentElement;
+  if (doc.scrollWidth > vw + 1) problems.push(`the page scrolls sideways (${doc.scrollWidth} px wide)`);
+  if (mustFit && doc.scrollHeight > vh + 1) problems.push(`the page scrolls down (${doc.scrollHeight} px tall)`);
+  return problems;
+}
+
+async function main() {
+  const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'silent' });
+  const launch = process.env.LAYOUT_CHROMIUM ? { executablePath: process.env.LAYOUT_CHROMIUM } : {};
+  const browser = await chromium.launch(launch);
+  if (SHOTS) mkdirSync('layout-shots', { recursive: true });
+  let failures = 0;
+  let reported = 0;
+  try {
+    for (const { scale, strict } of TEXT_SIZES) {
+      for (const scene of SCENES) {
+        const context = await browser.newContext({
+          viewport: { width: WIDTH, height: HEIGHT },
+          deviceScaleFactor: SHOTS ? 2 : 1,
+          hasTouch: true,
+          isMobile: true,
+          reducedMotion: 'reduce',
+        });
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        // The browser's default text size: 16 px, or 32 px for 200% text.
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * scale, fixed: 13 * scale } });
+        // Each scene gets a new, empty browser profile, so a fresh tour loads.
+        // Play counts off, and the chosen units.
+        await page.addInitScript((units) => {
+          localStorage.setItem('doghouse.analytics', 'off');
+          if (units) localStorage.setItem('doghouse.settings.v1', JSON.stringify({ units }));
+        }, scene.units ?? null);
+        await page.goto(URL);
+        await page.waitForSelector('.screen');
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(400); // a few frames, so every readout has its words
+        await scene.open(page);
+        await page.waitForTimeout(250);
+        const problems = await page.evaluate(findProblems, {
+          rootSelector: scene.root ?? '.screen',
+          layerSelector: scene.layer ?? null,
+          mustFit: scale === 1 && !scene.root,
+        });
+        problems.push(...errors.map((e) => `page error: ${e}`));
+        const label = `${scene.name}, ${scale * 100}% text`;
+        if (SHOTS) {
+          const file = `layout-shots/${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`;
+          await page.screenshot({ path: file, fullPage: true });
+        }
+        if (problems.length && !strict) {
+          reported += problems.length;
+          console.log(`! ${label} (report only)`);
+          for (const p of [...new Set(problems)]) console.log(`    ${p}`);
+        } else if (problems.length) {
+          failures += problems.length;
+          console.log(`✗ ${label}`);
+          for (const p of [...new Set(problems)]) console.log(`    ${p}`);
+        } else {
+          console.log(`✓ ${label}`);
+        }
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+    server.httpServer.close();
+  }
+  if (failures) {
+    console.log(`\nLayout check failed: ${failures} problem(s). Set LAYOUT_SHOTS=1 to save pictures.`);
+    process.exit(1);
+  }
+  const note = reported ? ` (${reported} report-only problem(s) at sizes not checked strictly yet)` : '';
+  console.log(`\nLayout check passed: nothing clipped at 360 x 560${note}.`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

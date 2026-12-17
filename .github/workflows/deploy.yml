@@ -3,7 +3,7 @@
 # Runs on every push to main (so merging a PR is the deploy), or by hand from
 # the Actions tab ("Run workflow"). Each run:
 #   1. runs the same steps as the PR check (type check, tests, build, size
-#      budget) and STOPS if any fails, so the live game keeps the last
+#      budget, layout check) and STOPS if any fails, so the live game keeps the last
 #      version that worked,
 #   2. publishes the built game (the dist folder) to Pages. If GitHub's
 #      publish step hiccups, it waits 30 seconds and tries once more before
@@ -47,7 +47,7 @@ jobs:
       - name: Install
         run: npm ci
 
-      # The same four steps as `npm run check` and the PR check.
+      # The same steps as `npm run check` and the PR check.
       - name: Type check
         run: npm run typecheck
 
@@ -59,6 +59,14 @@ jobs:
 
       - name: First-load size
         run: npm run size
+
+      # The layout check opens every screen in Chromium at 360 x 560, at normal
+      # and 200% text (scripts/layout.mjs). Playwright fetches the browser here.
+      - name: Install Chromium for the layout check
+        run: npx playwright install --with-deps chromium
+
+      - name: Layout check
+        run: npm run layout
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 

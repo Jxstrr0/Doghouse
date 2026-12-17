@@ -22,6 +22,9 @@ import type { GuideState } from '../guide';
 import type { Career } from '../career';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
+import { drawWeather, newCrew, newFreeze } from '../../sim/crew';
+import { REGIONS } from '../../sim/data';
+import { Rng } from '../../sim/rng';
 
 const KIT_IDS: readonly string[] = KIT;
 
@@ -142,6 +145,42 @@ export const MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    // 0.6.0.0: the crew (incidents, stop-work), freeze-ups, the weather and
+    // shallow water flows. A tour under way starts with a clean crew and dry
+    // lines; its two new random streams (weather, incident) start from its
+    // seed as a new tour's would, and its truth keeps no shallow water flow
+    // (it was drawn before they existed).
+    from: 8,
+    to: 9,
+    up(raw) {
+      const { tour, well } = raw;
+      if (!isRecord(tour) || !isRecord(tour.rng) || !isRecord(tour.truth) || !isRecord(tour.shoe) || !isRecord(tour.live) || !isRecord(well)) {
+        throw new SaveFormatError('v8 tour');
+      }
+      if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string' || !isRecord(well.start)) throw new SaveFormatError('v8 tour');
+      const streams = { weather: Rng.fromSeed(`${tour.wellId}:${tour.seed}:weather`), incident: Rng.fromSeed(`${tour.wellId}:${tour.seed}:incident`) };
+      const spec = well as unknown as WellSpec;
+      const seconds = isNumber(tour.seconds) ? tour.seconds : 0;
+      const region = REGIONS[spec.region];
+      const weather = region ? drawWeather(spec, region, seconds, streams.weather) : { day: 0, offsetF: 0 };
+      return {
+        ...raw,
+        tour: {
+          ...tour,
+          version: 9,
+          rng: { ...tour.rng, weather: streams.weather.getState(), incident: streams.incident.getState() },
+          truth: { ...tour.truth, flows: [] },
+          shoe: { ...tour.shoe, washedPpg: 0 },
+          live: { ...tour.live, airTempF: 50 },
+          crew: newCrew(),
+          freeze: newFreeze(),
+          weather,
+          water: { parcels: [] },
+        },
+      };
+    },
+  },
 ];
 
 /**
@@ -194,9 +233,10 @@ function check(raw: Raw): SaveData {
   for (const key of ['seconds', 'holeDepthFt'] as const) {
     if (!isNumber(tour[key]) || (tour[key] as number) < 0) throw new SaveFormatError(`tour ${key}`);
   }
-  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan', 'assists', 'gas', 'flowCheck'] as const) {
+  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan', 'assists', 'gas', 'flowCheck', 'crew', 'freeze', 'weather', 'water'] as const) {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
   }
+  if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');
   if (!Array.isArray(tour.kit) || !tour.kit.every((k) => isRecord(k) && KIT_IDS.includes(k.id as string))) throw new SaveFormatError('tour kit');
   if (career !== null && career !== undefined) {
     if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {

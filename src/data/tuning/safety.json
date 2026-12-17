@@ -1,0 +1,40 @@
+{
+  "about": "Crew safety and freeze-ups (plan v2.1, Safety and incidents; docs/rules/ESKER.md, sections 2, 4 and 5). Starting values for the balance bot. Read by src/sim/crew.ts.",
+  "freeze": {
+    "about": "Below freezeBelowF with the pumps off, ice builds at (freezeBelowF - T_air) / (freezeBelowF - refF) a minute (half as fast with a heated floor); pumping melts meltPerMin a minute. warnAt: the floorhand calls it and every crew task's incident chance goes up; frozenAt: the pumps can't move mud until the lines are steamed, which takes steamMinutes.",
+    "freezeBelowF": 23,
+    "refF": -4,
+    "warnAt": 15,
+    "frozenAt": 30,
+    "meltPerMin": 3,
+    "steamMinutes": 10
+  },
+  "base": {
+    "about": "The chance of each kind of incident per crew task, before multipliers.",
+    "nearMiss": 0.003,
+    "recordable": 0.0003,
+    "lostTime": 0.00008
+  },
+  "multipliers": {
+    "about": "fast: the fast button is on. freeze: a freeze-up warning is up. tired: rises from 1 at tiredFromHour to tiredMax at tiredFullHour of the crew's tour. secondHand: second-hand kit the task touches. kit: the kit that makes the task safer (iron roughneck on connections and trip stands, heated floor on slips and steaming).",
+    "fast": 2,
+    "freeze": 3,
+    "tiredFromHour": 8,
+    "tiredFullHour": 12,
+    "tiredMax": 1.5,
+    "secondHand": 1.25,
+    "kit": 0.5
+  },
+  "tasks": {
+    "about": "Each crew task: what can happen (drawn from the incident stream) and the kit it touches. casingJointFt is one joint of casing.",
+    "connection": { "what": ["pinchedHand", "slipOnFloor"], "kit": "ironRoughneck" },
+    "tripStand": { "what": ["struckByPipe", "slipOnFloor"], "kit": "ironRoughneck" },
+    "casingJoint": { "what": ["backStrain", "slipOnFloor"], "kit": null },
+    "mixMud": { "what": ["chemicalSplash", "backStrain"], "kit": null },
+    "steamLines": { "what": ["slipOnFloor"], "kit": "heatedFloor" },
+    "casingJointFt": 40,
+    "mixAbovePpg": 0.1
+  },
+  "crewChangeHours": [6, 18],
+  "recordableSlowdown": 1.25
+}

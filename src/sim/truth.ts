@@ -39,6 +39,8 @@ export interface TransitionZone {
 export interface Truth {
   layers: TrueLayer[];
   transition: TransitionZone | null;
+  /** Well-file layers marked shallowWater that really flow on this seed (rules page, section 3). */
+  flows: number[];
 }
 
 /** Draws the true well from the forecast. The same rng state always gives the same well. */
@@ -68,9 +70,23 @@ export function drawTruth(well: WellSpec, region: RegionSpec, rng: Rng): Truth {
     layers = withTransition(layers, transition);
   }
 
+  // Shallow water sands: on some seeds the sand is artesian, its pore
+  // pressure above the forecast (drawn after everything else, so wells
+  // without one draw exactly as before).
+  const flows: number[] = [];
+  const swf = region.shallowWater;
+  if (swf) {
+    well.layers.forEach((layer, i) => {
+      if (layer.hazard !== 'shallowWater' || rng.next() >= swf.chance) return;
+      const rise = rng.range(swf.ppg[0], swf.ppg[1]);
+      flows.push(i);
+      layers = layers.map((l) => (l.source === i ? { ...l, porePpg: l.porePpg + rise } : l));
+    });
+  }
+
   // However the draw fell, the true window stays open by at least minWindowPpg.
   for (const l of layers) l.fracPpg = Math.max(l.fracPpg, l.porePpg + t.minWindowPpg);
-  return { layers, transition };
+  return { layers, transition, flows };
 }
 
 /**
@@ -158,5 +174,5 @@ export function forecastTruth(well: WellSpec): Truth {
       source: i,
     };
   });
-  return { layers, transition: null };
+  return { layers, transition: null, flows: [] };
 }

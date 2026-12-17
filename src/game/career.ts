@@ -168,7 +168,7 @@ export interface CareerChange {
 
 /**
  * Pays a finished well into the career: money (and bank line interest),
- * reputation (the settlement's plus the incidents'), the counts toward
+ * reputation (the settlement's, incidents included), the counts toward
  * promotion, the safety record, the career day and the log. Then promotes
  * the player if the next rank's line is met. Returns a new career.
  */
@@ -178,7 +178,8 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   const days = s.hours / 24 + careerTuning.rigMoveDays;
   // Interest on what Sundog owed going into the well.
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
-  const reputationChange = s.reputation.change + result.recordables * r.recordable + result.lostTime * r.lostTime;
+  // The settlement's reputation already counts the incidents (settle()).
+  const reputationChange = s.reputation.change;
   const handedOver = s.outcome === 'handedOver';
   const day = career.day + days;
   const next: Career = {

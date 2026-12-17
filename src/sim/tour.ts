@@ -74,6 +74,21 @@ import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
 import { bounceFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, type KitItem } from './kit';
+import {
+  airTempF,
+  crewWork,
+  drawWeather,
+  linesFrozen,
+  newCrew,
+  newFreeze,
+  startSteaming,
+  stoppedWork,
+  updateFreeze,
+  updateWeather,
+  type CrewState,
+  type FreezeState,
+  type WeatherState,
+} from './crew';
 import upgrades from '../data/upgrades.json';
 import {
   advanceKill,
@@ -116,7 +131,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 8; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks
+export const TOUR_STATE_VERSION = 9; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows
 
 /** What the rig is doing. */
 export type Mode =
@@ -157,10 +172,12 @@ export interface Shoe {
   poorCement: boolean;
   /** Pushed past what it holds: it now holds less and takes mud more easily. */
   broken: boolean;
+  /** How much a shallow water flow has washed out the cement, ppg (rules page, section 3). */
+  washedPpg?: number;
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -203,6 +220,8 @@ export interface Live {
   /** Annulus mud weight minus the highest open pore pressure, ppg (the pumps-off margin). */
   staticMarginPpg: number;
   temperatureF: number;
+  /** Air temperature on the rig floor, °F (what freezes the lines). */
+  airTempF: number;
   dragPct: number;
   rock: RockType;
   bitBouncing: boolean;
@@ -247,6 +266,14 @@ export interface TourState {
   assists: Assists;
   /** Any assist was on at some point: the well carries the "Assisted" mark. */
   assistedEver: boolean;
+  /** The crew: incidents this tour, a crew member down, a lost-time stop (src/sim/crew.ts). */
+  crew: CrewState;
+  /** Ice in the lines and steaming (freeze-ups). */
+  freeze: FreezeState;
+  /** Today's weather offset (the air the sim feels). */
+  weather: WeatherState;
+  /** Formation water on its way up in the mud, to cut the pits when it gets there (shallow water flows). */
+  water: { parcels: { bbl: number; outAtBbl: number }[] };
   rng: RngStreamsState;
   /** Game seconds since the tour started. */
   seconds: number;
@@ -381,6 +408,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
   const rig = rigWithKit(well.rig, kit);
   // The truth is drawn first, from its own stream, so it never depends on play.
   const truth = drawTruth(well, regionOf(well), streams.rock);
+  const weather = drawWeather(well, regionOf(well), 0, streams.weather);
   // The surface casing was set and tested before the tour.
   const surface = trueLayerAt(truth.layers, well.shoeFt).fracPpg;
   const shoe: Shoe = {
@@ -390,6 +418,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     forecastPpg: layerAt(well, well.shoeFt).fracPpg,
     poorCement: false,
     broken: false,
+    washedPpg: 0,
   };
   const state: TourState = {
     version: TOUR_STATE_VERSION,
@@ -399,6 +428,10 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     kit: kit.map((k) => ({ ...k })),
     assists: { ...NO_ASSISTS },
     assistedEver: false,
+    crew: newCrew(),
+    freeze: newFreeze(),
+    weather,
+    water: { parcels: [] },
     rng: saveStreams(streams),
     seconds: 0,
     log: { seconds: [0], depthFt: [Math.round(well.startDepthFt)] },
@@ -468,6 +501,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const dt = Math.min(dtSeconds, 1);
   const minutes = dt / 60;
   state.seconds += dt;
+  const region = regionOf(well);
+  updateWeather(state, well, region, streams.weather);
 
   // 1. What the rig is actually doing, after the rig state has its say.
   const target = clamp(inputs.mudTargetPpg, rig.mudPpg[0], rig.mudPpg[1]);
@@ -485,6 +520,15 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     rpm = 0;
     gpm = 0;
   }
+  // A lost-time incident stops the work: off bottom, the pumps as the driller left them.
+  if (stoppedWork(state)) {
+    wob = 0;
+    rpm = 0;
+  }
+  // Frozen lines: the pumps can't move mud until the crew steams them.
+  if (linesFrozen(state)) gpm = 0;
+  const airF = airTempF(state, well, region);
+  updateFreeze(state, well, airF, gpm, minutes);
 
   // 2. The hopper mixes the pits toward the mud fader's weight.
   mixMud(state, target, rig.pumps, minutes);
@@ -496,6 +540,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const pumpedBbl = (gpm / 42) * minutes;
   pump(col, pumpedBbl, state.mud.ppg);
   state.circulatedBbl += pumpedBbl;
+  waterArrives(state, region);
   if (shut) runKill(state, pumpedBbl);
 
   // 4. With the pumps off, gas slips up through the mud by itself.
@@ -517,7 +562,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     out = overflowTop(col, geo);
   }
   state.surfacePsi = surfacePsi;
-  const outBbl = takeReturns(state, out, pumpedBbl);
+  const outBbl = takeReturns(state, out, pumpedBbl, region);
 
   // 6. Pressure down the hole, and how each open layer takes it.
   const layout = annulusLayout(col, geo);
@@ -540,6 +585,13 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     if (gpm > 0) cutAtBottom(col, influxSlug(main, influxBbl, bhp));
     else addAtBottom(col, influxSlug(main, influxBbl, bhp));
     state.pit.influxBbl += influxBbl;
+    // Water mixed into the mud going past rides up with it and cuts the pits
+    // when it gets there; with the pumps off it rides up as its own slug.
+    const total = byFluid.gas + byFluid.oil + byFluid.water;
+    if (gpm > 0 && byFluid.water > 0 && total > 0) {
+      state.water.parcels.push({ bbl: (influxBbl * byFluid.water) / total, outAtBbl: state.circulatedBbl + annulusBbl(depth, rig) });
+    }
+    washOut(state, well, region, hole.layers, kickScale * minutes);
   }
   for (const r of hole.layers) {
     if (r.lossBblPerMin > 0) {
@@ -641,6 +693,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     poreMarginPpg: openPermeable.length ? margin(hole.poreMarginPpg) : NO_MARGIN,
     staticMarginPpg: openPermeable.length ? annulusPpg - maxPore : NO_MARGIN,
     temperatureF: temperatureF(depth, regionOf(well).tempGradientPer100Ft),
+    airTempF: airF,
     dragPct: dragPct(state),
     rock,
     bitBouncing: rop > 0 && isBitBouncing({ rock, bit: state.bit.type, wobKlb: wob, rpm }),
@@ -658,7 +711,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     killStrokes: state.kill?.strokes ?? 0,
   };
 
-  // 15. Timed modes run out; a blowout ends the well.
+  // 15. The crew's tasks roll as they go; timed modes run out; a blowout ends the well.
+  crewWork(state, well, streams.incident, target, rig.standFt);
   tickMode(state, well, streams);
   checkBlowout(state, rig.bopPsi);
 
@@ -738,6 +792,13 @@ export function act(state: TourState, action: Action): boolean {
       state.modeSecondsLeft = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * 3600;
       say(state.radio, t, 'toolpush', 'radio.tripStart', 'info', { hours: round1(state.modeSecondsLeft / 3600) }, 0);
       return true;
+
+    case 'steamLines': {
+      const streams = loadStreams(state.rng);
+      const started = startSteaming(state, well, streams.incident);
+      state.rng = saveStreams(streams);
+      return started;
+    }
 
     case 'runCasing': {
       if (state.mode === 'td') {
@@ -830,7 +891,7 @@ function mixMud(state: TourState, target: number, pumps: number, minutes: number
  * (the gain is what came out less what was pumped), gas leaves through the
  * shakers or the flare and shows as gas units. Returns the bbl that came out.
  */
-function takeReturns(state: TourState, out: Slug[], pumpedBbl: number): number {
+function takeReturns(state: TourState, out: Slug[], pumpedBbl: number, region: RegionSpec): number {
   const g = drill.gas;
   let total = 0;
   let liquid = 0;
@@ -842,6 +903,7 @@ function takeReturns(state: TourState, out: Slug[], pumpedBbl: number): number {
     } else {
       liquid += slug.bbl;
       if (slug.fluid === 'oil') state.gas.arrivedUnits += slug.bbl * g.unitsPerOilBbl;
+      if (slug.fluid === 'water') cutPits(state, region, slug.bbl);
     }
   }
   state.pit.gainBbl += liquid - pumpedBbl;
@@ -1161,6 +1223,55 @@ function crewCalls(state: TourState): void {
   coachKill(state, wellDead);
 }
 
+/**
+ * Formation water reaching the surface mixes into the active pits and
+ * lightens them (rules page, section 3):
+ * MW = (MW x V_active + rho_water x V_water) / (V_active + V_water).
+ */
+function cutPits(state: TourState, region: RegionSpec, waterBbl: number): void {
+  const swf = region.shallowWater;
+  if (!swf || waterBbl <= 0) return;
+  const v = drill.mud.activeSystemBbl;
+  state.mud.ppg = (state.mud.ppg * v + swf.waterPpg * waterBbl) / (v + waterBbl);
+  say(state.radio, state.seconds, 'mudLogger', 'radio.waterCut', 'warn', {}, drill.radio.cooldownSeconds);
+}
+
+/** Water parcels that the pumps have brought to the surface cut the pits. */
+function waterArrives(state: TourState, region: RegionSpec): void {
+  const parcels = state.water.parcels;
+  if (parcels.length === 0) return;
+  const kept: typeof parcels = [];
+  for (const p of parcels) {
+    if (p.outAtBbl <= state.circulatedBbl) cutPits(state, region, p.bbl);
+    else kept.push(p);
+  }
+  state.water.parcels = kept;
+}
+
+/**
+ * Water flowing from a shallow water sand past a shoe less than washoutFt
+ * above it erodes the cement: the shoe holds washoutPpgPerBbl less for each
+ * bbl, at most washoutMaxPpg (rules page, section 3). MAASP falls with it.
+ */
+function washOut(state: TourState, well: WellSpec, region: RegionSpec, open: readonly { layer: Layer; influxBblPerMin: number }[], scaleMinutes: number): void {
+  const swf = region.shallowWater;
+  const shoe = state.shoe;
+  if (!swf) return;
+  for (const r of open) {
+    const source = (r.layer as TrueLayer).source;
+    const layer = well.layers[source];
+    if (!layer || layer.hazard !== 'shallowWater' || r.influxBblPerMin <= 0) continue;
+    if (layer.topFt < shoe.ft || layer.topFt - shoe.ft > swf.washoutFt) continue;
+    const washed = shoe.washedPpg ?? 0;
+    const more = Math.min(swf.washoutMaxPpg - washed, swf.washoutPpgPerBbl * r.influxBblPerMin * scaleMinutes);
+    if (more <= 0) continue;
+    shoe.washedPpg = washed + more;
+    shoe.strengthPpg -= more;
+    if (shoe.testedPpg !== null) shoe.testedPpg -= more;
+    say(state.radio, state.seconds, 'toolpush', 'radio.washout', 'warn', {}, drill.radio.cooldownSeconds);
+  }
+}
+
 /** The kill coach's timing, tightened by the Kill coach assist. */
 function coachTuning(state: TourState): { coachEverySeconds: number; coachTolerancePsi: number } {
   const c = killCoaching(state.assists);
@@ -1465,6 +1576,7 @@ function emptyLive(well: WellSpec, shoe: Shoe): Live {
     poreMarginPpg: NO_MARGIN,
     staticMarginPpg: NO_MARGIN,
     temperatureF: temperatureF(well.startDepthFt, regionOf(well).tempGradientPer100Ft),
+    airTempF: 50,
     dragPct: drill.hole.baseDragPct,
     rock: layerAt(well, well.startDepthFt).rock,
     bitBouncing: false,

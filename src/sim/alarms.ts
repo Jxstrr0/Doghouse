@@ -11,6 +11,7 @@
 // Pure: reads the tour state, changes nothing.
 
 import t from '../data/tuning/alarms.json';
+import { crewLamp, freezeWarning } from './crew';
 import { hasKit } from './kit';
 import { budgetLeft, dragPct, holePct, type TourState } from './tour';
 
@@ -56,9 +57,9 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
     drag: high(dragPct(state), t.drag.warnPct, t.drag.dangerPct),
     hole: low(holePct(state), t.hole.warnPct, t.hole.dangerPct),
     bit: low(state.bit.lifePct, t.bit.warnPct, t.bit.dangerPct),
-    // CREW: amber only, when a crew incident calls a stop-work. Incidents
-    // arrive with the career (milestone 6); until then it stays dark.
-    crew: 'off',
+    // CREW (docs/rules/ESKER.md, section 5): red through a lost-time stop,
+    // amber for a freeze-up or a crew member down after a recordable.
+    crew: crewLamp(state),
     temp: high(live.temperatureF, t.temp.warnF, t.temp.dangerF),
     cost: high(spentShare, t.cost.warnShareOfBudget, t.cost.dangerShareOfBudget),
     bop: state.mode === 'shutIn' ? 'on' : 'off',
@@ -72,13 +73,15 @@ export function anyLampLit(state: TourState): boolean {
 }
 
 /**
- * True if a lamp that slows the clock is lit: KICK, GAS, H2S, LOSS, SHOE or
- * CREW at any level, or DRAG at red. HOLE, BIT, TEMP and COST never slow it.
+ * True if a lamp that slows the clock is lit: KICK, GAS, H2S, LOSS or SHOE
+ * at any level, CREW for a freeze-up (the lines need seeing to), or DRAG at
+ * red. HOLE, BIT, TEMP and COST never slow it, nor does CREW for a crew
+ * member down or a lost-time stop (the clock runs through those).
  */
 export function slowsClock(state: TourState): boolean {
   const all = lamps(state);
   const lit = (id: LampId): boolean => all[id] === 'warn' || all[id] === 'danger';
-  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || lit('crew') || all.drag === 'danger';
+  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || freezeWarning(state) || all.drag === 'danger';
 }
 
 /**

@@ -1,5 +1,5 @@
 {
-  "about": "Regions. Only Esker Plains exists so far. tempGradientPer100Ft is the temperature rise in \u00b0F per 100 ft below a 50 \u00b0F surface (plan v2: Esker Plains 0.8, Kick's figure). offsetPpg is how far each layer's true pore and fracture pressure may sit from the forecast, \u00b1 ppg (plan v2: Esker Plains 0.2). transitionChance is the chance that a well flagged with a possible transition zone really has one. depthFt is the range of well depths the region's templates may reach (plan v2, Regions).",
+  "about": "Regions. Only Esker Plains exists so far. tempGradientPer100Ft is the temperature rise in °F per 100 ft below a 50 °F surface (plan v2: Esker Plains 0.8, Kick's figure). offsetPpg is how far each layer's true pore and fracture pressure may sit from the forecast, ± ppg (plan v2: Esker Plains 0.2). transitionChance is the chance that a well flagged with a possible transition zone really has one. depthFt is the range of well depths the region's templates may reach (plan v2, Regions). climate is the air the sim feels (docs/rules/ESKER.md, section 1): a monthly mean, a day-to-day spread drawn once a calendar day from the sim's weather stream, and a daily swing, warmest at 3 pm. shallowWater sets how a template's shallow water sands behave (section 3).",
   "esker": {
     "tempGradientPer100Ft": 0.8,
     "offsetPpg": 0.2,
@@ -7,6 +7,36 @@
     "depthFt": [
       2000,
       7000
-    ]
+    ],
+    "climate": {
+      "monthMeanF": [
+        7,
+        10,
+        23,
+        39,
+        52,
+        61,
+        66,
+        64,
+        54,
+        39,
+        23,
+        10
+      ],
+      "daySpreadF": 9,
+      "swingF": 9,
+      "warmestHour": 15
+    },
+    "shallowWater": {
+      "chance": 0.35,
+      "ppg": [
+        0.3,
+        0.8
+      ],
+      "waterPpg": 8.6,
+      "washoutFt": 600,
+      "washoutPpgPerBbl": 0.02,
+      "washoutMaxPpg": 0.6
+    }
   }
 }

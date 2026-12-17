@@ -2,7 +2,7 @@
 // and the screens use. Every crew task rolls once on the sim's own seeded
 // incident stream, so replays and the balance bot see the same incidents and
 // adding them never shifts the kicks. The rolls, multipliers and what each
-// kind does arrive with save version 8; the numbers will live in
+// kind does are in src/sim/crew.ts (save version 9), with the numbers in
 // src/data/tuning/safety.json.
 
 /** How bad it was. Real but never graphic: people get hurt off camera. */

@@ -15,6 +15,7 @@ import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
 import { lamps, slowsClock } from './alarms';
 import { callThresholds } from './assists';
+import { stoppedWork } from './crew';
 import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
 
 export type Speed = 'normal' | 'fast';
@@ -51,6 +52,9 @@ export function steadyFastDrops(state: TourState, speed: Speed): boolean {
 
 /** Game seconds per real second right now. */
 export function timeScale(state: TourState, speed: Speed): number {
+  // A lost-time stop: the clock runs on to the next crew change at the
+  // crew's casing pace, unless the well shows a sign.
+  if (stoppedWork(state) && !warningSign(state)) return time.crew.casing;
   switch (state.mode) {
     case 'shutIn':
       // Circulating a kill at 30x; waiting on kill mud at 60x once the
@@ -90,6 +94,8 @@ export function crewClock(state: TourState): boolean {
 export function advance(state: TourState, inputs: Inputs, realSeconds: number, speed: Speed): number {
   let realLeft = Math.max(0, realSeconds);
   let ran = 0;
+  // Crew tasks run riskier with the fast button on (safety.json).
+  state.crew.fast = speed === 'fast';
   while (realLeft > 1e-9 && state.mode !== 'done') {
     // Asked every step, because the speed can change mid-way (a lamp lights,
     // the well is shut in).

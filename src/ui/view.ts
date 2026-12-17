@@ -7,6 +7,7 @@ import alarmTuning from '../data/tuning/alarms.json';
 import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
 import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
+import { freezeWarning } from '../sim/crew';
 import { NO_MARGIN, budgetLeft, getWell, holePct, shownGasUnits, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
@@ -430,6 +431,11 @@ function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['
   };
 }
 
+/** True when the crew can steam the lines (a freeze-up warning is up and they aren't at it yet). */
+export function steamDue(state: TourState): boolean {
+  return freezeWarning(state) && state.freeze.steamLeft === 0;
+}
+
 function actionViews(state: TourState, tdFt: number): CabView['actions'] {
   const m = state.mode;
   const atTd = state.holeDepthFt >= tdFt;
@@ -439,11 +445,14 @@ function actionViews(state: TourState, tdFt: number): CabView['actions'] {
       m === 'shutIn'
         ? { label: t('action.openUp'), enabled: true, hold: true }
         : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
-    casing: {
-      label: atTd || m === 'casingPoint' ? t('action.runCasing') : t('action.casing'),
-      enabled: m === 'td' || m === 'casingPoint',
-      hold: false,
-    },
+    // A freeze-up turns the casing button into Steam lines until the lines are clear.
+    casing: steamDue(state)
+      ? { label: t('action.steamLines'), enabled: m !== 'done' && m !== 'lost', hold: false }
+      : {
+          label: atTd || m === 'casingPoint' ? t('action.runCasing') : t('action.casing'),
+          enabled: m === 'td' || m === 'casingPoint',
+          hold: false,
+        },
     bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td' || m === 'casingPoint', hold: true },
   };
 }

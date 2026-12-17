@@ -101,8 +101,9 @@ describe('a finished well', () => {
     ]);
   });
 
-  it('takes 3 and 15 reputation for each recordable and lost-time incident, and keeps reputation in 0 to 100', () => {
-    const c = finishWell(newCareer(), result({ recordables: 1, lostTime: 1 })).career;
+  it("records the well's incidents, takes the settlement's reputation, and keeps reputation in 0 to 100", () => {
+    const rep = { change: 4 - 3 - 15, reasons: [] };
+    const c = finishWell(newCareer(), result({ recordables: 1, lostTime: 1 }, { reputation: rep })).career;
     expect(c.reputation).toBe(20 + 4 - 3 - 15);
     expect(c.safety).toMatchObject({ recordables: 1, lostTime: 1 });
     expect(daysSinceLostTime(c)).toBe(0);

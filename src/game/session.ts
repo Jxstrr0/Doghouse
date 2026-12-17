@@ -1,0 +1,134 @@
+// The game session: the tour being played, the fader positions, the player's
+// settings, and saving them in this browser.
+//
+// Saves go in localStorage under doghouse.* only (never touch another key).
+// A tour resumes where it stopped, with no rewinding (Kelbo, 17 Dec 2026):
+// it autosaves as it runs, so reloading can't undo a bad call.
+
+import { RIGS } from '../sim/data';
+import { TOUR_STATE_VERSION, createTour, getWell, type Inputs, type TourState } from '../sim/tour';
+import type { Speed } from '../sim/clock';
+import type { Units } from '../ui/format';
+import type { GaugeId } from '../ui/view';
+
+export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
+export type View = 'rig' | 'hole';
+
+/** Fader positions, 0 (bottom) to 1 (top). */
+export type FaderPositions = Record<FaderId, number>;
+
+export interface Settings {
+  units: Units;
+  speed: Speed;
+  view: View;
+  gauge: GaugeId;
+}
+
+export interface Session {
+  tour: TourState;
+  faders: FaderPositions;
+  settings: Settings;
+}
+
+const TOUR_KEY = 'doghouse.tour.v1';
+const SETTINGS_KEY = 'doghouse.settings.v1';
+const WELL_ID = 'practice';
+
+const DEFAULT_SETTINGS: Settings = { units: 'oilfield', speed: 'normal', view: 'rig', gauge: 'ecd' };
+
+/** Kick's usual drilling settings, as fader positions on the starter rig. */
+function startingFaders(tour: TourState): FaderPositions {
+  const well = getWell(tour.wellId);
+  const rig = RIGS[well.rig];
+  return {
+    wob: toPosition(35, rig.wobKlb),
+    rotary: toPosition(170, rig.rpm),
+    pumps: toPosition(850, rig.gpm),
+    mud: toPosition(well.startMudPpg, rig.mudPpg),
+    choke: 0,
+  };
+}
+
+/** Fader positions turned into the sim's inputs, in real units. */
+export function inputsFrom(session: Session): Inputs {
+  const rig = RIGS[getWell(session.tour.wellId).rig];
+  const p = session.faders;
+  return {
+    wobKlb: Math.round(fromPosition(p.wob, rig.wobKlb)),
+    rpm: Math.round(fromPosition(p.rotary, rig.rpm) / 5) * 5,
+    gpm: Math.round(fromPosition(p.pumps, rig.gpm) / 10) * 10,
+    mudTargetPpg: Math.round(fromPosition(p.mud, rig.mudPpg) * 10) / 10,
+    chokeOpen: Math.round(p.choke * 100) / 100,
+  };
+}
+
+/** Arrow-key steps for each fader, so one press is one sensible unit. */
+export function faderSteps(session: Session): Record<FaderId, number> {
+  const rig = RIGS[getWell(session.tour.wellId).rig];
+  return {
+    wob: rig.wobKlb[1] - rig.wobKlb[0],
+    rotary: (rig.rpm[1] - rig.rpm[0]) / 5,
+    pumps: (rig.gpm[1] - rig.gpm[0]) / 10,
+    mud: Math.round((rig.mudPpg[1] - rig.mudPpg[0]) * 10),
+    choke: 20,
+  };
+}
+
+/** A fresh seed for a new well. Randomness for seeds lives here, never in the sim. */
+function newSeed(): string {
+  const bytes = new Uint32Array(2);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(36)).join('');
+}
+
+export function newTour(settings: Settings = loadSettings()): Session {
+  const tour = createTour(WELL_ID, newSeed());
+  return { tour, faders: startingFaders(tour), settings };
+}
+
+/** The saved session if there is one that still fits this version, or a new one. */
+export function loadSession(): Session {
+  const settings = loadSettings();
+  const saved = read<{ tour: TourState; faders: FaderPositions }>(TOUR_KEY);
+  if (saved && saved.tour?.version === TOUR_STATE_VERSION && saved.faders) {
+    return { tour: saved.tour, faders: saved.faders, settings };
+  }
+  return newTour(settings);
+}
+
+export function saveSession(session: Session): void {
+  write(TOUR_KEY, { tour: session.tour, faders: session.faders });
+  write(SETTINGS_KEY, session.settings);
+}
+
+function loadSettings(): Settings {
+  const saved = read<Partial<Settings>>(SETTINGS_KEY) ?? {};
+  return { ...DEFAULT_SETTINGS, ...saved };
+}
+
+// localStorage can be full, blocked (private mode) or hold junk. The game
+// carries on without saving rather than crash.
+function read<T>(key: string): T | null {
+  try {
+    const text = localStorage.getItem(key);
+    return text ? (JSON.parse(text) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Not saved this time; the next autosave tries again.
+  }
+}
+
+function toPosition(value: number, [lo, hi]: [number, number]): number {
+  return (value - lo) / (hi - lo);
+}
+
+function fromPosition(position: number, [lo, hi]: [number, number]): number {
+  return lo + (hi - lo) * Math.min(1, Math.max(0, position));
+}

@@ -1,0 +1,217 @@
+// Every word a player reads, in one place (Canadian English).
+//
+// Lines use {name} for numbers and words filled in at runtime, for example
+// 'Pit gain {bbl}.' The screen formats each value in the player's units
+// before it goes in, so lines never write units themselves unless the value
+// is a plain count.
+//
+// Keys are grouped by where they show. tests/uiStrings.test.ts checks that
+// every key the game uses is here, that screens don't hard-code English, and
+// that the spelling stays Canadian.
+
+export const en = {
+  // Game and studio
+  'game.title': 'Doghouse',
+  'game.studio': 'Longlight Interactive',
+  'game.copyright': '© {year} Kelbo / Longlight Interactive',
+  'game.version': 'v{version}',
+
+  // Top readouts
+  'readout.depth': 'Depth',
+  'readout.rate': 'Rate',
+  'readout.budget': 'Budget left',
+  'readout.connection': 'Connection',
+  'readout.offBottom': 'Off bottom',
+
+  // Rig states, on the cab wall
+  'mode.drilling': 'Drilling',
+  'mode.offBottom': 'Circulating',
+  'mode.still': 'Off bottom',
+  'mode.connection': 'Connection',
+  'mode.flowCheck': 'Flow check',
+  'mode.shutIn': 'Shut in',
+  'mode.trip': 'Bit trip',
+  'mode.td': 'At TD',
+  'mode.done': 'Handed over',
+  'clock.wall': '{month} {day} · {time}',
+  'clock.crew': 'Crew clock',
+  'month.1': 'Jan',
+  'month.2': 'Feb',
+  'month.3': 'Mar',
+  'month.4': 'Apr',
+  'month.5': 'May',
+  'month.6': 'Jun',
+  'month.7': 'Jul',
+  'month.8': 'Aug',
+  'month.9': 'Sep',
+  'month.10': 'Oct',
+  'month.11': 'Nov',
+  'month.12': 'Dec',
+
+  // Cab window
+  'window.rig': 'Rig',
+  'window.hole': 'Hole',
+  'window.views': 'Cab window view',
+  'window.shoe': 'Shoe {depth}',
+  'window.bit': 'Bit {depth}',
+  'window.ecd': 'Hole {value}',
+  'window.pore': 'Pore {value}',
+  'window.frac': 'Frac {value}',
+  'window.rigAlt': 'The derrick through the doghouse window at night.',
+  'window.holeAlt': 'The hole around the bit: rock layers, the casing shoe, and the mud window from pore pressure (kick side) to fracture pressure (loss side), with the pressure in the hole as a line.',
+
+  // Lamps (short, they sit on a lamp)
+  'lamp.kick': 'Kick',
+  'lamp.gas': 'Gas',
+  'lamp.h2s': 'H2S',
+  'lamp.loss': 'Loss',
+  'lamp.bit': 'Bit',
+  'lamp.hole': 'Hole',
+  'lamp.drag': 'Drag',
+  'lamp.csg': 'Csg',
+  'lamp.panel': 'Alarm lamps',
+  'lamp.warn': 'warning',
+  'lamp.danger': 'danger',
+  'lamp.off': 'clear',
+  'lamp.state': '{lamp}: {level}',
+
+  // Gauges
+  'gauge.pit': 'Pit',
+  'gauge.spp': 'SPP',
+  'gauge.ecd': 'ECD',
+  'gauge.gas': 'Gas',
+  'gauge.mud': 'Mud',
+  'gauge.returns': 'Returns',
+  'gauge.temp': 'Temp',
+  'gauge.drag': 'Drag',
+  'gauge.hole': 'Hole',
+  'gauge.bit': 'Bit',
+  'gauge.rate': 'Rate',
+  'gauge.pages': 'Gauges, page {page} of {pages}',
+  'gauge.page.1': 'Core gauges',
+  'gauge.page.2': 'Mud and flow gauges',
+  'gauge.page.3': 'Wear gauges',
+  'unit.gasUnits': 'u',
+  'unit.pct': '%',
+
+  // Helper lines: what a gauge means right now
+  'help.ecd': 'ECD {ecd}, window {pore} to {frac}: {verdict}',
+  'help.ecdNoPore': 'ECD {ecd}, breaks down above {frac}: {verdict}',
+  'help.verdict.safe': 'safe',
+  'help.verdict.thin': 'thin margin',
+  'help.verdict.under': 'under the pore pressure',
+  'help.verdict.over': 'over the fracture pressure',
+  'help.pit': 'Pit {gain} since the tour started. Read every 30 s.',
+  'help.spp': 'Standpipe {spp}: pump pressure. A slow fall can mean light kick fluid rising.',
+  'help.gas': '{units} gas units at the shakers. Under 20 is background.',
+  'help.mud': 'Mud {mud}, mixing toward {target}.',
+  'help.returns': 'Returns {pct} of pump rate. Over 100 means the well is giving mud back.',
+  'help.temp': 'Bottom-hole {temp}.',
+  'help.rate': 'Drilling {rate}, ten-minute average {avg}. A sudden jump is a drilling break: flow check.',
+  'help.drag': 'Drag {pct}. Over 20 means cuttings or swelling shale are gripping the pipe.',
+  'help.hole': 'Hole condition {pct}. Flow and rotation clean it; open shale swells.',
+  'help.bit': 'Bit life {pct}. A trip takes about an hour per 1,000 ft.',
+  'help.shutIn': 'Shut in: SIDPP {sidpp}, SICP {sicp}. Kill mud about {kmw}.',
+  'help.shutInBuilding': 'Shut in: pressures building, {sidpp} on the drillpipe.',
+
+  // Faders
+  'fader.wob': 'WOB',
+  'fader.rotary': 'Rotary',
+  'fader.pumps': 'Pumps',
+  'fader.mud': 'Mud',
+  'fader.choke': 'Choke',
+  'fader.wobLong': 'Weight on bit',
+  'fader.rotaryLong': 'Rotary speed',
+  'fader.pumpsLong': 'Pump rate',
+  'fader.mudLong': 'Mud weight to mix',
+  'fader.chokeLong': 'Choke opening',
+  'fader.chokeLocked': 'Shut in to use',
+  'fader.rpm': '{rpm} rpm',
+  'fader.pctOpen': '{pct}% open',
+
+  // Action bar
+  'action.flowCheck': 'Flow check',
+  'action.shutIn': 'Shut in',
+  'action.openUp': 'Open up',
+  'action.casing': 'Casing',
+  'action.runCasing': 'Run casing',
+  'action.bitTrip': 'Bit trip',
+  'action.hold': 'Hold to fire',
+  'action.pause': 'Pause',
+  'action.fast': 'Fast',
+  'action.normal': 'Normal speed',
+  'action.fastOn': 'Fast ×4',
+
+  // Radio speakers
+  'speaker.toolpush': 'Toolpush',
+  'speaker.mudLogger': 'Mud logger',
+  'speaker.derrickhand': 'Derrickhand',
+  'speaker.floorhand': 'Floorhand',
+  'radio.label': 'Crew radio',
+  'radio.log': 'Radio log',
+  'radio.quiet': 'Radio quiet.',
+
+  // Radio lines (the sim picks the key; numbers come formatted)
+  'radio.briefing': 'Morning. Pay sand comes in around {depthFt}. Have the mud at {ppg} or better before you get there.',
+  'radio.newRock': 'Into the {rock} at {depthFt}.',
+  'radio.lookahead': '{rock} coming up at {depthFt}, pore about {ppg}. Mud won\u2019t hold it as is.',
+  'radio.connection': 'Slips in. Making a connection.',
+  'radio.drillingBreak': 'Drilling break! Rate jumped to {ftHr}. Watch the pit.',
+  'radio.pitGain': 'Pit\u2019s up {bbl}. Something\u2019s coming in.',
+  'radio.pitLoss': 'Pit\u2019s down {bbl}. We\u2019re losing mud to the hole.',
+  'radio.gas': 'Gas is up, {units} units at the shakers.',
+  'radio.bitWorn': 'Bit\u2019s about done, {pct} left by the feel of it.',
+  'radio.bitBounce': 'She\u2019s bouncing on that dolomite. More weight, less rpm.',
+  'radio.nearFrac': 'ECD\u2019s {ppg}. That\u2019s close to what the shoe will take.',
+  'radio.losses': 'Losing returns! Ease off the pumps or cut the weight.',
+  'radio.sticking': 'Pipe\u2019s been sitting with a lot of overbalance. Keep it turning.',
+  'radio.lowFlow': 'Pump rate\u2019s too low to clean the hole. Cuttings are settling.',
+  'radio.flowCheckStart': 'Flow check. Pumps off, eyes on the flowline.',
+  'radio.flowCheckFlowing': 'She\u2019s flowing! Shut it in.',
+  'radio.flowCheckStatic': 'Well\u2019s static. Back to drilling.',
+  'radio.shutIn': 'Annular\u2019s closed. Well\u2019s shut in.',
+  'radio.shutInRead': 'Pressures settled. SIDPP {sidpp}, SICP {sicp}. Kill mud {kmw}.',
+  'radio.wellDead': 'Drillpipe\u2019s reading zero and the gas is out. Well\u2019s dead.',
+  'radio.openUpDead': 'Opening up. Nice work.',
+  'radio.openUpLive': 'You opened up with pressure on it. She\u2019ll flow again.',
+  'radio.tripStart': 'Pulling for a new bit. About {hours} hours out and back.',
+  'radio.tripDone': 'New bit\u2019s on bottom.',
+  'radio.td': 'That\u2019s TD at {depthFt}. Circulate it clean, then we run casing.',
+  'radio.handover': 'Casing\u2019s run and cemented. Well\u2019s handed over.',
+
+  // Rock names
+  'rock.shale': 'shale',
+  'rock.sandstone': 'sandstone',
+  'rock.limestone': 'limestone',
+  'rock.dolomite': 'dolomite',
+  'rock.salt': 'salt',
+  'rock.anhydrite': 'anhydrite',
+  'rock.coal': 'coal',
+
+  // Pause and settings
+  'pause.title': 'Paused',
+  'pause.note': 'The gauges stay covered while paused.',
+  'pause.resume': 'Resume',
+  'pause.units': 'Units',
+  'pause.unitsOilfield': 'Oilfield (ft, ppg, psi)',
+  'pause.unitsMetric': 'Metric (m, kg/m³, kPa)',
+  'pause.restart': 'Start the well again',
+  'pause.restartConfirm': 'Hold to start again',
+  'pause.well': '{well} · {region}',
+  'pause.clock': '{clock}, {mode}',
+  'well.practice': 'Practice well',
+  'region.esker': 'Esker Plains',
+
+  // End of the well
+  'done.title': 'Well handed over',
+  'done.time': 'Rig time',
+  'done.hours': '{hours} h',
+  'done.spent': 'Spent',
+  'done.left': 'Budget left',
+  'done.maxGain': 'Biggest pit gain',
+  'done.shutIns': 'Shut-ins',
+  'done.bits': 'Bits used',
+  'done.again': 'Drill another',
+} as const;
+
+export type StringKey = keyof typeof en;

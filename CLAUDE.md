@@ -61,9 +61,11 @@ Pages on this public repo are free.
   music) gets a row in `credits/ledger.json` before it enters the repo. Then
   run `npm run credits` to rewrite `CREDITS.md`. The tests fail if a file
   under `public/assets/` has no row, a CC BY row has no author, or
-  `CREDITS.md` is stale. Allowed: CC0, CC BY, OFL, MIT, Apache, Mixamo's
-  licence, ElevenLabs paid-plan files. Never NC, ND, SA, "personal use only",
-  ripped game assets, or real company logos.
+  `CREDITS.md` is stale. Allowed: CC0, CC BY, OFL, MIT, Apache, ElevenLabs
+  paid-plan files. Never NC, ND, SA, "personal use only", ripped game assets,
+  or real company logos. Mixamo animations only with Kelbo's OK: Adobe's terms
+  bar sharing the raw files and this repo is public, so prefer Quaternius
+  (CC0) or Microsoft Rocketbox (MIT).
 - **Copy, don't link.** Code adapted from another Longlight game is copied in
   with a header line `// Adapted from <Repo> <path> (<date>)`. Never import
   across repos or hotlink another game's files.

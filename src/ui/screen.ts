@@ -15,6 +15,7 @@ import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import { act, getWell, type Action } from '../sim/tour';
 import { faderSteps, inputsFrom, type FaderId, type Session } from '../game/session';
+import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
@@ -257,6 +258,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     getSession().settings.units = 'metric';
     hooks.onSettings();
   });
+  // Play counts: the anonymous notes in src/game/analytics.ts. On unless switched off here.
+  const countsOnButton = el('button', { class: 'choice', type: 'button' }, [t('pause.countsOn')]);
+  const countsOffButton = el('button', { class: 'choice', type: 'button' }, [t('pause.countsOff')]);
+  countsOnButton.addEventListener('click', () => setCountsOn(true));
+  countsOffButton.addEventListener('click', () => setCountsOn(false));
   const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
   const restart = actionButton('restart', () => hooks.onRestart());
@@ -279,6 +285,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           unitsOilfield,
           unitsMetric,
         ]),
+        el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.counts') }, [
+          el('span', { class: 'choices__label' }, [t('pause.counts')]),
+          countsOnButton,
+          countsOffButton,
+        ]),
+        el('p', { class: 'overlay__fine' }, [t('pause.countsNote')]),
         restart,
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
@@ -401,6 +413,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       wasPaused = paused;
       setAttr(unitsOilfield, 'aria-pressed', settings.units === 'oilfield' ? 'true' : 'false');
       setAttr(unitsMetric, 'aria-pressed', settings.units === 'metric' ? 'true' : 'false');
+      if (paused) {
+        const counting = countsWanted();
+        setAttr(countsOnButton, 'aria-pressed', counting ? 'true' : 'false');
+        setAttr(countsOffButton, 'aria-pressed', counting ? 'false' : 'true');
+      }
 
       doneOverlay.hidden = !view.done;
       if (view.done && !doneShown) {

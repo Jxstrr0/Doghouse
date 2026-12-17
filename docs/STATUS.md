@@ -23,6 +23,12 @@ Kelbo can test on his phone.
       (every merge into `main` redeploys it)
 - [x] Early studio wire-up: DNS line, Pages domain, release workflow,
       catalogue entry (the rest of the wire-up waits for milestone 7)
+- [x] Listed for Longlight Supporters (0.1.1.0, Kelbo, 17 Dec 2026): a card
+      on the longlight.games Workbench and a game page; anonymous play counts
+      (`src/game/analytics.ts`, Play counts switch on the pause card,
+      `doghouse.analytics`) and the page policy opened for them and for
+      Cloudflare's visit counter. Cloud saves, Supporter perks and the
+      Passport stamp wait for milestones 3 and 7, when there is a save.
 
 ## Next milestones (plan v2)
 

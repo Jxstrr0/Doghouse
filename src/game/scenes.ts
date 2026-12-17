@@ -85,6 +85,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
   return {
     tour,
+    career: null,
     faders: positionsFor(tour, inputs),
     settings: { ...settings, view: id === 'done' ? settings.view : id === 'blowout' ? 'rig' : 'kill' },
     guide: null,

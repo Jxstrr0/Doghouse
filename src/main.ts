@@ -26,7 +26,7 @@
 
 import '@fontsource-variable/sofia-sans-condensed/wght.css';
 import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
-import { advance } from './sim/clock';
+import { advance, steadyFastDrops } from './sim/clock';
 import {
   ACTIVE_SLOT_KEY,
   activeSlot,
@@ -333,6 +333,9 @@ async function boot(): Promise<void> {
     // The clock stands still on the plan screen too, until spud.
     if (!paused && !session.planning && !session.guide?.showing) {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      // Steady fast mode (an assist): a warning sign turns fast mode off,
+      // and it stays off until the player turns it on again.
+      if (steadyFastDrops(session.tour, session.settings.speed)) session.settings.speed = 'normal';
       const moment = session.guide && dueGuide(session.tour, session.guide);
       if (session.guide && moment) {
         showGuide(session.guide, moment);

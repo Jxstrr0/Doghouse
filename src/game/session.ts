@@ -5,8 +5,11 @@
 // A tour resumes where it stopped, with no rewinding (Kelbo, 17 Dec 2026):
 // it autosaves as it runs, so reloading can't undo a bad call.
 
-import { forgetSavedWells, RIGS, useSavedWell } from '../sim/data';
-import { createTour, getWell, type Inputs, type TourState } from '../sim/tour';
+import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
+import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
+import { createTour, getWell, kickReport, rigOf, type Inputs, type TourState } from '../sim/tour';
+import { buyKit, buyRig, finishWell, newCareer, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
 import type { Speed } from '../sim/clock';
@@ -43,10 +46,14 @@ export interface Settings {
   graphics: Graphics;
   /** The well the next tour starts on (the pause card's Next well choice). */
   well: WellChoice;
+  /** The assists that are on (plan v2.1, Assists): set when a career starts, changeable any time. */
+  assists: Assists;
 }
 
 export interface Session {
   tour: TourState;
+  /** The career the tour belongs to, or null for free play (guided, practice and tutorial wells). */
+  career: Career | null;
   faders: FaderPositions;
   settings: Settings;
   /** The toolpush's guided moments, on the guided well only. */
@@ -77,12 +84,13 @@ const DEFAULT_SETTINGS: Settings = {
   graphics: { ...DEFAULT_GRAPHICS },
   // A new player starts on the guided first tour (plan v2).
   well: 'first',
+  assists: { ...NO_ASSISTS },
 };
 
 /** Kick's usual drilling settings, as fader positions on the starter rig. */
 function startingFaders(tour: TourState): FaderPositions {
   const well = getWell(tour.wellId);
-  const rig = RIGS[well.rig];
+  const rig = rigOf(tour);
   // A lesson well may start a fader where the lesson needs it (tuning/tutorial.json).
   const lesson = lessonFaders(well.tutorial?.lesson);
   return {
@@ -96,7 +104,7 @@ function startingFaders(tour: TourState): FaderPositions {
 
 /** Fader positions turned into the sim's inputs, in real units. */
 export function inputsFrom(session: Session): Inputs {
-  const rig = RIGS[getWell(session.tour.wellId).rig];
+  const rig = rigOf(session.tour);
   const p = session.faders;
   return {
     wobKlb: Math.round(fromPosition(p.wob, rig.wobKlb)),
@@ -111,7 +119,7 @@ export function inputsFrom(session: Session): Inputs {
 
 /** Arrow-key steps for each fader, so one press is one sensible unit. */
 export function faderSteps(session: Session): Record<FaderId, number> {
-  const rig = RIGS[getWell(session.tour.wellId).rig];
+  const rig = rigOf(session.tour);
   return {
     wob: rig.wobKlb[1] - rig.wobKlb[0],
     rotary: (rig.rpm[1] - rig.rpm[0]) / 5,
@@ -123,7 +131,7 @@ export function faderSteps(session: Session): Record<FaderId, number> {
 
 /** Fader positions that give these inputs on the tour's rig (the reverse of inputsFrom). */
 export function positionsFor(tour: TourState, inputs: Inputs): FaderPositions {
-  const rig = RIGS[getWell(tour.wellId).rig];
+  const rig = rigOf(tour);
   const at = (value: number, range: [number, number]): number => Math.min(1, Math.max(0, toPosition(value, range)));
   return {
     wob: at(inputs.wobKlb, rig.wobKlb),
@@ -141,11 +149,84 @@ function newSeed(): string {
   return Array.from(bytes, (b) => b.toString(36)).join('');
 }
 
+/** A free-play tour on the well picked in settings (no career). */
 export function newTour(settings: Settings = loadSettings()): Session {
   forgetSavedWells(); // a new tour runs on today's well files
   const tour = createTour(settings.well, newSeed());
+  setAssists(tour, settings.assists);
   const guide = createGuide(tour);
-  return { tour, faders: startingFaders(tour), settings, guide, tips: createTips(tour), planning: needsPlan(tour, guide) };
+  return { tour, career: null, faders: startingFaders(tour), settings, guide, tips: createTips(tour), planning: needsPlan(tour, guide) };
+}
+
+// ------------------------------------------------------------- the career
+
+/**
+ * Starts a new career on this session (the tour on screen stays until the
+ * player takes a well off the job board).
+ */
+export function startCareer(session: Session, seed: string = newSeed()): Career {
+  session.career = newCareer(seed);
+  return session.career;
+}
+
+/**
+ * Takes a well off the job board: the offer's well on Sundog's rig with the
+ * kit Sundog owns, opening on the plan screen. Kit bought during a well
+ * goes on the rig for the next one.
+ */
+export function takeOffer(session: Session, offer: Offer): void {
+  const career = session.career;
+  if (!career) throw new Error('takeOffer needs a career');
+  forgetSavedWells();
+  const well = wellForOffer(career, offer);
+  useSavedWell(well);
+  const tour = createTour(well.id, newSeed(), undefined, career.upgrades);
+  setAssists(tour, session.settings.assists);
+  session.tour = tour;
+  session.guide = null;
+  session.faders = startingFaders(tour);
+  session.tips = createTips(tour);
+  session.planning = true;
+}
+
+/**
+ * Pays the finished well into the career, once: null if there is no career,
+ * the well is still being drilled, or it has been paid already.
+ */
+export function payCareerWell(session: Session): CareerChange | null {
+  const { career, tour } = session;
+  if (!career || (tour.mode !== 'done' && tour.mode !== 'lost')) return null;
+  if (career.log.some((w) => w.wellId === tour.wellId)) return null;
+  const change = finishWell(career, {
+    wellId: tour.wellId,
+    settlement: settle(tour),
+    kicksKilledCleanly: kickReport(tour).filter((k) => k.grade === 'good').length,
+    // Crew incidents arrive with the next save version.
+    nearMisses: 0,
+    recordables: 0,
+    lostTime: 0,
+    assisted: tour.assistedEver,
+  });
+  session.career = change.career;
+  return change;
+}
+
+/** Buys an upgrade for the career (it goes on the rig from the next well). */
+export function buyKitFor(session: Session, id: UpgradeId, secondHand: boolean): ShopRefusal | null {
+  if (!session.career) return 'money';
+  const out = buyKit(session.career, id, secondHand);
+  if (typeof out === 'string') return out;
+  session.career = out;
+  return null;
+}
+
+/** Moves the career to another rig (from the next well). */
+export function buyRigFor(session: Session, rig: RigId): ShopRefusal | null {
+  if (!session.career) return 'money';
+  const out = buyRig(session.career, rig);
+  if (typeof out === 'string') return out;
+  session.career = out;
+  return null;
 }
 
 /**
@@ -162,8 +243,10 @@ function needsPlan(tour: TourState, guide: GuideState | null): boolean {
  * the rock is the same rock the plan screen was showing the forecast for.
  */
 export function spud(session: Session, choices: PlanChoices): void {
-  const { wellId, seed } = session.tour;
-  session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices));
+  const { wellId, seed, kit, assists, assistedEver } = session.tour;
+  session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices), kit);
+  session.tour.assistedEver = assistedEver;
+  setAssists(session.tour, assists);
   session.faders = startingFaders(session.tour);
   session.tips = createTips(session.tour);
   session.planning = false;
@@ -217,6 +300,7 @@ export function toSave(session: Session): SaveData {
     faders: session.faders,
     guide: session.guide,
     well: getWell(session.tour.wellId),
+    career: session.career,
   };
 }
 
@@ -224,7 +308,9 @@ export function toSave(session: Session): SaveData {
 export function sessionFromSave(save: SaveData, settings: Settings): Session {
   useSavedWell(save.well);
   const guide = save.guide ?? createGuide(save.tour);
-  return { tour: save.tour, faders: save.faders, settings, guide, tips: createTips(save.tour), planning: needsPlan(save.tour, guide) };
+  // The settings are where the assists live: a loaded tour takes them.
+  setAssists(save.tour, settings.assists);
+  return { tour: save.tour, career: save.career, faders: save.faders, settings, guide, tips: createTips(save.tour), planning: needsPlan(save.tour, guide) };
 }
 
 export function saveSession(session: Session): void {
@@ -245,7 +331,10 @@ export function loadSettings(): Settings {
   const graphics = cleanGraphics(saved.graphics);
   // A well that no longer exists (or junk) falls back to the guided tour.
   const well = WELL_CHOICES.includes(saved.well as WellChoice) ? (saved.well as WellChoice) : DEFAULT_SETTINGS.well;
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well };
+  // Assists the same way: an unknown or missing one is off.
+  const assists = { ...NO_ASSISTS };
+  for (const id of ASSISTS) assists[id] = saved.assists?.[id] === true;
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

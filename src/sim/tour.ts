@@ -70,6 +70,11 @@ import {
   ropFtPerHr,
   temperatureF,
 } from './drilling';
+import { callThresholds, influxScale, killCoaching } from './assists';
+import type { Assists } from './assists';
+import { NO_ASSISTS } from './assists';
+import { bounceFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, type KitItem } from './kit';
+import upgrades from '../data/upgrades.json';
 import {
   advanceKill,
   kickGrade,
@@ -111,7 +116,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 7; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve
+export const TOUR_STATE_VERSION = 8; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks
 
 /** What the rig is doing. */
 export type Mode =
@@ -236,6 +241,12 @@ export interface TourState {
   wellId: string;
   /** The plan the well was spudded on (plan.ts): contract, bit, casing points, par and pay. */
   plan: TourPlan;
+  /** The kit on the rig for this well (src/sim/kit.ts): what the career owns, or the free-play rig's. */
+  kit: KitItem[];
+  /** The assists that are on now (src/sim/assists.ts). */
+  assists: Assists;
+  /** Any assist was on at some point: the well carries the "Assisted" mark. */
+  assistedEver: boolean;
   rng: RngStreamsState;
   /** Game seconds since the tour started. */
   seconds: number;
@@ -292,7 +303,16 @@ export interface TourState {
    * Gas at the shakers, units. Background wanders; creep is background gas
    * from rock the mud only just holds; arrived is kick and connection gas.
    */
-  gas: { backgroundUnits: number; creepUnits: number; arrivedUnits: number; parcels: GasParcel[]; nextWanderAt: number };
+  gas: {
+    backgroundUnits: number;
+    creepUnits: number;
+    arrivedUnits: number;
+    parcels: GasParcel[];
+    nextWanderAt: number;
+    /** What the gas readout shows: live with a gas detector, else the mud hand's last reading. */
+    shownUnits: number;
+    nextReadAt: number;
+  };
   /** Total mud pumped this tour, bbl (times connection gas). */
   circulatedBbl: number;
 
@@ -319,7 +339,8 @@ export interface TourState {
   /** Mud gone into broken-down rock while the well kicks, bbl (an underground blowout builds). */
   undergroundBbl: number;
   lost: null | { reason: LostReason; atSeconds: number };
-  flowCheck: { sawFlow: boolean };
+  /** thenConnection: an automatic flow check (the Auto flow check assist) before a connection. */
+  flowCheck: { sawFlow: boolean; thenConnection: boolean };
   /** Seconds the pipe has sat without turning. */
   stillSeconds: number;
   /** Rolling average drilling rate (ft/hr) for spotting a drilling break. */
@@ -333,16 +354,31 @@ export interface TourState {
 }
 
 /**
+ * The free-play rig (the guided first well, the practice well and the
+ * tutorials): pit sensors and a gas detector, so readings are live as they
+ * always were. A career rig carries what Sundog has bought.
+ */
+export const FREE_PLAY_KIT: readonly KitItem[] = Object.freeze([
+  { id: 'pvt', secondHand: false },
+  { id: 'gasDetector', secondHand: false },
+]);
+
+/** The tour's rig with its kit (connection time, pump range). */
+export function rigOf(state: TourState): RigSpec {
+  return rigWithKit(getWell(state.wellId).rig, state.kit);
+}
+
+/**
  * Starts a tour on a well. The seed makes every random choice repeatable.
  * The plan (from the plan screen) sets the bit, the casing points and the
  * contract; without one the tour takes the well file's own plan.
  */
-export function createTour(wellId: string, seed: string, plan?: TourPlan): TourState {
+export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: readonly KitItem[] = FREE_PLAY_KIT): TourState {
   const well = getWell(wellId);
   const planned = plan ?? makePlan(well, defaultChoices(well));
   const streams = createStreams(`${wellId}:${seed}`);
   const g = drill.gas;
-  const rig = RIGS[well.rig];
+  const rig = rigWithKit(well.rig, kit);
   // The truth is drawn first, from its own stream, so it never depends on play.
   const truth = drawTruth(well, regionOf(well), streams.rock);
   // The surface casing was set and tested before the tour.
@@ -360,6 +396,9 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan): TourS
     seed,
     wellId,
     plan: planned,
+    kit: kit.map((k) => ({ ...k })),
+    assists: { ...NO_ASSISTS },
+    assistedEver: false,
     rng: saveStreams(streams),
     seconds: 0,
     log: { seconds: [0], depthFt: [Math.round(well.startDepthFt)] },
@@ -386,6 +425,8 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan): TourS
       arrivedUnits: 0,
       parcels: [],
       nextWanderAt: 60,
+      shownUnits: 0,
+      nextReadAt: 0,
     },
     circulatedBbl: 0,
     shutIn: newShutIn(0, 0, 0),
@@ -395,7 +436,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan): TourS
     kicks: [],
     undergroundBbl: 0,
     lost: null,
-    flowCheck: { sawFlow: false },
+    flowCheck: { sawFlow: false, thenConnection: false },
     stillSeconds: 0,
     ropAvgFtHr: 0,
     money: { rig: 0, bits: drill.bit.price[planned.bit], mud: 0, casing: 0 },
@@ -423,7 +464,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan): TourS
 export function step(state: TourState, inputs: Inputs, dtSeconds: number): void {
   if (dtSeconds <= 0 || state.mode === 'done' || state.mode === 'lost') return;
   const well = getWell(state.wellId);
-  const rig = RIGS[well.rig];
+  const rig = rigOf(state);
   const streams = loadStreams(state.rng);
   const dt = Math.min(dtSeconds, 1);
   const minutes = dt / 60;
@@ -489,7 +530,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // 7. Kicks come in at the bottom, as one slug of whichever fluid most of
   // it is (so two zones kicking at once don't make a stack of thin slugs);
   // losses leave at the weak point.
-  const influxBbl = hole.influxBblPerMin * minutes;
+  const kickScale = influxScale(state.assists);
+  const influxBbl = hole.influxBblPerMin * kickScale * minutes;
   if (influxBbl > 0) {
     const byFluid: Record<FormationFluid, number> = { gas: 0, oil: 0, water: 0 };
     for (const r of hole.layers) byFluid[(r.layer as TrueLayer).fluid] += r.influxBblPerMin;
@@ -541,12 +583,10 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // 10. Gas at the shakers.
   updateGas(state, streams, bitMarginPpg(state), dt);
 
-  // 11. The pit gauge reads every 30 s (no electronic sensors yet).
+  // 11. The pit gauge and gas readout: live with the kit, else the crew's readings.
   state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);
-  if (state.seconds >= state.pit.nextReadAt) {
-    state.pit.shownBbl = state.pit.gainBbl;
-    state.pit.nextReadAt = state.seconds + drill.pit.readEverySeconds;
-  }
+  readPit(state);
+  readGas(state);
 
   // 12. Money: the rig's day rate runs every second.
   state.money.rig += (rigHourDollars(rig) / 3600) * dt;
@@ -590,7 +630,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     wellborePpg: bhp / toPpg,
     sppPsi: state.dpPsi,
     bhpPsi: bhp,
-    influxBblMin: hole.influxBblPerMin,
+    influxBblMin: hole.influxBblPerMin * kickScale,
     lossBblMin: hole.lossBblPerMin,
     flowOutBblMin,
     returnsPct: flowInBblMin > 0 ? (100 * flowOutBblMin) / flowInBblMin : 0,
@@ -661,7 +701,7 @@ export function act(state: TourState, action: Action): boolean {
       if (state.mode !== 'drilling') return false;
       state.mode = 'flowCheck';
       state.modeSecondsLeft = drill.flowCheck.minutes * 60;
-      state.flowCheck.sawFlow = false;
+      state.flowCheck = { sawFlow: false, thenConnection: false };
       say(state.radio, t, 'toolpush', 'radio.flowCheckStart', 'info', {}, 0);
       return true;
 
@@ -734,6 +774,11 @@ export function spent(state: TourState): number {
 /** The plan's budget minus what's spent, dollars. */
 export function budgetLeft(state: TourState): number {
   return state.plan.budget - spent(state);
+}
+
+/** The gas readout: live with a gas detector, else the mud hand's last reading. */
+export function shownGasUnits(state: TourState): number {
+  return hasKit(state.kit, 'gasDetector') ? gasUnits(state) : state.gas.shownUnits;
 }
 
 /** Gas at the shakers, units: background, creep and anything arriving. */
@@ -864,9 +909,12 @@ function drillAhead(
   // The new hole and the new pipe fill with mud (the mud hand tops up the pits).
   deepen(state.column, geometry(RIGS[well.rig], state.holeDepthFt), ft, state.mud.ppg);
   state.bit.ftDrilled += ft;
-  state.bit.lifePct = Math.max(0, state.bit.lifePct - bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft }));
-  // Drilled solids creep the mud weight up.
-  state.mud.ppg += (drill.mud.driftPpgPer1000Ft * ft) / 1000;
+  state.bit.lifePct = Math.max(
+    0,
+    state.bit.lifePct - bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft, bounceScale: bounceFactor(state.kit) }),
+  );
+  // Drilled solids creep the mud weight up (less with better shakers).
+  state.mud.ppg += (mudDriftPpgPer1000Ft(state.kit, drill.mud.driftPpgPer1000Ft) * ft) / 1000;
   // Too little flow leaves a cuttings bed behind.
   if (annularVelocityFtMin(c.gpm, RIGS[well.rig]) < drill.hole.minAnnularVelocityFtMin) {
     state.hole.cuttingsPct += (drill.hole.cuttingsDragPctPer100Ft * ft) / 100;
@@ -909,11 +957,19 @@ function arrivals(state: TourState, well: WellSpec): void {
     say(state.radio, t, 'toolpush', 'radio.leakOffStart', 'info', {}, 0);
   } else if (depth >= state.nextConnectionFt - 1e-6) {
     state.holeDepthFt = state.nextConnectionFt;
-    const rig = RIGS[well.rig];
+    const rig = rigOf(state);
     state.nextConnectionFt += rig.standFt;
-    state.mode = 'connection';
-    state.modeSecondsLeft = rig.connectionMinutes * 60;
-    say(state.radio, t, 'floorhand', 'radio.connection', 'info', {}, drill.radio.connectionCallEverySeconds);
+    if (state.assists.autoFlowCheck) {
+      // Auto flow check: the crew watches the well before every connection.
+      state.mode = 'flowCheck';
+      state.modeSecondsLeft = drill.flowCheck.minutes * 60;
+      state.flowCheck = { sawFlow: false, thenConnection: true };
+      say(state.radio, t, 'toolpush', 'radio.flowCheckStart', 'info', {}, drill.radio.connectionCallEverySeconds);
+    } else {
+      state.mode = 'connection';
+      state.modeSecondsLeft = rig.connectionMinutes * 60;
+      say(state.radio, t, 'floorhand', 'radio.connection', 'info', {}, drill.radio.connectionCallEverySeconds);
+    }
   }
 }
 
@@ -994,7 +1050,9 @@ function updateGas(state: TourState, streams: RngStreams, bitMargin: number, dt:
 
 function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
   const t = state.seconds;
-  if (state.mode === 'flowCheck' && state.live.flowOutBblMin > drill.flowCheck.flowingBblPerMin) {
+  // Flow with the pumps off (the step that starts an automatic check still
+  // has the pumps' returns in it).
+  if (state.mode === 'flowCheck' && state.live.gpm <= 0 && state.live.flowOutBblMin > drill.flowCheck.flowingBblPerMin) {
     state.flowCheck.sawFlow = true;
   }
   if (state.modeSecondsLeft <= 0) return;
@@ -1016,13 +1074,20 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
       if (margin < g.connectionGasMarginPpg) {
         const thin = 1 - clamp(margin / g.connectionGasMarginPpg, 0, 1);
         const units = g.connectionMin + (g.connectionMax - g.connectionMin) * thin * streams.gas.range(0.7, 1);
-        state.gas.parcels.push({ units, outAtBbl: state.circulatedBbl + annulusBbl(state.holeDepthFt, RIGS[getWell(state.wellId).rig]) });
+        state.gas.parcels.push({ units, outAtBbl: state.circulatedBbl + annulusBbl(state.holeDepthFt, rigOf(state)) });
       }
       break;
     }
     case 'flowCheck':
-      state.mode = 'drilling';
       say(state.radio, t, 'toolpush', state.flowCheck.sawFlow ? 'radio.flowCheckFlowing' : 'radio.flowCheckStatic', state.flowCheck.sawFlow ? 'danger' : 'info', {}, 0);
+      if (state.flowCheck.thenConnection) {
+        // An automatic flow check runs on into the connection it came before.
+        state.flowCheck.thenConnection = false;
+        state.mode = 'connection';
+        state.modeSecondsLeft = rigOf(state).connectionMinutes * 60;
+      } else {
+        state.mode = 'drilling';
+      }
       break;
     case 'trip':
       state.mode = restingMode(state, well);
@@ -1056,11 +1121,12 @@ function crewCalls(state: TourState): void {
   const live = state.live;
   const shown = state.pit.shownBbl;
   const a = drill.calls;
-  if (shown >= a.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
+  const at = callThresholds(state.assists);
+  if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
-  const gas = gasUnits(state);
-  if (gas >= a.gasUnits) say(state.radio, t, 'mudLogger', 'radio.gas', 'warn', { units: Math.round(gas) });
-  if (state.bit.lifePct <= a.bitPct && state.mode === 'drilling') say(state.radio, t, 'derrickhand', 'radio.bitWorn', 'warn', { pct: Math.round(state.bit.lifePct) });
+  const gas = shownGasUnits(state);
+  if (gas >= at.gasUnits) say(state.radio, t, 'mudLogger', 'radio.gas', 'warn', { units: Math.round(gas) });
+  if (state.bit.lifePct <= at.bitPct && state.mode === 'drilling') say(state.radio, t, 'derrickhand', 'radio.bitWorn', 'warn', { pct: Math.round(state.bit.lifePct) });
   if (live.bitBouncing) say(state.radio, t, 'floorhand', 'radio.bitBounce', 'warn');
   // The toolpush only knows the forecast (and the shoe test), so the warning comes from that.
   const toldFracMargin = live.windowFracPpg === null ? NO_MARGIN : live.windowFracPpg - live.ecdPpg;
@@ -1094,6 +1160,46 @@ function crewCalls(state: TourState): void {
     if (state.kill) state.kill.phase = 'dead';
   }
   coachKill(state, wellDead);
+}
+
+/** The kill coach's timing, tightened by the Kill coach assist. */
+function coachTuning(state: TourState): { coachEverySeconds: number; coachTolerancePsi: number } {
+  const c = killCoaching(state.assists);
+  return { coachEverySeconds: c.everySeconds, coachTolerancePsi: c.tolerancePsi };
+}
+
+/**
+ * The pit gauge. With electronic pit sensors it reads every
+ * readEverySeconds; without them the derrickhand calls the level on the
+ * radio every callMinutes, rounded to roundBbl (plan v2.1, Rig upgrades).
+ */
+function readPit(state: TourState): void {
+  if (state.seconds < state.pit.nextReadAt) return;
+  if (hasKit(state.kit, 'pvt')) {
+    state.pit.shownBbl = state.pit.gainBbl;
+    state.pit.nextReadAt = state.seconds + drill.pit.readEverySeconds;
+    return;
+  }
+  const p = upgrades.items.pvt;
+  const before = state.pit.shownBbl;
+  state.pit.shownBbl = Math.round(state.pit.gainBbl / p.roundBbl) * p.roundBbl;
+  state.pit.nextReadAt = state.seconds + p.callMinutes * 60;
+  if (state.pit.shownBbl !== 0 || before !== 0) {
+    const shown = state.pit.shownBbl;
+    const key = shown === 0 ? 'radio.pitCallSteady' : shown > 0 ? 'radio.pitCallUp' : 'radio.pitCallDown';
+    say(state.radio, state.seconds, 'derrickhand', key, 'info', { bbl: Math.abs(shown) }, 0);
+  }
+}
+
+/** The gas readout without a detector: the mud hand reads it every callMinutes. */
+function readGas(state: TourState): void {
+  if (hasKit(state.kit, 'gasDetector')) {
+    state.gas.shownUnits = gasUnits(state);
+    return;
+  }
+  if (state.seconds < state.gas.nextReadAt) return;
+  state.gas.shownUnits = Math.round(gasUnits(state));
+  state.gas.nextReadAt = state.seconds + upgrades.items.gasDetector.callMinutes * 60;
 }
 
 // ---------------------------------------------------------------------------
@@ -1177,7 +1283,7 @@ function runKill(state: TourState, pumpedBbl: number): void {
 function coachKill(state: TourState, wellDead: boolean): void {
   const kill = state.kill;
   const sheet = state.killSheet;
-  const k = wellTuning.kill;
+  const k = { ...wellTuning.kill, ...coachTuning(state) };
   const live = state.live;
   const t = state.seconds;
   // Waiting on kill mud with gas in the hole: both gauges climb as it

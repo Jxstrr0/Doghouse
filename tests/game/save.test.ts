@@ -15,6 +15,9 @@
 //                  well on a footage contract, tricone, casing at 2,800 ft
 //   v7.json        the first save with the depth log: the practice well on
 //                  turnkey, three hours in, a log point every 15 minutes
+//   v8.json        the first career save: a new career with second-hand pit
+//                  sensors, its first job-board well (esker-02) on daywork
+//                  with Early calls on, two hours in, mid-connection
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -162,6 +165,39 @@ describe('the depth log (version 7)', () => {
     const before = session.tour.log.seconds.length;
     for (let i = 0; i < 1800; i++) step(session.tour, GOOD, 1);
     expect(session.tour.log.seconds.length).toBeGreaterThan(before);
+  });
+
+  it('brings v7.json up as free play: the free-play rig, no assists, no career', () => {
+    const save = migrate(JSON.parse(fixture('v7.json')));
+    expect(save.career).toBeNull();
+    expect(save.tour.kit.map((k) => k.id)).toEqual(['pvt', 'gasDetector']);
+    expect(save.tour.assistedEver).toBe(false);
+    expect(save.tour.flowCheck.thenConnection).toBe(false);
+    expect(save.tour.gas.shownUnits).toBeGreaterThan(0);
+  });
+
+  it('loads v8.json with its career, kit and assists, and plays on', () => {
+    const save = migrate(JSON.parse(fixture('v8.json')));
+    expect(save.career).toMatchObject({ seed: 'fixture', rank: 'relief', upgrades: [{ id: 'pvt', secondHand: true }] });
+    expect(save.tour.kit).toEqual([{ id: 'pvt', secondHand: true }]);
+    expect(save.tour.assists.earlyCalls).toBe(true);
+    expect(save.well).toMatchObject({ id: 'esker-02~fixture-0-0', operator: 'redCoulee', contracts: ['daywork'] });
+    const session = sessionFromSave(save, settings());
+    // The settings hold the assists now; the Assisted mark stays.
+    expect(session.tour.assists.earlyCalls).toBe(false);
+    expect(session.tour.assistedEver).toBe(true);
+    const depth = session.tour.holeDepthFt;
+    for (let i = 0; i < 1800; i++) step(session.tour, { ...GOOD, mudTargetPpg: save.tour.mud.targetPpg }, 1);
+    expect(session.tour.holeDepthFt).toBeGreaterThan(depth);
+  });
+
+  it('refuses a save with unknown kit or a bent career', () => {
+    const kit = JSON.parse(fixture('v8.json'));
+    kit.tour.kit.push({ id: 'jetpack', secondHand: false });
+    expect(() => migrate(kit)).toThrow(SaveFormatError);
+    const career = JSON.parse(fixture('v8.json'));
+    career.career.money = 'lots';
+    expect(() => migrate(career)).toThrow(SaveFormatError);
   });
 
   it('refuses a save whose log is bent', () => {

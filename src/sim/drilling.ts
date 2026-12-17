@@ -61,11 +61,13 @@ export function bitWearPct(p: {
   wobKlb: number;
   rpm: number;
   feet: number;
+  /** Bounce damage scale: the autodriller holds the weight steady (src/sim/kit.ts). */
+  bounceScale?: number;
 }): number {
   const b = tuning.bit;
   let wear = (ROCKS[p.rock].wearPer100Ft * p.feet) / 100;
   if (p.bit === 'pdc' && p.rock === b.bounceRock && p.rpm > b.bounceRpm && p.wobKlb < b.bounceWobKlb) {
-    wear += (b.bouncePctPer10Ft * p.feet) / 10;
+    wear += ((p.bounceScale ?? 1) * b.bouncePctPer10Ft * p.feet) / 10;
   }
   return wear;
 }

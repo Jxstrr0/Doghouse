@@ -3,7 +3,8 @@
 // The speed is set by what the rig is doing (plan v2, time.json): played
 // drilling at 60x, routine connections and trips by the crew at 240x, casing
 // and cement at 1440x, played
-// connections and flow checks at 15x, shut-in at 10x. Any warning sign drops
+// connections and flow checks at 15x, shut-in at 10x (60x waiting on kill
+// mud once the pressures are read, 30x circulating a kill). Any warning sign drops
 // the crew clock, and the fast button, back to played time, so the player
 // never misses a kick at speed.
 //
@@ -12,7 +13,7 @@
 
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
-import { slowsClock } from './alarms';
+import { lamps, slowsClock } from './alarms';
 import { gasUnits, getWell, step, type Inputs, type TourState } from './tour';
 
 export type Speed = 'normal' | 'fast';
@@ -43,6 +44,10 @@ export function recentCrewCall(state: TourState): boolean {
 export function timeScale(state: TourState, speed: Speed): number {
   switch (state.mode) {
     case 'shutIn':
+      // Circulating a kill at 30x; waiting on kill mud at 60x once the
+      // pressures are read (back to 10x if the shoe is getting close).
+      if (state.live.gpm > 0) return time.killCirculation;
+      if (state.live.shutInSettled && lamps(state).shoe === 'off') return time.shutInWaiting;
       return time.shutIn;
     case 'flowCheck':
       return time.flowCheck;

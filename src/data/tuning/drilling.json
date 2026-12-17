@@ -29,11 +29,13 @@
     "flowingBblPerMin": 0.02
   },
   "shutIn": {
-    "about": "Shut in, the pressures count as settled (readable for the kill sheet) once the drillpipe pressure has changed less than settledPsiPerMin for settledSeconds of game time with the pumps off, or after maxSettleMinutes whatever they are doing. Gas migrating up keeps them creeping, which is why the limit isn't zero.",
+    "about": "Shut in, the pressures count as settled (readable for the kill sheet) once the drillpipe pressure has changed less than settledPsiPerMin for settledSeconds of game time with the pumps off, or after maxSettleMinutes whatever they are doing. Gas migrating up keeps them creeping, which is why the limit isn't zero: with more than gasInHoleBbl of gas in the hole the limit rises by migrationAllowance times the climb migration alone gives (a mud column's weight per gasMigrationFtPerHour), so the reading is taken when the build-up ends, not after migration has added to it.",
     "settledPsiPerMin": 3,
     "settledSeconds": 30,
     "deadWithinPsi": 5,
-    "maxSettleMinutes": 8
+    "maxSettleMinutes": 8,
+    "gasInHoleBbl": 0.1,
+    "migrationAllowance": 1
   },
   "hole": {
     "about": "Hole cleaning and drag. Hole and pipe sizes come from the rig (rigs.json). Annular velocity = annularVelocityFactor x Q / (Dhole^2 - Dpipe^2), ft/min; under minAnnularVelocityFtMin cuttings build a bed.",

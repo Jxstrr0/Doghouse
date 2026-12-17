@@ -209,6 +209,25 @@ export function addAtBottom(col: Column, slug: Slug): void {
 }
 
 /**
+ * Oil or water coming in while the pumps run mixes into the mud passing the
+ * bit (cut mud) instead of riding up as its own slug: the mud gets lighter
+ * by the share it took. Gas never mixes (it has to follow Boyle's law), and
+ * with nothing moving the fluid stays a slug of its own.
+ */
+export function cutAtBottom(col: Column, slug: Slug): void {
+  const bottom = col.annulus[0];
+  if (slug.bbl <= 0) return;
+  if (!bottom || bottom.fluid !== 'mud' || slug.fluid === 'gas') {
+    addAtBottom(col, slug);
+    return;
+  }
+  const bbl = bottom.bbl + slug.bbl;
+  bottom.ppg = (bottom.ppg * bottom.bbl + slug.ppg * slug.bbl) / bbl;
+  bottom.bbl = bbl;
+  normalize(col.annulus);
+}
+
+/**
  * The hole got `ft` deeper. The string grows by a joint's worth of pit mud
  * and the new hole below the bit fills with what is coming out of the bit.
  * Returns the extra volume the hole now holds, bbl (the mud hand tops the
@@ -438,23 +457,23 @@ export function normalize(slugs: Slug[]): void {
     if (last && canMerge(last, s)) out[out.length - 1] = merge(last, s);
     else out.push({ ...s });
   }
-  // Too many slugs: blend the two closest neighbours of the same fluid, or
-  // failing that, the two closest liquids of any kind (a little oil cut
-  // into water, say), labelled by whichever there is more of.
+  // Too many slugs: blend the neighbouring pair that blending changes
+  // least, by volume moved times the change in weight: a thin slice of oil
+  // or water goes into the mud around it long before two big bodies of mud
+  // (kill mud and the old mud ahead of it, say) are averaged together. Gas
+  // only blends with gas. A blend with mud in it is mud; otherwise it is
+  // labelled by whichever there is more of.
   while (out.length > tuning.column.maxSlugs) {
     let best = -1;
-    let gap = Infinity;
-    for (let pass = 0; pass < 2 && best < 0; pass++) {
-      for (let i = 0; i + 1 < out.length; i++) {
-        const a = out[i] as Slug;
-        const b = out[i + 1] as Slug;
-        const ok = pass === 0 ? a.fluid === b.fluid : a.fluid !== 'gas' && b.fluid !== 'gas';
-        if (!ok) continue;
-        const d = Math.abs(a.ppg - b.ppg);
-        if (d < gap) {
-          gap = d;
-          best = i;
-        }
+    let cost = Infinity;
+    for (let i = 0; i + 1 < out.length; i++) {
+      const a = out[i] as Slug;
+      const b = out[i + 1] as Slug;
+      if ((a.fluid === 'gas') !== (b.fluid === 'gas')) continue;
+      const c = Math.min(a.bbl, b.bbl) * Math.abs(a.ppg - b.ppg);
+      if (c < cost) {
+        cost = c;
+        best = i;
       }
     }
     if (best < 0) {
@@ -477,7 +496,10 @@ export function normalize(slugs: Slug[]): void {
     }
     const a = out[best] as Slug;
     const b = out[best + 1] as Slug;
-    const blended = merge(a.bbl >= b.bbl ? a : b, a.bbl >= b.bbl ? b : a);
+    // Mud with anything in it is still mud (cut mud): otherwise a slice of
+    // oil could take in the mud pumped past it and pass for a big kick.
+    const first = a.fluid === 'mud' ? a : b.fluid === 'mud' ? b : a.bbl >= b.bbl ? a : b;
+    const blended = merge(first, first === a ? b : a);
     out.splice(best, 2, blended);
   }
   slugs.splice(0, slugs.length, ...out);

@@ -13,6 +13,8 @@
 //                  with save codes
 //   v6.json        0.5.0.0's save (the tour carries its plan): the practice
 //                  well on a footage contract, tricone, casing at 2,800 ft
+//   v7.json        the first save with the depth log: the practice well on
+//                  turnkey, three hours in, a log point every 15 minutes
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -140,6 +142,32 @@ describe('save version 6', () => {
     const depth = session.tour.holeDepthFt;
     for (let i = 0; i < 600; i++) step(session.tour, GOOD, 1);
     expect(session.tour.holeDepthFt).toBeGreaterThan(depth);
+  });
+});
+
+describe('the depth log (version 7)', () => {
+  it('starts an older tour with an empty log that fills as it plays', () => {
+    const save = migrate(JSON.parse(fixture('v6.json')));
+    expect(save.tour.log).toEqual({ seconds: [], depthFt: [] });
+    const session = sessionFromSave(save, settings());
+    for (let i = 0; i < 1800; i++) step(session.tour, GOOD, 1);
+    expect(session.tour.log.seconds.length).toBeGreaterThan(0);
+    expect(session.tour.log.seconds.length).toBe(session.tour.log.depthFt.length);
+  });
+
+  it("loads v7.json with its log and keeps logging", () => {
+    const save = migrate(JSON.parse(fixture('v7.json')));
+    expect(save.tour.log.seconds.slice(0, 3)).toEqual([0, 900, 1800]);
+    const session = sessionFromSave(save, settings());
+    const before = session.tour.log.seconds.length;
+    for (let i = 0; i < 1800; i++) step(session.tour, GOOD, 1);
+    expect(session.tour.log.seconds.length).toBeGreaterThan(before);
+  });
+
+  it('refuses a save whose log is bent', () => {
+    const save = JSON.parse(fixture('v7.json'));
+    save.tour.log.depthFt.pop();
+    expect(() => migrate(save)).toThrow(SaveFormatError);
   });
 });
 

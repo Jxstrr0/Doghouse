@@ -1325,6 +1325,77 @@ button {
   gap: 8px;
 }
 
+/* The drilling curve: you solid in derrick yellow, par dashed in dim white. */
+.report__curve {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.report__curve .overlay__subtitle {
+  margin: 0;
+}
+
+.report__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.report__key::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-top: 3px solid var(--derrick);
+}
+
+.report__key--par::before {
+  border-top: 2px dashed var(--text-dim);
+}
+
+.report__plot {
+  display: grid;
+  gap: 2px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.report__plot svg {
+  width: 100%;
+  height: 120px;
+  overflow: visible;
+  border-left: 1px solid var(--cab-line);
+  border-top: 1px solid var(--cab-line);
+}
+
+.report__axis--bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.report__you,
+.report__par {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.report__you {
+  stroke: var(--derrick);
+  stroke-width: 3;
+}
+
+.report__par {
+  stroke: var(--text-dim);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
 /* Share sits above Drill another, which stays the big button. */
 .report__actions {
   display: grid;

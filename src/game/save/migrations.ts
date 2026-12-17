@@ -91,6 +91,18 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 6, plan } };
     },
   },
+  {
+    // 0.5.0.0: the tour logs its depth for the well report's drilling curve.
+    // A tour already under way has no history to rebuild, so its log starts
+    // empty and fills from here: the report draws only the part it saw.
+    from: 6,
+    to: 7,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v6 tour');
+      return { ...raw, tour: { ...tour, version: 7, log: { seconds: [], depthFt: [] } } };
+    },
+  },
 ];
 
 /**
@@ -145,6 +157,17 @@ function check(raw: Raw): SaveData {
   }
   for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan'] as const) {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
+  }
+  const log = tour.log;
+  if (
+    !isRecord(log) ||
+    !Array.isArray(log.seconds) ||
+    !Array.isArray(log.depthFt) ||
+    log.seconds.length !== log.depthFt.length ||
+    !log.seconds.every(isNumber) ||
+    !log.depthFt.every(isNumber)
+  ) {
+    throw new SaveFormatError('tour log');
   }
   if (!isRecord(well) || well.id !== tour.wellId || !Array.isArray(well.layers) || well.layers.length === 0) {
     throw new SaveFormatError('well');

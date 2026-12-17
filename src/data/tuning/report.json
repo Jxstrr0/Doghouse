@@ -1,0 +1,4 @@
+{
+  "about": "The well report (milestone 5). The tour logs its depth every logMinutes of game time, and once more when the well ends, for the report's drilling curve against par. A 40-hour well at 15 minutes keeps about 160 points, small enough for a save code.",
+  "logMinutes": 15
+}

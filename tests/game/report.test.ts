@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { settle } from '../../src/game/economy';
 import { buildReport, shareFileName } from '../../src/game/report';
 import type { KickRecord } from '../../src/sim/kill';
-import { createTour, getWell, type TourState } from '../../src/sim/tour';
+import { act, createTour, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { formatter } from '../../src/ui/format';
 import { reportView, type ReportView } from '../../src/ui/report';
 
@@ -197,5 +197,49 @@ describe('the report card in words', () => {
       ['Good', 'ok'],
       ['Write-up', 'danger'],
     ]);
+  });
+});
+
+describe('the drilling curve', () => {
+  const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.6, chokeOpen: 0 };
+
+  it('logs depth every 15 game minutes, and once more when the well ends', () => {
+    const s = createTour('practice', 'curve');
+    for (let i = 0; i < 2 * 3600 && s.mode !== 'lost'; i++) step(s, GOOD, 1);
+    expect(s.log.seconds.slice(0, 4)).toEqual([0, 900, 1800, 2700]);
+    expect(s.log.depthFt[0]).toBe(getWell('practice').startDepthFt);
+    for (let i = 1; i < s.log.depthFt.length; i++) expect(s.log.depthFt[i]).toBeGreaterThanOrEqual(s.log.depthFt[i - 1] ?? 0);
+    // Handed over between marks: the last point is the handover.
+    s.seconds += 100;
+    s.holeDepthFt = getWell('practice').tdFt;
+    s.mode = 'td';
+    expect(act(s, 'runCasing')).toBe(true);
+    expect(s.log.seconds[s.log.seconds.length - 1]).toBe(Math.round(s.seconds));
+    expect(s.log.depthFt[s.log.depthFt.length - 1]).toBe(getWell('practice').tdFt);
+  });
+
+  it('draws you against par, scaled to the card, with depth going down', () => {
+    const s = handedOver();
+    s.log = { seconds: [0, 3600, 7200, 20 * 3600], depthFt: [450, 900, 1500, 4800] };
+    const v = reportView(report(s), formatter('oilfield'));
+    const curve = v.curve!;
+    expect(curve.you[0]).toEqual([0, 0]);
+    expect(curve.you[curve.you.length - 1]?.[1]).toBe(1);
+    for (const [x, y] of [...curve.you, ...curve.par]) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(1);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(1);
+    }
+    expect(curve.par.length).toBeGreaterThan(5);
+    expect(curve.bottomLabel).toBe('4,800 ft');
+    expect(curve.parLabel).toBe('Par');
+    checkWords(v);
+  });
+
+  it('leaves the curve off a tour saved before the log', () => {
+    const s = handedOver();
+    s.log = { seconds: [], depthFt: [] };
+    expect(reportView(report(s), formatter('metric')).curve).toBeNull();
   });
 });

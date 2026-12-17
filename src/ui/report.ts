@@ -9,7 +9,7 @@ import { t, tDynamic } from '../data/strings';
 import type { Settlement } from '../game/economy';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { shareFileName, type WellReport } from '../game/report';
-import { el, setData, setText } from './dom';
+import { el, setData, setText, svg } from './dom';
 import { num, type Formatter } from './format';
 
 /** White normal, amber warning, red danger: the one accent per meaning. */
@@ -32,6 +32,21 @@ export interface ReportView {
   /** Hours on the well, and against par when there is one. */
   heroNote: string;
   rows: [string, string][];
+  /**
+   * The drilling curve, you against par: points scaled 0 to 1 (x is time
+   * across, y is depth down from where the tour started to TD), with labels.
+   * Null when the tour has no log yet (a save from before the log).
+   */
+  curve: {
+    title: string;
+    you: [number, number][];
+    par: [number, number][];
+    youLabel: string;
+    parLabel: string;
+    topLabel: string;
+    bottomLabel: string;
+    hoursLabel: string;
+  } | null;
   /** Four short numbers for the share card's tiles: depth, rig time, kicks, biggest gain. */
   tiles: [string, string][];
   /** The money settled under the contract: what Sundog was paid, what it paid, the profit. */
@@ -83,6 +98,7 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
     hero: hero(report, f),
     heroNote: heroNote(report),
     rows: rows(report, f),
+    curve: curveView(report, f),
     tiles: [
       [t('report.depth'), f.full(f.depth, report.depthFt)],
       [t('done.time'), t('done.hours', { hours: num(report.hours, 1) })],
@@ -150,6 +166,30 @@ function repReasons(s: Settlement): string[] {
   );
 }
 
+function curveView(report: WellReport, f: Formatter): ReportView['curve'] {
+  const log = report.log;
+  if (!log) return null;
+  const top = report.par.depthFt[0] ?? log.depthFt[0] ?? 0;
+  const span = Math.max(1, report.tdFt - top);
+  const maxHours = Math.max(log.hours[log.hours.length - 1] ?? 0, report.par.hours[report.par.hours.length - 1] ?? 0, 0.1);
+  const scale = (hours: number[], depth: number[]): [number, number][] =>
+    hours.map((h, i) => [clamp01(h / maxHours), clamp01(((depth[i] ?? top) - top) / span)]);
+  return {
+    title: t('report.curve'),
+    you: scale(log.hours, log.depthFt),
+    par: scale(report.par.hours, report.par.depthFt),
+    youLabel: t('report.curveYou'),
+    parLabel: t('report.curvePar'),
+    topLabel: f.full(f.depth, top),
+    bottomLabel: f.full(f.depth, report.tdFt),
+    hoursLabel: t('done.hours', { hours: num(maxHours, 1) }),
+  };
+}
+
+function clamp01(x: number): number {
+  return Math.min(1, Math.max(0, x));
+}
+
 function heroNote(report: WellReport): string {
   const hours = t('report.hours', { hours: num(report.hours, 1) });
   if (report.verdict === 'lost') return hours;
@@ -194,6 +234,24 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
   const heroValue = el('span', { class: 'report__hero-value' });
   const heroNoteEl = el('span', { class: 'report__hero-note' });
   const heroBox = el('p', { class: 'report__hero' }, [heroLabel, heroValue, heroNoteEl]);
+  // The drilling curve: you (solid) against par (dashed), depth growing downward.
+  const parLine = svg('polyline', { class: 'report__par', points: '', 'vector-effect': 'non-scaling-stroke' });
+  const youLine = svg('polyline', { class: 'report__you', points: '', 'vector-effect': 'non-scaling-stroke' });
+  const curveTitle = el('figcaption', { class: 'overlay__subtitle' });
+  const youKey = el('span', { class: 'report__key report__key--you' });
+  const parKey = el('span', { class: 'report__key report__key--par' });
+  const topLabel = el('span');
+  const bottomLabel = el('span');
+  const hoursLabel = el('span');
+  const curve = el('figure', { class: 'report__curve', hidden: true }, [
+    curveTitle,
+    el('div', { class: 'report__keys' }, [youKey, parKey]),
+    el('div', { class: 'report__plot' }, [
+      el('span', { class: 'report__axis report__axis--top' }, [topLabel]),
+      svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, [parLine, youLine]),
+      el('span', { class: 'report__axis report__axis--bottom' }, [bottomLabel, hoursLabel]),
+    ]),
+  ]);
   const list = el('dl', { class: 'summary' });
   const moneyTitle = el('h3', { class: 'overlay__subtitle' });
   const moneyList = el('dl', { class: 'summary report__money' });
@@ -232,6 +290,7 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
         title,
         note,
         heroBox,
+        curve,
         list,
         moneyTitle,
         moneyList,
@@ -264,6 +323,19 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
       setData(heroValue, 'level', view.hero.level);
       setText(heroNoteEl, view.heroNote);
       list.replaceChildren(...pairs(view.rows));
+
+      curve.hidden = !view.curve;
+      if (view.curve) {
+        const pts = (p: [number, number][]): string => p.map(([x, y]) => `${(x * 100).toFixed(2)},${(y * 100).toFixed(2)}`).join(' ');
+        youLine.setAttribute('points', pts(view.curve.you));
+        parLine.setAttribute('points', pts(view.curve.par));
+        setText(curveTitle, view.curve.title);
+        setText(youKey, view.curve.youLabel);
+        setText(parKey, view.curve.parLabel);
+        setText(topLabel, view.curve.topLabel);
+        setText(bottomLabel, view.curve.bottomLabel);
+        setText(hoursLabel, view.curve.hoursLabel);
+      }
 
       setText(moneyTitle, view.money.title);
       const [k, v] = view.money.total;

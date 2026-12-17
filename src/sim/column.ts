@@ -260,17 +260,25 @@ export function loseAt(col: Column, geo: Geometry, depthFt: number, bbl: number)
 
 /**
  * Gas migrating up through still mud: each gas slug swaps places with `ft`
- * worth of the liquid just above it. Gas at the top of the fluid stays put.
+ * worth of the liquid just above it. Worked from the bottom up, so a gas
+ * slug that catches the one above joins it (a stream of bubbles rises as
+ * one gas cut zone instead of a stack of thin slices). Gas at the top of the
+ * fluid stays put.
  */
 export function migrate(col: Column, geo: Geometry, ft: number): void {
   if (ft <= 0) return;
   const want = ft * geo.annulusBblPerFt;
   const a = col.annulus;
-  for (let i = a.length - 1; i >= 0; i--) {
-    if (a[i]?.fluid !== 'gas') continue;
+  let i = 0;
+  while (i < a.length) {
+    if (a[i]?.fluid !== 'gas') {
+      i++;
+      continue;
+    }
     const moved: Slug[] = [];
     let need = want;
-    for (let j = i + 1; j < a.length && need > 0; j++) {
+    let j = i + 1;
+    for (; j < a.length && need > 0; j++) {
       const above = a[j] as Slug;
       if (above.fluid === 'gas') break;
       const take = Math.min(above.bbl, need);
@@ -280,6 +288,18 @@ export function migrate(col: Column, geo: Geometry, ft: number): void {
     }
     // The liquid drops in under the gas, keeping its own order.
     a.splice(i, 0, ...moved);
+    i += moved.length;
+    // Skip emptied liquid; if the next slug up is gas, join it.
+    while (i + 1 < a.length && (a[i + 1] as Slug).bbl <= 1e-12) a.splice(i + 1, 1);
+    const next = a[i + 1];
+    if (next && next.fluid === 'gas') {
+      const gas = a[i] as Slug;
+      next.bbl += gas.bbl;
+      next.pv += gas.pv;
+      a.splice(i, 1);
+      continue; // the joined slug is now at i and still to move
+    }
+    i++;
   }
   normalize(a);
 }
@@ -418,21 +438,47 @@ export function normalize(slugs: Slug[]): void {
     if (last && canMerge(last, s)) out[out.length - 1] = merge(last, s);
     else out.push({ ...s });
   }
+  // Too many slugs: blend the two closest neighbours of the same fluid, or
+  // failing that, the two closest liquids of any kind (a little oil cut
+  // into water, say), labelled by whichever there is more of.
   while (out.length > tuning.column.maxSlugs) {
     let best = -1;
     let gap = Infinity;
-    for (let i = 0; i + 1 < out.length; i++) {
-      const a = out[i] as Slug;
-      const b = out[i + 1] as Slug;
-      if (a.fluid !== b.fluid) continue;
-      const d = Math.abs(a.ppg - b.ppg);
-      if (d < gap) {
-        gap = d;
-        best = i;
+    for (let pass = 0; pass < 2 && best < 0; pass++) {
+      for (let i = 0; i + 1 < out.length; i++) {
+        const a = out[i] as Slug;
+        const b = out[i + 1] as Slug;
+        const ok = pass === 0 ? a.fluid === b.fluid : a.fluid !== 'gas' && b.fluid !== 'gas';
+        if (!ok) continue;
+        const d = Math.abs(a.ppg - b.ppg);
+        if (d < gap) {
+          gap = d;
+          best = i;
+        }
       }
     }
-    if (best < 0) break;
-    out.splice(best, 2, merge(out[best] as Slug, out[best + 1] as Slug));
+    if (best < 0) {
+      // Only gas with thin liquid between (gas coming in while it migrates):
+      // let the thinnest liquid slice sink below the gas above it, so the
+      // two gas slugs join. Moves that liquid up by at most a few feet.
+      let k = -1;
+      let thinnest = Infinity;
+      for (let i = 0; i + 2 < out.length; i++) {
+        const mid = out[i + 1] as Slug;
+        if (out[i]?.fluid === 'gas' && mid.fluid !== 'gas' && out[i + 2]?.fluid === 'gas' && mid.bbl < thinnest) {
+          thinnest = mid.bbl;
+          k = i;
+        }
+      }
+      if (k < 0) break;
+      const [low, mid, high] = out.slice(k, k + 3) as [Slug, Slug, Slug];
+      out.splice(k, 3, mid, merge(low, high));
+      continue;
+    }
+    const a = out[best] as Slug;
+    const b = out[best + 1] as Slug;
+    const blended = merge(a.bbl >= b.bbl ? a : b, a.bbl >= b.bbl ? b : a);
+    out.splice(best, 2, blended);
   }
   slugs.splice(0, slugs.length, ...out);
 }

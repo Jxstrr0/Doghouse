@@ -236,7 +236,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     return button;
   };
   const press = (action: Action): void => {
-    act(getSession().tour, action);
+    const session = getSession();
+    if (act(session.tour, action) && action === 'shutIn') {
+      // Shutting in: the crew picks up, stops the rotary and the pumps as the
+      // BOP closes. The faders follow, so pumping again is a choice.
+      for (const id of ['wob', 'rotary', 'pumps', 'choke'] as const) {
+        session.faders[id] = 0;
+        faders.get(id)?.set(0);
+      }
+    }
     hooks.onSettings(); // saves straight away after a button
   };
   const actions = {
@@ -300,6 +308,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     ],
   );
   const doneList = el('dl', { class: 'summary' });
+  const doneTitle = el('h2', { id: 'done-title', class: 'overlay__title' }, [t('done.title')]);
+  const doneNote = el('p', { class: 'overlay__note', hidden: true });
   const again = el('button', { class: 'big-button', type: 'button' }, [t('done.again')]);
   again.addEventListener('click', () => hooks.onRestart());
   const doneOverlay = el(
@@ -307,7 +317,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-title', hidden: true },
     [
       el('div', { class: 'overlay__card' }, [
-        el('h2', { id: 'done-title', class: 'overlay__title' }, [t('done.title')]),
+        doneTitle,
+        doneNote,
         doneList,
         again,
       ]),
@@ -421,6 +432,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
       doneOverlay.hidden = !view.done;
       if (view.done && !doneShown) {
+        setText(doneTitle, view.done.title);
+        doneNote.hidden = !view.done.note;
+        setText(doneNote, view.done.note ?? '');
         doneList.replaceChildren(
           ...view.done.rows.flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]),
         );

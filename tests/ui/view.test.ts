@@ -2,7 +2,8 @@
 // through a whole tour. No unfilled {slot}, no NaN, no "undefined".
 
 import { describe, expect, it } from 'vitest';
-import { act, createTour, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { createColumn } from '../../src/sim/column';
+import { act, createTour, geometryOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import type { Units } from '../../src/ui/format';
 import { GAUGES, cabView, type CabView } from '../../src/ui/view';
 
@@ -63,8 +64,8 @@ describe('the cab view', () => {
       }
       // Shut in once on the way down, to cover the shut-in helper lines.
       if (!shutInDone && s.holeDepthFt > 2000 && s.mode === 'drilling') {
-        act(s, 'shutIn');
-        for (let i = 0; i < 300; i++) step(s, GOOD, 1);
+        act(s, 'shutIn'); // the crew stops the pumps as it closes
+        for (let i = 0; i < 300; i++) step(s, { ...GOOD, gpm: 0 }, 1);
         for (const v of views(s, 'oilfield')) checkWords(v, 'shut in');
         expect(cabView(s, 'oilfield', GOOD, 'ecd').helper).toMatch(/^Shut in/);
         act(s, 'openUp');
@@ -84,6 +85,7 @@ describe('the cab view', () => {
     s.holeDepthFt = 4700; // in the pay sand, pore 11.3 ppg
     s.mud.ppg = 10.2;
     s.mud.targetPpg = 10.2;
+    s.column = createColumn(geometryOf(s), 10.2);
     step(s, { ...GOOD, gpm: 0 }, 1);
     expect(cabView(s, 'oilfield', GOOD, 'ecd').helper).toContain('under the pore pressure');
   });

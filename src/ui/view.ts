@@ -73,7 +73,8 @@ export interface CabView {
   helper: string;
   faders: Record<'wob' | 'rotary' | 'pumps' | 'mud' | 'choke', FaderView>;
   actions: Record<'flowCheck' | 'shutIn' | 'casing' | 'bitTrip', ActionView>;
-  done: null | { rows: [string, string][] };
+  /** The end-of-well card: handed over, or lost in a blowout. */
+  done: null | { title: string; note: string | null; rows: [string, string][] };
   /** Labels for the Hole view, in the player's units. */
   hole: { bit: string; ecd: string; shoe: string; pore: string; frac: string };
 }
@@ -158,7 +159,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     helper: helperLine(state, f, gauges, selected, pore, frac),
     faders: faderViews(state, f, faders),
     actions: actionViews(state, well.tdFt),
-    done: state.mode === 'done' ? doneRows(state, f) : null,
+    done: state.mode === 'done' || state.mode === 'lost' ? doneRows(state, f) : null,
     hole: holeLabels(state, f),
   };
 }
@@ -318,20 +319,24 @@ function actionViews(state: TourState, tdFt: number): CabView['actions'] {
     shutIn:
       m === 'shutIn'
         ? { label: t('action.openUp'), enabled: true, hold: true }
-        : { label: t('action.shutIn'), enabled: m !== 'done', hold: true },
+        : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
     casing: { label: atTd ? t('action.runCasing') : t('action.casing'), enabled: m === 'td', hold: false },
     bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td', hold: true },
   };
 }
 
-function doneRows(state: TourState, f: Formatter): { rows: [string, string][] } {
+function doneRows(state: TourState, f: Formatter): NonNullable<CabView['done']> {
   const well = getWell(state.wellId);
+  const lost = state.lost;
   return {
+    title: lost ? t('done.lostTitle') : t('done.title'),
+    note: lost ? tDynamic(`done.lost.${lost.reason}`) : null,
     rows: [
       [t('done.time'), t('done.hours', { hours: num(state.seconds / 3600, 1) })],
       [t('done.spent'), f.money(spent(state))],
       [t('done.left'), f.money(well.budget - spent(state))],
       [t('done.maxGain'), f.full(f.volume, state.stats.maxGainBbl)],
+      [t('done.maxCasing'), f.full(f.pressure, state.stats.maxCasingPsi)],
       [t('done.shutIns'), num(state.stats.shutIns)],
       [t('done.bits'), num(state.bit.count)],
     ],

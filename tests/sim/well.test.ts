@@ -77,10 +77,11 @@ describe('kicks and losses', () => {
     expect(influxBblPerMin(0.004, 0, 100)).toBe(0);
   });
 
-  it('loses mud only over the fracture pressure, up to a total loss', () => {
-    expect(lossBblPerMin(-10)).toBe(0);
-    expect(lossBblPerMin(100)).toBeCloseTo(0.2, 10);
-    expect(lossBblPerMin(1_000_000)).toBe(20);
+  it('loses mud only over the fracture pressure: c x psi over x weak ft / 1000', () => {
+    expect(lossBblPerMin(0.01, -10, 100)).toBe(0);
+    expect(lossBblPerMin(0.01, 100, 50)).toBeCloseTo(0.05, 10);
+    // The weak zone counts at most 100 ft, however much rock is open.
+    expect(lossBblPerMin(0.01, 100, 1000)).toBeCloseTo(0.1, 10);
   });
 
   it('kill mud weight is MW + SIDPP / (0.052 x TVD)', () => {
@@ -93,10 +94,10 @@ describe('reading the open hole', () => {
   // A small test well: surface casing to 1,000 ft, then shale, a sand and a
   // slightly overpressured dolomite.
   const layers: Layer[] = [
-    { topFt: 0, baseFt: 1000, porePpg: 8.6, fracPpg: 13.0, permeable: true, cPerm: 0.002 },
-    { topFt: 1000, baseFt: 3000, porePpg: 9.0, fracPpg: 14.0, permeable: false, cPerm: 0 },
-    { topFt: 3000, baseFt: 3200, porePpg: 11.0, fracPpg: 13.5, permeable: true, cPerm: 0.001 },
-    { topFt: 3200, baseFt: 6000, porePpg: 11.6, fracPpg: 12.5, permeable: true, cPerm: 0.004 },
+    { topFt: 0, baseFt: 1000, porePpg: 8.6, fracPpg: 13.0, permeable: true, cPerm: 0.002, cLoss: 0.004 },
+    { topFt: 1000, baseFt: 3000, porePpg: 9.0, fracPpg: 14.0, permeable: false, cPerm: 0, cLoss: 0.002 },
+    { topFt: 3000, baseFt: 3200, porePpg: 11.0, fracPpg: 13.5, permeable: true, cPerm: 0.001, cLoss: 0.004 },
+    { topFt: 3200, baseFt: 6000, porePpg: 11.6, fracPpg: 12.5, permeable: true, cPerm: 0.004, cLoss: 0.002 },
   ];
 
   it('skips rock behind casing and below the bit', () => {
@@ -119,14 +120,15 @@ describe('reading the open hole', () => {
 
   it('loses mud at the weakest layer when the pressure is too high', () => {
     const r = readOpenHole(layers, 1000, 4500, 12.7);
-    // (12.7 - 12.5) x 0.052 x 4,500 = 46.8 psi over; 0.002 bbl/min per psi.
-    expect(r.lossBblPerMin).toBeCloseTo(0.0936, 6);
+    // (12.7 - 12.5) x 0.052 x 4,500 = 46.8 psi over at the base;
+    // 0.002 x 46.8 x 100 weak ft / 1000.
+    expect(r.lossBblPerMin).toBeCloseTo(0.00936, 6);
     expect(r.fracMarginPpg).toBeCloseTo(-0.2, 10);
   });
 
   it('flags differential sticking only when still, overbalanced and permeable', () => {
     const depleted: Layer[] = [
-      { topFt: 2000, baseFt: 5000, porePpg: 5.0, fracPpg: 14, permeable: true, cPerm: 0.001 },
+      { topFt: 2000, baseFt: 5000, porePpg: 5.0, fracPpg: 14, permeable: true, cPerm: 0.001, cLoss: 0.004 },
     ];
     // (12 - 5) x 0.052 x 5,000 = 1,820 psi overbalance.
     const r = readOpenHole(depleted, 2000, 5000, 12);
@@ -135,6 +137,19 @@ describe('reading the open hole', () => {
 
     const tight = readOpenHole([{ ...depleted[0]!, permeable: false, cPerm: 0 }], 2000, 5000, 12);
     expect(differentialStickingRisk(tight, 3)).toBe(false);
+  });
+
+  it('reads a pressure that changes with depth: surface pressure counts most at the shoe', () => {
+    // 11.3 ppg mud with 400 psi held at the surface.
+    const psiAt = (ft: number): number => 400 + hydrostaticPsi(11.3, ft);
+    const r = readOpenHole(layers, 1000, 4500, psiAt);
+    // At the 1,000 ft shoe that is 11.3 + 400 / 52 = 19 ppg: well over 14.
+    const shale = r.layers[0]!;
+    expect(shale.lossDepthFt).toBe(1000);
+    expect(shale.overFracPsi).toBeCloseTo(400 + hydrostaticPsi(11.3 - 14, 1000), 6);
+    expect(r.lossBblPerMin).toBeGreaterThan(0);
+    // And it holds the dolomite: no influx.
+    expect(r.influxBblPerMin).toBe(0);
   });
 });
 

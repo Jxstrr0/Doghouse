@@ -4,8 +4,7 @@
 
 import tuning from '../data/tuning/drilling.json';
 import { ROCKS, type BitType, type RockType } from './data';
-import wellTuning from '../data/tuning/well.json';
-import { annulusCapacityBblPerFt, standpipePsi } from './well';
+import { annulusCapacityBblPerFt } from './well';
 
 /**
  * Drilling rate in ft/hr (the plan's simplified model, tuned so Kick's
@@ -81,17 +80,6 @@ export function isBitBouncing(p: { rock: RockType; bit: BitType; wobKlb: number;
 export interface HoleGeometry {
   holeIn: number;
   pipeOdIn: number;
-}
-
-/**
- * Standpipe pressure, psi: string + bit + annulus friction (plan v2, see
- * standpipePsi). Light kick fluid in the annulus lowers it a little, one of
- * the slower kick signs.
- */
-export function sppPsi(p: { mudPpg: number; gpm: number; mdFt: number; kickBblInHole: number }): number {
-  if (p.gpm <= 0) return 0;
-  const spp = standpipePsi(p.mudPpg, p.gpm, p.mdFt);
-  return Math.max(0, spp - wellTuning.standpipe.kickPsiPerBbl * p.kickBblInHole);
 }
 
 /**

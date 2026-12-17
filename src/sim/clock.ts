@@ -28,7 +28,7 @@ export function warningSign(state: TourState): boolean {
     slowsClock(state) ||
     state.pit.shownBbl >= c.pitGainBbl ||
     gas >= c.gasUnits ||
-    (pumpsOff && state.live.influxBblMin > calls.flowCheck.flowingBblPerMin)
+    (pumpsOff && state.live.flowOutBblMin > calls.flowCheck.flowingBblPerMin)
   );
 }
 

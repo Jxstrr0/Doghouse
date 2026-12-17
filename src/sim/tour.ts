@@ -6,10 +6,10 @@
 // fader settings; `act` presses a button. Screens read `state.live` and never
 // change the state themselves.
 //
-// Milestone 1 scope: drilling, connections, bit wear, the mud window, kicks
-// and losses from the pressure model, gas, a simple shut-in, flow checks, bit
-// trips and TD. The full kill (fluid column, kill sheet, choke schedule) is
-// milestone 2.
+// What is in the hole is plan v2's fluid column (column.ts): mud, kill mud
+// and kick fluid moving down the string and up the annulus. Pressures,
+// kicks, losses, the pit and the shut-in all come from it. Shut in, the well
+// is closed and fluid only leaves through the choke.
 //
 // Pure: no DOM, no clock, no Math.random.
 
@@ -22,10 +22,35 @@ import {
   layerAt,
   toPressureLayer,
   type BitType,
+  type FormationFluid,
   type RegionSpec,
+  type RigSpec,
   type RockType,
   type WellSpec,
 } from './data';
+import {
+  addAtBottom,
+  annulusLayout,
+  annulusPsiAt,
+  averagePpg,
+  createColumn,
+  deepen,
+  expandGas,
+  fluidLevelFt,
+  gasBbl,
+  influx as influxSlug,
+  kickFluidBbl,
+  loseAt,
+  migrate,
+  overflowTop,
+  pump,
+  solveClosedWell,
+  stringHydrostaticPsi,
+  takeTop,
+  type Column,
+  type Geometry,
+  type Slug,
+} from './column';
 import {
   annularVelocityFtMin,
   annulusBbl,
@@ -33,18 +58,21 @@ import {
   clamp,
   isBitBouncing,
   ropFtPerHr,
-  sppPsi,
   temperatureF,
 } from './drilling';
 import { createRadio, say, type RadioLog } from './radio';
 import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
 import {
+  annularLossPsi,
   annulusCapacityBblPerFt,
+  bitLossPsi,
+  chokeGpm,
   differentialStickingRisk,
-  ecdPpg,
   killMudPpg,
   maaspPsi,
+  pipeCapacityBblPerFt,
   readOpenHole,
+  stringLossPsi,
   type Layer,
 } from './well';
 
@@ -56,7 +84,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 2; // 2: live casing pressure and MAASP (plan v2 lamps)
+export const TOUR_STATE_VERSION = 3; // 3: the fluid column (plan v2)
 
 /** What the rig is doing. */
 export type Mode =
@@ -66,7 +94,11 @@ export type Mode =
   | 'shutIn' // BOP closed
   | 'trip' // pulling out for a new bit and running back in
   | 'td' // at total depth, waiting to run casing
-  | 'done'; // casing run, well handed over
+  | 'done' // casing run, well handed over
+  | 'lost'; // a blowout: the crew is off the rig and the well is gone
+
+/** How a well was lost. */
+export type LostReason = 'bop' | 'openFlow' | 'underground';
 
 /** The driller's fader settings, in real units. */
 export interface Inputs {
@@ -80,13 +112,6 @@ export interface Inputs {
 
 /** A button on the action bar. */
 export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing';
-
-/** A pocket of kick fluid in the annulus, on its way up. */
-interface KickParcel {
-  bbl: number;
-  /** Circulated volume (bbl) at which it reaches the surface. */
-  outAtBbl: number;
-}
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -104,16 +129,29 @@ export interface Live {
   ecdPpg: number;
   /** Pressure in the hole as a ppg equivalent, including choke back-pressure. */
   wellborePpg: number;
+  /** The drillpipe gauge, psi (pump pressure, or SIDPP shut in). Lags choke moves a little. */
   sppPsi: number;
+  /** Bottomhole pressure, psi. */
+  bhpPsi: number;
   influxBblMin: number;
   lossBblMin: number;
+  /** What is coming out of the well at the surface, bbl/min (flowline, or the choke shut in). */
+  flowOutBblMin: number;
   /** Returns compared with pump rate, percent (100 = even). */
   returnsPct: number;
+  /** Kick fluid (gas, oil, water) in the annulus, bbl. */
+  kickInHoleBbl: number;
+  /** Gas in the annulus at its present size, bbl. */
+  gasInHoleBbl: number;
+  /** Depth of the mud level in the annulus, ft (0 when full). */
+  fluidLevelFt: number;
+  /** Average mud weight in the annulus, ppg (the mud out, as against the pit's mud in). */
+  annulusPpg: number;
   /** Gap between the hole pressure and the weakest fracture pressure, ppg. */
   fracMarginPpg: number;
   /** Gap between the hole pressure and the highest open pore pressure, ppg. */
   poreMarginPpg: number;
-  /** Mud weight minus the highest open pore pressure, ppg (the pumps-off margin). */
+  /** Annulus mud weight minus the highest open pore pressure, ppg (the pumps-off margin). */
   staticMarginPpg: number;
   temperatureF: number;
   dragPct: number;
@@ -151,17 +189,30 @@ export interface TourState {
   warnedLayer: number;
 
   bit: { type: BitType; lifePct: number; ftDrilled: number; count: number };
+  /** The mud in the pits (what the pumps take) and what the hopper is mixing it toward. */
   mud: { ppg: number; targetPpg: number };
   hole: { cuttingsPct: number; swellPct: number };
 
-  /** Everything the pit has gained or lost, bbl. */
-  pit: { influxBbl: number; lossBbl: number; flaredBbl: number; shownBbl: number; nextReadAt: number };
-  kicks: KickParcel[];
+  /** What is in the hole: the string and the annulus, slug by slug. */
+  column: Column;
+  /** Pressure held at the surface with the BOP shut (the casing gauge), psi. */
+  surfacePsi: number;
+  /** The drillpipe gauge as it reads, psi (follows the true pressure a little late). */
+  dpPsi: number;
+
+  /**
+   * The pit, bbl. gainBbl is the true gain (+) or loss (-) since the tour
+   * started; shownBbl is what the gauge last read. The rest are totals.
+   */
+  pit: { gainBbl: number; shownBbl: number; nextReadAt: number; influxBbl: number; lossBbl: number; ventedBbl: number };
   gas: { backgroundUnits: number; arrivedUnits: number; parcels: GasParcel[]; nextWanderAt: number };
-  /** Total mud pumped round the hole this tour, bbl. Moves kicks and gas up. */
+  /** Total mud pumped this tour, bbl (times connection gas). */
   circulatedBbl: number;
 
-  shutIn: { backPsi: number; announced: boolean };
+  shutIn: { announced: boolean; settledSeconds: number; lastDpPsi: number; stillSeconds: number };
+  /** Mud gone into broken-down rock while the well kicks, bbl (an underground blowout builds). */
+  undergroundBbl: number;
+  lost: null | { reason: LostReason; atSeconds: number };
   flowCheck: { sawFlow: boolean };
   /** Seconds the pipe has sat without turning. */
   stillSeconds: number;
@@ -169,7 +220,7 @@ export interface TourState {
   ropAvgFtHr: number;
 
   money: { rig: number; bits: number; mud: number };
-  stats: { maxGainBbl: number; shutIns: number; tdAtSeconds: number | null };
+  stats: { maxGainBbl: number; shutIns: number; tdAtSeconds: number | null; maxCasingPsi: number };
 
   radio: RadioLog;
   live: Live;
@@ -196,8 +247,10 @@ export function createTour(wellId: string, seed: string): TourState {
     bit: { type: well.bit, lifePct: 100, ftDrilled: 0, count: 1 },
     mud: { ppg: well.startMudPpg, targetPpg: well.startMudPpg },
     hole: { cuttingsPct: 0, swellPct: 0 },
-    pit: { influxBbl: 0, lossBbl: 0, flaredBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds },
-    kicks: [],
+    column: createColumn(geometry(rig, well.startDepthFt), well.startMudPpg),
+    surfacePsi: 0,
+    dpPsi: 0,
+    pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0 },
     gas: {
       backgroundUnits: streams.gas.range(g.backgroundMin, g.backgroundMax),
       arrivedUnits: 0,
@@ -205,12 +258,14 @@ export function createTour(wellId: string, seed: string): TourState {
       nextWanderAt: 60,
     },
     circulatedBbl: 0,
-    shutIn: { backPsi: 0, announced: false },
+    shutIn: { announced: false, settledSeconds: 0, lastDpPsi: 0, stillSeconds: 0 },
+    undergroundBbl: 0,
+    lost: null,
     flowCheck: { sawFlow: false },
     stillSeconds: 0,
     ropAvgFtHr: 0,
     money: { rig: 0, bits: drill.bit.price[well.bit], mud: 0 },
-    stats: { maxGainBbl: 0, shutIns: 0, tdAtSeconds: null },
+    stats: { maxGainBbl: 0, shutIns: 0, tdAtSeconds: null, maxCasingPsi: 0 },
     radio: createRadio(),
     live: emptyLive(well),
   };
@@ -228,7 +283,7 @@ export function createTour(wellId: string, seed: string): TourState {
 
 /** Moves the tour forward by `dtSeconds` of game time (1 or less per call). */
 export function step(state: TourState, inputs: Inputs, dtSeconds: number): void {
-  if (dtSeconds <= 0 || state.mode === 'done') return;
+  if (dtSeconds <= 0 || state.mode === 'done' || state.mode === 'lost') return;
   const well = getWell(state.wellId);
   const rig = RIGS[well.rig];
   const streams = loadStreams(state.rng);
@@ -242,7 +297,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   let wob = clamp(inputs.wobKlb, rig.wobKlb[0], rig.wobKlb[1]);
   let rpm = clamp(inputs.rpm, rig.rpm[0], rig.rpm[1]);
   let gpm = clamp(inputs.gpm, rig.gpm[0], rig.gpm[1]);
-  if (state.mode === 'shutIn') {
+  const shut = state.mode === 'shutIn';
+  if (shut) {
     // Off bottom, not turning; the pumps may still circulate through the choke.
     wob = 0;
     rpm = 0;
@@ -252,38 +308,73 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     gpm = 0;
   }
 
-  // 2. Mud: the mud hand mixes toward the target while it's circulating.
-  if (gpm > 0) mixMud(state, target, rig.pumps, minutes);
+  // 2. The hopper mixes the pits toward the mud fader's weight.
+  mixMud(state, target, rig.pumps, minutes);
 
-  // 3. Pressure in the hole.
+  // 3. The pumps push pit mud down the string; the same comes out of the bit.
   const depth = state.holeDepthFt;
-  const layers = openLayers(well);
-  const ecd = ecdPpg(state.mud.ppg, gpm, depth, depth);
-  const shutInfo = updateShutIn(state, inputs, layers, well, ecd, dt);
-  const wellbore = ecd + shutInfo.backPpg;
-  const hole = readOpenHole(layers, well.shoeFt, depth, wellbore);
+  const geo = geometry(rig, depth);
+  const col = state.column;
+  const pumpedBbl = (gpm / 42) * minutes;
+  pump(col, pumpedBbl, state.mud.ppg);
+  state.circulatedBbl += pumpedBbl;
 
-  // 4. Kicks and losses move mud in and out of the hole.
+  // 4. With the pumps off, gas slips up through the mud by itself.
+  if (gpm <= 0) migrate(col, geo, (wellTuning.column.gasMigrationFtPerHour * dt) / 3600);
+
+  // 5. The surface: shut in, fluid only leaves through the choke and the
+  // closed well squeezes up; open, whatever no longer fits flows out.
+  const friction = annularLossPsi(averagePpg(col.annulus), gpm, depth);
+  let out: Slug[];
+  let surfacePsi = 0;
+  if (shut) {
+    const choke = clamp(inputs.chokeOpen, 0, 1);
+    const r = solveClosedWell(col, geo, friction, (psi, ppg) => (chokeGpm(psi, ppg, choke) / 42) * minutes);
+    surfacePsi = r.surfacePsi;
+    out = takeTop(col, r.outBbl);
+    expandGas(col, geo, surfacePsi, friction);
+  } else {
+    expandGas(col, geo, 0, friction);
+    out = overflowTop(col, geo);
+  }
+  state.surfacePsi = surfacePsi;
+  const outBbl = takeReturns(state, out, pumpedBbl);
+
+  // 6. Pressure down the hole, and how each open layer takes it.
+  const layout = annulusLayout(col, geo);
+  const psiAt = (ft: number): number => annulusPsiAt(layout, ft, surfacePsi, friction, depth);
+  const bhp = psiAt(depth);
+  const layers = openLayers(well);
+  const hole = readOpenHole(layers, well.shoeFt, depth, psiAt);
+
+  // 7. Kicks come in at the bottom, as one slug of whichever fluid most of
+  // it is (so two zones kicking at once don't make a stack of thin slugs);
+  // losses leave at the weak point.
   const influxBbl = hole.influxBblPerMin * minutes;
   if (influxBbl > 0) {
+    const byFluid: Record<FormationFluid, number> = { gas: 0, oil: 0, water: 0 };
+    for (const r of hole.layers) byFluid[fluidOf(well, layers, r.layer)] += r.influxBblPerMin;
+    const main = (Object.keys(byFluid) as FormationFluid[]).reduce((a, b) => (byFluid[b] > byFluid[a] ? b : a));
+    addAtBottom(col, influxSlug(main, influxBbl, bhp));
     state.pit.influxBbl += influxBbl;
-    addKick(state, influxBbl, depth);
   }
-  const lossBbl = hole.lossBblPerMin * minutes;
-  if (lossBbl > 0) {
-    state.pit.lossBbl += lossBbl;
-    state.money.mud += lossBbl * drill.mud.dollarsPerBbl;
+  for (const r of hole.layers) {
+    if (r.lossBblPerMin > 0) {
+      const lost = loseAt(col, geo, r.lossDepthFt, r.lossBblPerMin * minutes);
+      state.pit.lossBbl += lost;
+      state.money.mud += lost * drill.mud.dollarsPerBbl;
+    }
   }
+  // Mud pouring into broken rock while the well kicks below it: an
+  // underground blowout building.
+  if (hole.lossBblPerMin > 0 && hole.influxBblPerMin > 0) state.undergroundBbl += hole.lossBblPerMin * minutes;
 
-  // 5. Circulation carries kick fluid and gas up the annulus.
-  circulate(state, gpm, minutes);
-
-  // 6. Drilling.
+  // 8. Drilling.
   const rock = layerAt(well, depth).rock;
   let rop = 0;
   if (state.mode === 'drilling' && gpm >= drill.rop.minGpmToDrill) {
     const layer = layerAt(well, depth);
-    const overPsi = (wellbore - layer.porePpg) * wellTuning.psiPerFtPerPpg * depth;
+    const overPsi = bhp - layer.porePpg * wellTuning.psiPerFtPerPpg * depth;
     rop = ropFtPerHr({
       rock,
       bit: state.bit.type,
@@ -297,63 +388,85 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   }
   updateRopAverage(state, rop, dt);
 
-  // 7. Hole condition: shale swells in water-based mud; good flow cleans.
+  // 9. Hole condition: shale swells in water-based mud; good flow cleans.
   updateHole(state, well, gpm, rpm, minutes);
   state.stillSeconds = rpm > 0 ? 0 : state.stillSeconds + dt;
 
-  // 8. Gas at the shakers.
+  // 10. Gas at the shakers.
   updateGas(state, streams, dt);
 
-  // 9. The pit gauge reads every 30 s (no electronic sensors yet).
-  const trueGain = pitGain(state);
-  state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, trueGain);
+  // 11. The pit gauge reads every 30 s (no electronic sensors yet).
+  state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);
   if (state.seconds >= state.pit.nextReadAt) {
-    state.pit.shownBbl = trueGain;
+    state.pit.shownBbl = state.pit.gainBbl;
     state.pit.nextReadAt = state.seconds + drill.pit.readEverySeconds;
   }
 
-  // 10. Money: the rig's day rate runs every second.
+  // 12. Money: the rig's day rate runs every second.
   state.money.rig += (rig.dayRate / 86400) * dt;
 
-  // 11. Readings for the screens.
+  // 13. The drillpipe gauge: pump pressure while pumping (friction in the
+  // string and across the bit, plus whatever the annulus side holds), the
+  // shut-in drillpipe pressure with the pumps off. A choke move reaches it
+  // about a second per 1,000 ft late.
+  const stringPpg = averagePpg(col.string);
+  const bitPpg = col.string[col.string.length - 1]?.ppg ?? stringPpg;
+  const dpTrue = Math.max(
+    0,
+    bhp - stringHydrostaticPsi(col, geo) + stringLossPsi(stringPpg, gpm, depth) + bitLossPsi(bitPpg, gpm),
+  );
+  const lag = Math.max(1e-6, (depth / 1000) * wellTuning.standpipe.lagSecondsPer1000Ft);
+  state.dpPsi += (dpTrue - state.dpPsi) * Math.min(1, dt / lag);
+  const settled = updateSettling(state, gpm, dt);
+
+  // 14. Readings for the screens.
   const flowInBblMin = gpm / 42;
-  const kickInHole = state.kicks.reduce((s, k) => s + k.bbl, 0);
+  const flowOutBblMin = outBbl / minutes;
   const openPermeable = layers.filter((l) => l.permeable && l.topFt < depth && l.baseFt > well.shoeFt);
   const maxPore = openPermeable.reduce((m, l) => Math.max(m, l.porePpg), 0);
+  const annulusPpg = averagePpg(col.annulus);
+  const toPpg = wellTuning.psiPerFtPerPpg * depth;
+  const sidpp = shut ? state.dpPsi : 0;
+  const casingPsi = shut ? surfacePsi : 0;
+  state.stats.maxCasingPsi = Math.max(state.stats.maxCasingPsi, casingPsi);
   state.live = {
     wobKlb: wob,
     rpm,
     gpm,
     ropFtHr: rop,
-    ecdPpg: ecd,
-    wellborePpg: wellbore,
-    sppPsi: sppPsi({ mudPpg: state.mud.ppg, gpm, mdFt: depth, kickBblInHole: kickInHole }) + shutInfo.backPsi,
+    ecdPpg: (bhp - surfacePsi) / toPpg,
+    wellborePpg: bhp / toPpg,
+    sppPsi: state.dpPsi,
+    bhpPsi: bhp,
     influxBblMin: hole.influxBblPerMin,
     lossBblMin: hole.lossBblPerMin,
-    returnsPct:
-      flowInBblMin > 0
-        ? (100 * (flowInBblMin + hole.influxBblPerMin - hole.lossBblPerMin)) / flowInBblMin
-        : 0,
+    flowOutBblMin,
+    returnsPct: flowInBblMin > 0 ? (100 * flowOutBblMin) / flowInBblMin : 0,
+    kickInHoleBbl: kickFluidBbl(col),
+    gasInHoleBbl: gasBbl(col),
+    fluidLevelFt: fluidLevelFt(col, geo),
+    annulusPpg,
     fracMarginPpg: margin(hole.fracMarginPpg),
-    poreMarginPpg: openPermeable.length ? wellbore - maxPore : NO_MARGIN,
-    staticMarginPpg: openPermeable.length ? state.mud.ppg - maxPore : NO_MARGIN,
+    poreMarginPpg: openPermeable.length ? margin(hole.poreMarginPpg) : NO_MARGIN,
+    staticMarginPpg: openPermeable.length ? annulusPpg - maxPore : NO_MARGIN,
     temperatureF: temperatureF(depth, regionOf(well).tempGradientPer100Ft),
     dragPct: dragPct(state),
     rock,
     bitBouncing: rop > 0 && isBitBouncing({ rock, bit: state.bit.type, wobKlb: wob, rpm }),
     stickingRisk: differentialStickingRisk(hole, state.stillSeconds / 60),
-    sidppPsi: shutInfo.sidpp,
-    sicpPsi: shutInfo.sicp,
-    shutInSettled: shutInfo.settled,
-    killMudPpg: shutInfo.settled ? killMudPpg(state.mud.ppg, shutInfo.sidpp, depth) : state.mud.ppg,
-    casingPsi: Math.max(0, shutInfo.sicp),
-    maaspPsi: shoeMaaspPsi(well, state.mud.ppg),
+    sidppPsi: sidpp,
+    sicpPsi: casingPsi,
+    shutInSettled: settled,
+    killMudPpg: settled ? killMudPpg(stringPpg, sidpp, depth) : state.mud.ppg,
+    casingPsi,
+    maaspPsi: shoeMaaspPsi(well, stringPpg),
   };
 
-  // 12. Timed modes run out.
+  // 15. Timed modes run out; a blowout ends the well.
   tickMode(state, well, streams);
+  checkBlowout(state, rig.bopPsi);
 
-  // 13. The crew speaks up when something changes.
+  // 16. The crew speaks up when something changes.
   crewCalls(state);
 
   state.rng = saveStreams(streams);
@@ -373,19 +486,20 @@ export function act(state: TourState, action: Action): boolean {
       return true;
 
     case 'shutIn':
-      if (state.mode === 'shutIn' || state.mode === 'done') return false;
+      if (state.mode === 'shutIn' || state.mode === 'done' || state.mode === 'lost') return false;
       state.mode = 'shutIn';
       state.modeSecondsLeft = 0;
-      state.shutIn = { backPsi: 0, announced: false };
+      state.shutIn = { announced: false, settledSeconds: 0, lastDpPsi: state.dpPsi, stillSeconds: 0 };
       state.stats.shutIns += 1;
       say(state.radio, t, 'floorhand', 'radio.shutIn', 'warn', {}, 0);
       return true;
 
     case 'openUp': {
       if (state.mode !== 'shutIn') return false;
-      const stillLive = state.live.sidppPsi > drill.shutIn.settledWithinPsi;
+      const dead = drill.shutIn.deadWithinPsi;
+      const stillLive = state.live.sidppPsi > dead || state.live.casingPsi > dead;
       state.mode = state.holeDepthFt >= well.tdFt ? 'td' : 'drilling';
-      state.shutIn = { backPsi: 0, announced: false };
+      state.shutIn = { announced: false, settledSeconds: 0, lastDpPsi: state.dpPsi, stillSeconds: 0 };
       say(state.radio, t, 'toolpush', stillLive ? 'radio.openUpLive' : 'radio.openUpDead', stillLive ? 'danger' : 'info', {}, 0);
       return true;
     }
@@ -417,7 +531,12 @@ export function budgetLeft(state: TourState): number {
 
 /** Pit gain (+) or loss (-) right now, bbl, before the gauge's delay. */
 export function pitGain(state: TourState): number {
-  return state.pit.influxBbl - state.pit.lossBbl - state.pit.flaredBbl;
+  return state.pit.gainBbl;
+}
+
+/** The hole's shape at the bit's depth, from the rig's pipe and hole sizes. */
+export function geometryOf(state: TourState): Geometry {
+  return geometry(RIGS[getWell(state.wellId).rig], state.holeDepthFt);
 }
 
 /** Hole condition, 0 to 100. */
@@ -440,6 +559,7 @@ export function getWell(id: string): WellSpec {
 // ---------------------------------------------------------------------------
 // The pieces of a step.
 
+/** The hopper: the pits move toward the target weight, about 0.1 ppg per 10 minutes per pump. */
 function mixMud(state: TourState, target: number, pumps: number, minutes: number): void {
   const rate = (drill.mud.mixPpgPer10Min * pumps * minutes) / 10;
   const before = state.mud.ppg;
@@ -450,63 +570,61 @@ function mixMud(state: TourState, target: number, pumps: number, minutes: number
 }
 
 /**
- * Shut-in: with the BOP closed the well pressures up until the hole pressure
- * matches the kick zone's pore pressure. The back-pressure builds over about
- * two minutes; opening the choke bleeds it off and lets the kick flow again.
+ * What came out at the surface this step: liquid goes back to the pits
+ * (the gain is what came out less what was pumped), gas leaves through the
+ * shakers or the flare and shows as gas units. Returns the bbl that came out.
  */
-function updateShutIn(
-  state: TourState,
-  inputs: Inputs,
-  layers: Layer[],
-  well: WellSpec,
-  ecd: number,
-  dt: number,
-): { backPsi: number; backPpg: number; sidpp: number; sicp: number; settled: boolean } {
-  const none = { backPsi: 0, backPpg: 0, sidpp: 0, sicp: 0, settled: false };
-  if (state.mode !== 'shutIn') return none;
-  const depth = state.holeDepthFt;
-  const open = readOpenHole(layers, well.shoeFt, depth, ecd);
-  // The back-pressure that would stop every flowing layer.
-  const needed = open.layers.reduce((m, r) => (r.layer.permeable ? Math.max(m, r.underbalancePsi) : m), 0);
-  const choke = clamp(inputs.chokeOpen, 0, 1);
-  const target = needed * Math.pow(1 - choke, drill.shutIn.chokeCurve);
-  // Builds like a spring: about 95% of the way in settleMinutes.
-  const tau = (drill.shutIn.settleMinutes * 60) / 3;
-  state.shutIn.backPsi += (target - state.shutIn.backPsi) * Math.min(1, dt / tau);
-  const backPsi = Math.max(0, state.shutIn.backPsi);
-  const settled = Math.abs(target - backPsi) <= drill.shutIn.settledWithinPsi;
-
-  // Casing pressure is higher than drillpipe pressure because the kick fluid
-  // in the annulus is lighter than mud (gas weighs about 0.1 psi/ft).
-  const kickBbl = state.kicks.reduce((s, k) => s + k.bbl, 0);
-  const kickHeightFt = Math.min(depth, kickBbl / annulusCapacityBblPerFt(RIGS[well.rig].holeIn, RIGS[well.rig].pipeOdIn));
-  const sicp = backPsi + kickHeightFt * (wellTuning.psiPerFtPerPpg * state.mud.ppg - drill.gasGradientPsiPerFt);
-  return { backPsi, backPpg: backPsi / (wellTuning.psiPerFtPerPpg * depth), sidpp: backPsi, sicp, settled };
-}
-
-function addKick(state: TourState, bbl: number, depthFt: number): void {
-  const outAt = state.circulatedBbl + annulusBbl(depthFt, RIGS[getWell(state.wellId).rig]);
-  const last = state.kicks[state.kicks.length - 1];
-  // Merge with the parcel that came in this same minute of circulation.
-  if (last && Math.abs(last.outAtBbl - outAt) < 0.5) last.bbl += bbl;
-  else state.kicks.push({ bbl, outAtBbl: outAt });
-}
-
-function circulate(state: TourState, gpm: number, minutes: number): void {
-  if (gpm <= 0) return;
-  state.circulatedBbl += (gpm / 42) * minutes;
+function takeReturns(state: TourState, out: Slug[], pumpedBbl: number): number {
   const g = drill.gas;
-  while (state.kicks.length && (state.kicks[0]?.outAtBbl ?? Infinity) <= state.circulatedBbl) {
-    const kick = state.kicks.shift() as KickParcel;
-    state.gas.arrivedUnits += kick.bbl * g.unitsPerKickBbl;
-    // Through the choke and the mud-gas separator, the kick fluid leaves the
-    // system; through the open flowline it stays in the pits.
-    if (state.mode === 'shutIn') state.pit.flaredBbl += kick.bbl;
+  let total = 0;
+  let liquid = 0;
+  for (const slug of out) {
+    total += slug.bbl;
+    if (slug.fluid === 'gas') {
+      state.pit.ventedBbl += slug.bbl;
+      state.gas.arrivedUnits += (slug.pv / g.kickGasRefPsi) * g.unitsPerKickBbl;
+    } else {
+      liquid += slug.bbl;
+      if (slug.fluid === 'oil') state.gas.arrivedUnits += slug.bbl * g.unitsPerOilBbl;
+    }
   }
-  while (state.gas.parcels.length && (state.gas.parcels[0]?.outAtBbl ?? Infinity) <= state.circulatedBbl) {
-    const parcel = state.gas.parcels.shift() as GasParcel;
-    state.gas.arrivedUnits += parcel.units;
+  state.pit.gainBbl += liquid - pumpedBbl;
+  return total;
+}
+
+/**
+ * Shut in with the pumps off, the pressures count as settled once the
+ * drillpipe gauge has nearly stopped moving for a while. Returns whether
+ * they have.
+ */
+function updateSettling(state: TourState, gpm: number, dt: number): boolean {
+  if (state.mode !== 'shutIn' || gpm > 0) {
+    state.shutIn.settledSeconds = 0;
+    state.shutIn.stillSeconds = 0;
+    state.shutIn.lastDpPsi = state.dpPsi;
+    return false;
   }
+  const s = drill.shutIn;
+  const ratePerMin = (Math.abs(state.dpPsi - state.shutIn.lastDpPsi) / dt) * 60;
+  state.shutIn.lastDpPsi = state.dpPsi;
+  state.shutIn.stillSeconds += dt;
+  state.shutIn.settledSeconds = ratePerMin < s.settledPsiPerMin ? state.shutIn.settledSeconds + dt : 0;
+  return state.shutIn.settledSeconds >= s.settledSeconds || state.shutIn.stillSeconds >= s.maxSettleMinutes * 60;
+}
+
+/** A blowout ends the well: too much pressure for the BOP, an open well flowing hard, or an underground blowout. */
+function checkBlowout(state: TourState, bopPsi: number): void {
+  if (state.mode === 'lost' || state.mode === 'done') return;
+  const b = drill.blowout;
+  let reason: LostReason | null = null;
+  if (state.surfacePsi > bopPsi) reason = 'bop';
+  else if (state.mode !== 'shutIn' && state.pit.gainBbl > b.openGainBbl) reason = 'openFlow';
+  else if (state.undergroundBbl > b.undergroundLossBbl) reason = 'underground';
+  if (!reason) return;
+  state.mode = 'lost';
+  state.modeSecondsLeft = 0;
+  state.lost = { reason, atSeconds: state.seconds };
+  say(state.radio, state.seconds, 'toolpush', `radio.lost.${reason}`, 'danger', {}, 0);
 }
 
 function drillAhead(
@@ -521,6 +639,8 @@ function drillAhead(
   if (ft <= 0) return;
   const rock = layerAt(well, state.holeDepthFt).rock;
   state.holeDepthFt += ft;
+  // The new hole and the new pipe fill with mud (the mud hand tops up the pits).
+  deepen(state.column, geometry(RIGS[well.rig], state.holeDepthFt), ft, state.mud.ppg);
   state.bit.ftDrilled += ft;
   state.bit.lifePct = Math.max(0, state.bit.lifePct - bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft }));
   // Drilled solids creep the mud weight up.
@@ -618,7 +738,7 @@ function updateGas(state: TourState, streams: RngStreams, dt: number): void {
 
 function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
   const t = state.seconds;
-  if (state.mode === 'flowCheck' && state.live.influxBblMin > drill.flowCheck.flowingBblPerMin) {
+  if (state.mode === 'flowCheck' && state.live.flowOutBblMin > drill.flowCheck.flowingBblPerMin) {
     state.flowCheck.sawFlow = true;
   }
   if (state.modeSecondsLeft <= 0) return;
@@ -669,11 +789,12 @@ function crewCalls(state: TourState): void {
   if (live.lossBblMin > 0) say(state.radio, t, 'mudLogger', 'radio.losses', 'danger');
   if (live.stickingRisk) say(state.radio, t, 'toolpush', 'radio.sticking', 'warn');
   if (live.gpm > 0 && live.gpm < a.lowFlowGpm && state.mode === 'drilling' && live.wobKlb > 0) say(state.radio, t, 'toolpush', 'radio.lowFlow', 'warn');
-  if (state.mode === 'shutIn' && live.shutInSettled && !state.shutIn.announced && state.shutIn.backPsi > 0) {
+  if (state.mode === 'shutIn' && live.shutInSettled && !state.shutIn.announced && live.sidppPsi + live.casingPsi > drill.shutIn.deadWithinPsi) {
     state.shutIn.announced = true;
     say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
   }
-  if (state.mode === 'shutIn' && state.shutIn.announced && live.sidppPsi <= drill.shutIn.settledWithinPsi && state.kicks.length === 0) {
+  const dead = drill.shutIn.deadWithinPsi;
+  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < 0.5) {
     say(state.radio, t, 'toolpush', 'radio.wellDead', 'info');
   }
 }
@@ -689,6 +810,19 @@ function regionOf(well: WellSpec): RegionSpec {
 
 function openLayers(well: WellSpec): Layer[] {
   return well.layers.map(toPressureLayer);
+}
+
+function geometry(rig: RigSpec, depthFt: number): Geometry {
+  return {
+    depthFt,
+    stringBblPerFt: pipeCapacityBblPerFt(rig.pipeIdIn),
+    annulusBblPerFt: annulusCapacityBblPerFt(rig.holeIn, rig.pipeOdIn),
+  };
+}
+
+/** What a layer gives when it kicks (water if the well file doesn't say). */
+function fluidOf(well: WellSpec, layers: Layer[], layer: Layer): FormationFluid {
+  return well.layers[layers.indexOf(layer)]?.fluid ?? 'water';
 }
 
 function layerIndexAt(well: WellSpec, depthFt: number): number {
@@ -710,9 +844,15 @@ function emptyLive(well: WellSpec): Live {
     ecdPpg: well.startMudPpg,
     wellborePpg: well.startMudPpg,
     sppPsi: 0,
+    bhpPsi: 0,
     influxBblMin: 0,
     lossBblMin: 0,
+    flowOutBblMin: 0,
     returnsPct: 0,
+    kickInHoleBbl: 0,
+    gasInHoleBbl: 0,
+    fluidLevelFt: 0,
+    annulusPpg: well.startMudPpg,
     fracMarginPpg: NO_MARGIN,
     poreMarginPpg: NO_MARGIN,
     staticMarginPpg: NO_MARGIN,

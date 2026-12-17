@@ -1,0 +1,92 @@
+{
+  "about": "A short, shallow oil well: a shallow water sand under the surface shoe, then a quiet run to a light-oil sand. The easiest Esker well.",
+  "id": "esker-01",
+  "region": "esker",
+  "operator": "gullwing",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 2400,
+  "shoeFt": 400,
+  "startDepthFt": 400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      11,
+      12,
+      1,
+      2
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 720,
+      "porePpg": 8.6,
+      "fracPpg": 12.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 720,
+      "baseFt": 790,
+      "porePpg": 8.9,
+      "fracPpg": 12.4,
+      "cPerm": 0.012,
+      "fluid": "water",
+      "hazard": "shallowWater"
+    },
+    {
+      "rock": "shale",
+      "topFt": 790,
+      "baseFt": 1600,
+      "porePpg": 8.8,
+      "fracPpg": 13.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "coal",
+      "topFt": 1600,
+      "baseFt": 1640,
+      "porePpg": 9.0,
+      "fracPpg": 13.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 1640,
+      "baseFt": 2180,
+      "porePpg": 9.1,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2180,
+      "baseFt": 2300,
+      "porePpg": 9.6,
+      "fracPpg": 13.4,
+      "cPerm": 0.03,
+      "fluid": "oil"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2300,
+      "baseFt": 2800,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    }
+  ]
+}

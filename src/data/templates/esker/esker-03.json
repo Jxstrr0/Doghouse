@@ -1,0 +1,110 @@
+{
+  "about": "Hard rock: anhydrite and dolomite that chew through bits, where the tricone earns its keep, down to a limestone oil pay.",
+  "id": "esker-03",
+  "region": "esker",
+  "operator": "gullwing",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 4200,
+  "shoeFt": 500,
+  "startDepthFt": 500,
+  "startMudPpg": 9.8,
+  "casingAboveLayer": [],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      3,
+      4,
+      5,
+      9,
+      10
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1300,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1300,
+      "baseFt": 1380,
+      "porePpg": 9.0,
+      "fracPpg": 12.8,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1380,
+      "baseFt": 2600,
+      "porePpg": 9.2,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 2600,
+      "baseFt": 2800,
+      "porePpg": 9.2,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 2800,
+      "baseFt": 3150,
+      "porePpg": 9.6,
+      "fracPpg": 14.2,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 3150,
+      "baseFt": 3300,
+      "porePpg": 9.6,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 3300,
+      "baseFt": 3850,
+      "porePpg": 9.8,
+      "fracPpg": 14.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 3850,
+      "baseFt": 4100,
+      "porePpg": 10.2,
+      "fracPpg": 13.6,
+      "cPerm": 0.025,
+      "fluid": "oil"
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 4100,
+      "baseFt": 4700,
+      "porePpg": 10.0,
+      "fracPpg": 13.8,
+      "cPerm": 0.01,
+      "fluid": "water"
+    }
+  ]
+}

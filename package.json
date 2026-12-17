@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "size": "node scripts/check-first-load.mjs",
+    "wells": "node scripts/validate-wells.mjs",
     "check": "npm run typecheck && npm run test && npm run build && npm run size && npm run layout && npm run render-check",
     "credits": "node scripts/credits.mjs",
     "layout": "node scripts/layout.mjs",

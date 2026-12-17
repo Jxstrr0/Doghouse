@@ -1,0 +1,134 @@
+{
+  "about": "Esker's deepest gas well: two casing strings, a possible transition zone and gas at the bottom. Winter only.",
+  "id": "esker-07",
+  "region": "esker",
+  "operator": "copperline",
+  "rig": "double",
+  "bit": "pdc",
+  "tdFt": 6600,
+  "shoeFt": 800,
+  "startDepthFt": 800,
+  "startMudPpg": 9.6,
+  "casingAboveLayer": [
+    3,
+    7
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "possibleTransition": {
+    "topFt": 4700,
+    "baseFt": 5200
+  },
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      12,
+      1,
+      2
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1100,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1100,
+      "baseFt": 1200,
+      "porePpg": 9.1,
+      "fracPpg": 12.8,
+      "cPerm": 0.015,
+      "fluid": "water",
+      "hazard": "shallowWater"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1200,
+      "baseFt": 3000,
+      "porePpg": 9.1,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 3000,
+      "baseFt": 3150,
+      "porePpg": 9.8,
+      "fracPpg": 13.0,
+      "cPerm": 0.02,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 3150,
+      "baseFt": 4200,
+      "porePpg": 9.8,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 4200,
+      "baseFt": 4500,
+      "porePpg": 10.2,
+      "fracPpg": 13.8,
+      "cPerm": 0.02,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4500,
+      "baseFt": 5200,
+      "porePpg": 10.4,
+      "fracPpg": 14.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 5200,
+      "baseFt": 5350,
+      "porePpg": 11.2,
+      "fracPpg": 14.0,
+      "cPerm": 0.03,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 5350,
+      "baseFt": 6000,
+      "porePpg": 11.0,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 6000,
+      "baseFt": 6300,
+      "porePpg": 11.4,
+      "fracPpg": 14.4,
+      "cPerm": 0.025,
+      "fluid": "gas"
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 6300,
+      "baseFt": 7200,
+      "porePpg": 11.6,
+      "fracPpg": 14.6,
+      "cPerm": 0.03,
+      "fluid": "gas"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "about": "Rig styles. Fader ranges, pumps, day rates and connections. standFt is what one connection adds: a single connects every joint (about 31 ft), a double every 2 joints (62 ft), a triple every 3 (93 ft) (Kelbo, 17 Dec 2026). Only the starter single rig exists so far. Hole and pipe sizes are in inches (plan v2): the single rig drills a 9.875 in surface hole and a 7.875 in main hole with 4.5 in drill pipe (3.826 in inside). The bottomhole assembly counts as drill pipe until milestone 5. bopPsi is the blowout preventer's rating: more surface pressure than that and the well is lost.",
+  "about": "Rig styles. Fader ranges, pumps, day rates and connections. standFt is what one connection adds: a single connects every joint (about 31 ft), a double every 2 joints (62 ft), a triple every 3 (93 ft) (Kelbo, 17 Dec 2026). The starter single and, from Driller (rank 2), the double: a top drive, two pumps, two joints a stand and a 5,000 psi BOP (plan v2, Rig styles). Hole and pipe sizes are in inches (plan v2): the single rig drills a 9.875 in surface hole and a 7.875 in main hole with 4.5 in drill pipe (3.826 in inside). The bottomhole assembly counts as drill pipe until milestone 5. bopPsi is the blowout preventer's rating: more surface pressure than that and the well is lost.",
   "single": {
     "maxDepthFt": 6000,
     "hookLoadKlb": 150,
@@ -28,5 +28,34 @@
     "pipeOdIn": 4.5,
     "pipeIdIn": 3.826,
     "bopPsi": 3000
+  },
+  "double": {
+    "maxDepthFt": 12000,
+    "hookLoadKlb": 350,
+    "pumps": 2,
+    "wobKlb": [
+      0,
+      60
+    ],
+    "rpm": [
+      0,
+      220
+    ],
+    "gpm": [
+      0,
+      1300
+    ],
+    "mudPpg": [
+      9.0,
+      15.0
+    ],
+    "dayRate": 20000,
+    "standFt": 62,
+    "connectionMinutes": 3,
+    "surfaceHoleIn": 12.25,
+    "holeIn": 8.75,
+    "pipeOdIn": 5,
+    "pipeIdIn": 4.276,
+    "bopPsi": 5000
   }
 }

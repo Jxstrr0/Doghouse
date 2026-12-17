@@ -1,0 +1,22 @@
+{
+  "about": "Well templates and the well checker (plan v2, Well content pipeline). generate: how a seed varies a template (src/sim/templates.ts): depths round to depthStepFt, no layer gets thinner than minLayerFt, and casing goes casingClearFt above the layer it guards. check: the limits scripts/validate-wells.mjs holds every well and template to (src/sim/wellcheck.ts). The mud window must be open by at least minWindowPpg plus the region's offset band on both sides. Surface casing sits between shoeFt[0] and shoeFt[1]. The starting mud must be at least startOverPorePpg over the pore pressure at the shoe and at least startUnderFracPpg under its fracture pressure. cPerm is at most maxCPerm (ten times plan v2's range, as the practice well's tuning). A shallow water sand sits above shallowWaterMaxFt. A template may scale depths by at most maxDepthPct, nudge boundaries by at most maxBoundaryFt and pressures by at most maxPpg.",
+  "generate": {
+    "depthStepFt": 10,
+    "minLayerFt": 20,
+    "casingClearFt": 50
+  },
+  "check": {
+    "minWindowPpg": 0.5,
+    "shoeFt": [200, 1500],
+    "porePpg": [8.3, 16],
+    "fracPpg": [10, 18],
+    "startOverPorePpg": 0.2,
+    "startUnderFracPpg": 1.0,
+    "maxCPerm": 0.06,
+    "shallowWaterMaxFt": 2000,
+    "maxDepthPct": 0.1,
+    "maxBoundaryFt": 100,
+    "maxPpg": 0.2,
+    "seeds": 50
+  }
+}

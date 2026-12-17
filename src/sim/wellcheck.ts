@@ -1,0 +1,121 @@
+// The well checker (plan v2, Well content pipeline, step 2): wells are data,
+// checked like code. checkWell holds a well (hand-made or generated) to the
+// limits in src/data/tuning/wells.json; checkTemplate checks a template and
+// the wells its seeds make. tests/wells/wells.test.ts runs both over every
+// well and template in the PR check (`npm run wells` on its own).
+//
+// Each check returns plain-English problems; an empty list means the well is
+// good. Step 3 of the pipeline, proof by the balance bot, comes after.
+
+import tuning from '../data/tuning/wells.json';
+import { CONTRACTS, casingRange, defaultChoices, plannedMudPpg, sectionsOf } from './plan';
+import { HAZARDS, OPERATORS, REGIONS, RIGS, ROCKS, layerAt, type WellLayer, type WellSpec } from './data';
+import { generateWell, type WellTemplate } from './templates';
+
+const c = tuning.check;
+const FLUIDS = ['gas', 'oil', 'water'];
+const inside = (x: number, [lo, hi]: readonly [number, number] | number[]): boolean =>
+  Number.isFinite(x) && x >= (lo as number) && x <= (hi as number);
+
+function permeable(layer: WellLayer): boolean {
+  return ROCKS[layer.rock]?.permeable === true && layer.cPerm > 0;
+}
+
+/** Problems with one well, or an empty list. */
+export function checkWell(w: WellSpec): string[] {
+  const out: string[] = [];
+  const say = (msg: string): void => void out.push(`${w.id}: ${msg}`);
+  const region = REGIONS[w.region];
+  const rig = RIGS[w.rig];
+  if (!region || typeof region !== 'object') say(`unknown region ${w.region}`);
+  if (!rig) say(`unknown rig ${w.rig}`);
+  if (!['pdc', 'tricone'].includes(w.bit)) say(`unknown bit ${w.bit}`);
+  if (w.operator !== undefined && !(OPERATORS as readonly string[]).includes(w.operator)) say(`operator ${w.operator} is not in docs/NAMES.md`);
+  if (!region || !rig) return out;
+
+  if (!inside(w.tdFt, region.depthFt)) say(`TD ${w.tdFt} ft is outside ${w.region}'s ${region.depthFt.join(' to ')} ft`);
+  if (w.tdFt > rig.maxDepthFt) say(`TD ${w.tdFt} ft is past the ${w.rig} rig's ${rig.maxDepthFt} ft`);
+
+  // Layers: from the surface, touching, thick enough, down past TD.
+  const layers = w.layers;
+  if (layers.length === 0) return [...out, `${w.id}: no layers`];
+  if (layers[0]?.topFt !== 0) say('the first layer must start at the surface');
+  layers.forEach((l, i) => {
+    const where = `layer ${i + 1} (${l.rock} ${l.topFt} to ${l.baseFt} ft)`;
+    if (!ROCKS[l.rock]) say(`${where}: unknown rock`);
+    if (i > 0 && l.topFt !== layers[i - 1]?.baseFt) say(`${where}: doesn't start where the layer above ends`);
+    if (l.baseFt - l.topFt < tuning.generate.minLayerFt) say(`${where}: thinner than ${tuning.generate.minLayerFt} ft`);
+    if (!inside(l.porePpg, c.porePpg)) say(`${where}: pore ${l.porePpg} ppg out of range`);
+    if (!inside(l.fracPpg, c.fracPpg)) say(`${where}: fracture ${l.fracPpg} ppg out of range`);
+    const gap = l.fracPpg - l.porePpg;
+    const need = c.minWindowPpg + 2 * region.offsetPpg;
+    if (gap < need - 1e-9) say(`${where}: pore-to-frac margin ${gap.toFixed(2)} ppg is under ${need.toFixed(2)}`);
+    if (!inside(l.cPerm, [0, c.maxCPerm])) say(`${where}: cPerm ${l.cPerm} out of range`);
+    if (l.cPerm > 0 && ROCKS[l.rock] && !ROCKS[l.rock].permeable) say(`${where}: ${l.rock} can't flow`);
+    if (l.fluid !== undefined && !FLUIDS.includes(l.fluid)) say(`${where}: unknown fluid ${l.fluid}`);
+    if (l.hazard !== undefined) {
+      if (!(HAZARDS as readonly string[]).includes(l.hazard)) say(`${where}: unknown hazard ${l.hazard}`);
+      if (l.hazard === 'shallowWater' && (!permeable(l) || (l.fluid ?? 'water') !== 'water' || l.baseFt > c.shallowWaterMaxFt)) {
+        say(`${where}: a shallow water flow needs a permeable water sand above ${c.shallowWaterMaxFt} ft`);
+      }
+    }
+  });
+  const last = layers[layers.length - 1] as WellLayer;
+  if (last.baseFt < w.tdFt) say(`the layers stop at ${last.baseFt} ft, above TD`);
+
+  // The surface shoe and where drilling starts.
+  if (!inside(w.shoeFt, c.shoeFt)) say(`surface shoe ${w.shoeFt} ft out of range`);
+  if (w.startDepthFt !== w.shoeFt) say('drilling must start at the surface shoe');
+  if (permeable(layerAt(w, w.shoeFt))) say(`the surface shoe at ${w.shoeFt} ft sits in permeable rock`);
+  const atShoe = layerAt(w, w.shoeFt);
+  if (!inside(w.startMudPpg, rig.mudPpg)) say(`starting mud ${w.startMudPpg} ppg is outside the rig's range`);
+  if (w.startMudPpg < atShoe.porePpg + c.startOverPorePpg - 1e-9) say('starting mud is too light for the rock at the shoe');
+  if (w.startMudPpg > atShoe.fracPpg - c.startUnderFracPpg + 1e-9) say('starting mud is too heavy for the rock at the shoe');
+
+  // Casing points: in order, where the marker may go, never in permeable rock.
+  const range = casingRange(w);
+  w.casingPoints.forEach((ft, i) => {
+    if (i > 0 && ft <= (w.casingPoints[i - 1] as number)) say('casing points must go down in order');
+    if (!inside(ft, [range.minFt, range.maxFt])) say(`casing point ${ft} ft is outside ${range.minFt} to ${range.maxFt} ft`);
+    if (permeable(layerAt(w, ft))) say(`casing point ${ft} ft sits in permeable rock`);
+  });
+
+  // The default plan must be drillable: each section's planned mud inside the
+  // rig's range and under the weakest rock in that section.
+  for (const s of sectionsOf(w, defaultChoices(w).casingPoints)) {
+    const mud = plannedMudPpg(w, s.shoeFt, s.baseFt);
+    if (!inside(mud, rig.mudPpg)) say(`planned mud ${mud} ppg below ${s.shoeFt} ft is outside the rig's range`);
+    if (s.mudOverFrac) say(`planned mud ${mud} ppg below ${s.shoeFt} ft breaks the rock in that section`);
+  }
+
+  if (w.possibleTransition) {
+    const { topFt, baseFt } = w.possibleTransition;
+    if (!(topFt > w.shoeFt && topFt < baseFt && baseFt <= w.tdFt)) say('the possible transition zone must sit between the shoe and TD');
+  }
+  const contracts = w.contracts ?? ['daywork'];
+  if (contracts.length === 0 || contracts.some((k) => !(CONTRACTS as readonly string[]).includes(k))) say('unknown contract');
+  if (!inside(w.start.month, [1, 12]) || !inside(w.start.day, [1, 28]) || !inside(w.start.minute, [0, 1439])) say('bad start date');
+  return out;
+}
+
+/** Problems with a template and with the wells its first `seeds` seeds make. */
+export function checkTemplate(t: WellTemplate, seeds: number = c.seeds): string[] {
+  const out: string[] = [];
+  const say = (msg: string): void => void out.push(`${t.id}: ${msg}`);
+  const v = t.vary;
+  if (!inside(v.depthPct, [0, c.maxDepthPct])) say(`depthPct ${v.depthPct} out of range`);
+  if (!inside(v.boundaryFt, [0, c.maxBoundaryFt])) say(`boundaryFt ${v.boundaryFt} out of range`);
+  if (!inside(v.ppg, [0, c.maxPpg])) say(`ppg ${v.ppg} out of range`);
+  if (v.months.length === 0 || v.months.some((m) => !inside(m, [1, 12]))) say('bad months');
+  if (t.casingAboveLayer.some((i, k) => !Number.isInteger(i) || i < 1 || i >= t.layers.length || (k > 0 && i <= (t.casingAboveLayer[k - 1] as number)))) {
+    say('casingAboveLayer must name layers in order, below the first');
+  }
+  if (!t.operator) say('a career template needs an operator');
+  if (out.length > 0) return out;
+  const problems = new Set<string>();
+  for (let i = 0; i < seeds; i++) {
+    // Report each kind of problem once, not once per seed.
+    for (const p of checkWell(generateWell(t, `check${i}`))) problems.add(p.replace(/^[^:]+: /, `${t.id} (seed check${i}): `));
+  }
+  return [...out, ...problems];
+}

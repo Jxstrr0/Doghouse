@@ -1,0 +1,128 @@
+{
+  "about": "A depleted sand halfway down breaks down under heavy mud, so casing goes in below it before the weight-up for the deep gas and oil.",
+  "id": "esker-05",
+  "region": "esker",
+  "operator": "redCoulee",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 5600,
+  "shoeFt": 600,
+  "startDepthFt": 600,
+  "startMudPpg": 9.8,
+  "casingAboveLayer": [
+    7
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1200,
+      "porePpg": 8.7,
+      "fracPpg": 12.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1200,
+      "baseFt": 1300,
+      "porePpg": 9.0,
+      "fracPpg": 13.0,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1300,
+      "baseFt": 2700,
+      "porePpg": 9.2,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2700,
+      "baseFt": 2900,
+      "porePpg": 8.4,
+      "fracPpg": 11.6,
+      "cPerm": 0.02,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2900,
+      "baseFt": 3800,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 3800,
+      "baseFt": 4100,
+      "porePpg": 9.8,
+      "fracPpg": 13.6,
+      "cPerm": 0.02,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4100,
+      "baseFt": 4700,
+      "porePpg": 10.2,
+      "fracPpg": 14.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 4700,
+      "baseFt": 4900,
+      "porePpg": 10.8,
+      "fracPpg": 13.8,
+      "cPerm": 0.03,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4900,
+      "baseFt": 5300,
+      "porePpg": 10.6,
+      "fracPpg": 14.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 5300,
+      "baseFt": 5500,
+      "porePpg": 11.0,
+      "fracPpg": 14.0,
+      "cPerm": 0.03,
+      "fluid": "oil"
+    },
+    {
+      "rock": "shale",
+      "topFt": 5500,
+      "baseFt": 6200,
+      "porePpg": 10.8,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    }
+  ]
+}

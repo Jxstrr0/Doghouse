@@ -1,8 +1,12 @@
 {
-  "about": "Regions. Only Esker Plains exists so far. tempGradientPer100Ft is the temperature rise in °F per 100 ft below a 50 °F surface (plan v2: Esker Plains 0.8, Kick's figure). offsetPpg is how far each layer's true pore and fracture pressure may sit from the forecast, ± ppg (plan v2: Esker Plains 0.2). transitionChance is the chance that a well flagged with a possible transition zone really has one.",
+  "about": "Regions. Only Esker Plains exists so far. tempGradientPer100Ft is the temperature rise in \u00b0F per 100 ft below a 50 \u00b0F surface (plan v2: Esker Plains 0.8, Kick's figure). offsetPpg is how far each layer's true pore and fracture pressure may sit from the forecast, \u00b1 ppg (plan v2: Esker Plains 0.2). transitionChance is the chance that a well flagged with a possible transition zone really has one. depthFt is the range of well depths the region's templates may reach (plan v2, Regions).",
   "esker": {
     "tempGradientPer100Ft": 0.8,
     "offsetPpg": 0.2,
-    "transitionChance": 0.25
+    "transitionChance": 0.25,
+    "depthFt": [
+      2000,
+      7000
+    ]
   }
 }

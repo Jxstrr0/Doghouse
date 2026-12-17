@@ -81,6 +81,7 @@ const SCENES = [
     open: async (page) => page.click('.cab__killview'),
   },
   { name: 'end of well', query: '?scene=done', root: '.overlay:not(.overlay--cover)', open: async () => {} },
+  { name: 'incident card', query: '?scene=incident', root: '[role="alertdialog"]', open: async () => {} },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
   {

@@ -32,6 +32,7 @@ import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
 import { createAssistControls } from './assists';
+import { createIncidentCard, type IncidentView } from './incident';
 import { createReport } from './report';
 import { createSaveControls, type BackupState } from './savecode';
 import type { FileResult } from '../game/save/safety';
@@ -100,6 +101,10 @@ export interface Screen {
   showBackup(state: BackupState): void;
   /** Says a backup file was restored. */
   backupRestored(): void;
+  /** The incident report card; `onClose` runs when the player taps its button. */
+  showIncident(view: IncidentView, onClose: () => void): void;
+  /** Takes the incident card down (a new tour, or a loaded one). */
+  hideIncident(): void;
 }
 
 const FADERS: { id: FaderId; label: StringKey; long: StringKey }[] = [
@@ -452,6 +457,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     openUp: actions.shutIn,
     killTab: cab.tabs.kill,
   };
+  const incident = createIncidentCard();
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
     readouts,
@@ -460,6 +466,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     plan.root,
     pauseOverlay,
     report.root,
+    incident.root,
   ]);
 
   let lastRadioId = -1;
@@ -474,6 +481,13 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     slotNote: (text) => slots.note(text),
     showBackup: (state) => saveCode.showBackup(state),
     backupRestored: () => saveCode.restored(),
+    showIncident(view, onClose) {
+      incident.show(view, () => {
+        incident.hide();
+        onClose();
+      });
+    },
+    hideIncident: () => incident.hide(),
     setElsewhere(on) {
       elsewhere.hidden = !on;
       resume.hidden = on;

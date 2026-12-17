@@ -29,6 +29,9 @@ Kelbo can test on his phone.
       `doghouse.analytics`) and the page policy opened for them and for
       Cloudflare's visit counter. Cloud saves, Supporter perks and the
       Passport stamp wait for milestones 3 and 7, when there is a save.
+- [x] Visit counter (0.1.1.1, Kelbo, 17 Dec 2026): Doghouse's own
+      Cloudflare Web Analytics site (Frontier Lab's spot was freed for it);
+      the beacon tag sits at the end of `index.html`.
 
 ## Next milestones (plan v2)
 

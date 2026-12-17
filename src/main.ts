@@ -16,7 +16,8 @@
 import '@fontsource-variable/sofia-sans-condensed/wght.css';
 import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance } from './sim/clock';
-import { inputsFrom, loadSession, newTour, saveSession, type Session } from './game/session';
+import { inputsFrom, loadSession, loadSettings, newTour, saveSession, type Session } from './game/session';
+import { sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { dueGuide, showGuide } from './game/guide';
 import { createScreen } from './ui/screen';
@@ -34,10 +35,18 @@ const MAX_FRAME_S = 0.25;
 /** Autosave every this many real seconds while playing. */
 const AUTOSAVE_S = 5;
 
+/** False on a test scene: nothing is counted. */
+let counting = true;
+
+/** A play-count note (src/game/analytics.ts), unless this is a test scene. */
+function count(name: string, props: Record<string, unknown>): void {
+  if (counting) track(name, props);
+}
+
 /** The play-count note for a tour handed over: plain numbers about how it went. */
 function noteFinished(session: Session): void {
   const { tour } = session;
-  track('tour_finished', {
+  count('tour_finished', {
     hours: Math.round((tour.seconds / 3600) * 10) / 10,
     shut_ins: tour.stats.shutIns,
     max_gain_bbl: Math.round(tour.stats.maxGainBbl * 10) / 10,
@@ -48,10 +57,14 @@ function noteFinished(session: Session): void {
 
 function boot(): void {
   loadGaugeFont();
-  startCounts();
-  let session: Session = loadSession();
+  // ?scene=kill and friends (src/game/scenes.ts): a set moment for testing,
+  // never saved and never counted.
+  const scene = sceneFromUrl(location.search);
+  counting = scene === null;
+  if (counting) startCounts();
+  let session: Session = scene ? sceneSession(scene, loadSettings()) : loadSession();
   // A resumed tour starts paused, so the player isn't dropped into it mid-kick.
-  let paused = session.tour.seconds > 0;
+  let paused = !scene && session.tour.seconds > 0;
   const resumed = paused;
   // A tour already handed over when the page loads was noted then, not now.
   let finishNoted = session.tour.mode === 'done';
@@ -60,7 +73,7 @@ function boot(): void {
   function noteStarted(how: string): void {
     if (started) return;
     started = true;
-    track('game_started', { how, first: !resumed });
+    count('game_started', { how, first: !resumed });
   }
 
   const sound = createSound();
@@ -72,7 +85,7 @@ function boot(): void {
       saveSession(session);
     },
     onRestart(): void {
-      session = newTour(session.settings);
+      session = { ...newTour(session.settings), ...(session.scene ? { scene: session.scene } : {}) };
       sound.reset();
       paused = false;
       finishNoted = false;
@@ -100,7 +113,7 @@ function boot(): void {
   }
   app.classList.remove('boot');
   app.replaceChildren(screen.root);
-  track('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
+  count('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
   if (!paused) noteStarted('new');
 
   // Pause the moment the page is hidden, and save.

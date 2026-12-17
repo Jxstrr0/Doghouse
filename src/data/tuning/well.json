@@ -57,5 +57,13 @@
     "constant": 12031,
     "maxAreaSqIn": 2.0,
     "curve": 2
+  },
+  "truth": {
+    "about": "Forecast and truth (plan v2). Each layer's true pore and fracture pressure is the forecast plus an offset drawn from the region's band (regions.json). A hidden transition zone climbs transitionPpg over transitionFt, inside the band the well file flags, and stays up below; fracture pressure climbs fracFollow of the rise with it. The climb is cut into steps of transitionStepFt. However the draw falls, the true window stays at least minWindowPpg wide.",
+    "transitionFt": [200, 500],
+    "transitionPpg": [0.5, 1.5],
+    "transitionStepFt": 50,
+    "fracFollow": 0.5,
+    "minWindowPpg": 0.8
   }
 }

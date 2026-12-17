@@ -1,7 +1,8 @@
 // How fast game time runs, and the game's wall clock.
 //
 // The speed is set by what the rig is doing (plan v2, time.json): played
-// drilling at 60x, routine connections and trips by the crew at 240x, played
+// drilling at 60x, routine connections and trips by the crew at 240x, casing
+// and cement at 1440x, played
 // connections and flow checks at 15x, shut-in at 10x. Any warning sign drops
 // the crew clock, and the fast button, back to played time, so the player
 // never misses a kick at speed.
@@ -12,7 +13,7 @@
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
 import { slowsClock } from './alarms';
-import { getWell, step, type Inputs, type TourState } from './tour';
+import { gasUnits, getWell, step, type Inputs, type TourState } from './tour';
 
 export type Speed = 'normal' | 'fast';
 
@@ -22,7 +23,7 @@ export type Speed = 'normal' | 'fast';
  */
 export function warningSign(state: TourState): boolean {
   const c = calls.calls;
-  const gas = state.gas.backgroundUnits + state.gas.arrivedUnits;
+  const gas = gasUnits(state);
   const pumpsOff = state.live.gpm <= 0;
   return (
     slowsClock(state) ||
@@ -49,6 +50,10 @@ export function timeScale(state: TourState, speed: Speed): number {
       return warningSign(state) ? time.playedConnection : time.crew.connection;
     case 'trip':
       return warningSign(state) ? time.played : time.crew.trip;
+    case 'casing':
+      return warningSign(state) ? time.played : time.crew.casing;
+    case 'leakOff':
+      return warningSign(state) ? time.played : time.crew.leakOff;
     default:
       if (speed === 'fast' && !warningSign(state) && !recentCrewCall(state)) return time.fast;
       return time.played;
@@ -57,7 +62,8 @@ export function timeScale(state: TourState, speed: Speed): number {
 
 /** True while the crew is running the clock fast (for the screen to say so). */
 export function crewClock(state: TourState): boolean {
-  return (state.mode === 'connection' || state.mode === 'trip') && !warningSign(state);
+  const crewWork = state.mode === 'connection' || state.mode === 'trip' || state.mode === 'casing' || state.mode === 'leakOff';
+  return crewWork && !warningSign(state);
 }
 
 /**

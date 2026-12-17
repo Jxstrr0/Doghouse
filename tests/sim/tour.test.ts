@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { lamps, slowsClock } from '../../src/sim/alarms';
 import { advance, crewClock, recentCrewCall, timeScale, wallClock } from '../../src/sim/clock';
 import { createColumn } from '../../src/sim/column';
+import { layerAt } from '../../src/sim/data';
+import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 import { ecdPpg } from '../../src/sim/well';
 import {
   act,
   budgetLeft,
   createTour,
   geometryOf,
+  getWell,
   spent,
   pitGain,
   step,
@@ -22,13 +25,36 @@ function run(state: TourState, inputs: Inputs, seconds: number): void {
   for (let i = 0; i < seconds; i++) step(state, inputs, 1);
 }
 
-/** Puts the bit at a depth (tests only), with the next connection a stand away. */
+/**
+ * Puts the bit at a depth (tests only), with the next connection a stand
+ * away. The truth is set to the forecast so the tests can use the well
+ * file's numbers, and any casing point above the bit is already set, with
+ * good cement and a leak-off test that found the rock's own strength.
+ */
 function placeAt(state: TourState, depthFt: number, mudPpg: number): void {
+  const well = getWell(state.wellId);
+  state.truth = forecastTruth(well);
   state.holeDepthFt = depthFt;
   state.nextConnectionFt = depthFt + 31;
   state.mud.ppg = mudPpg;
   state.mud.targetPpg = mudPpg;
   state.column = createColumn(geometryOf(state), mudPpg);
+  const passed = well.casingPoints.filter((ft) => ft < depthFt);
+  const shoeFt = passed.at(-1) ?? well.shoeFt;
+  const frac = trueLayerAt(state.truth.layers, shoeFt).fracPpg;
+  state.casing = { next: passed.length, paid: false };
+  state.shoe = { ft: shoeFt, strengthPpg: frac, testedPpg: frac, forecastPpg: layerAt(well, shoeFt).fracPpg, poorCement: false, broken: false };
+}
+
+/** Drills on with GOOD settings, running casing at any casing point, until TD. */
+function drillToTd(state: TourState, maxRealSeconds: number): number {
+  let real = 0;
+  while (state.mode !== 'td' && real < maxRealSeconds) {
+    if (state.mode === 'casingPoint') act(state, 'runCasing');
+    advance(state, GOOD, 0.1, 'normal');
+    real += 0.1;
+  }
+  return real;
 }
 
 describe('a tour', () => {
@@ -154,7 +180,7 @@ describe('kicks', () => {
 
   it('the mud logger warns before a sand the mud won\'t hold', () => {
     const s = createTour('practice', 'ahead');
-    placeAt(s, 2950, 10.2);
+    placeAt(s, 2960, 10.2);
     run(s, { ...GOOD, mudTargetPpg: 10.2 }, 60);
     const call = s.radio.calls.find((c) => c.key === 'radio.lookahead');
     expect(call?.params).toEqual({ rock: 'sandstone', depthFt: 3050, ppg: 10.6 });
@@ -177,13 +203,14 @@ describe('kicks', () => {
     run(s, stopped, 5 * 60);
     expect(s.live.shutInSettled).toBe(true);
     expect(s.live.influxBblMin).toBeLessThan(0.02);
-    // SIDPP = (11.3 - 10.9) x 0.052 x the pay sand's deepest open point, or
-    // a little less: the 450 ft surface shoe can't hold the casing pressure,
-    // so it leaks mud into the rock while the sand still trickles in.
+    // SIDPP = (11.3 - 10.9) x 0.052 x the pay sand's deepest open point.
+    // The intermediate shoe at 2,950 ft holds the casing pressure, so
+    // nothing leaks away and the reading comes up full.
     const full = (11.3 - 10.9) * 0.052 * s.holeDepthFt;
-    expect(s.live.sidppPsi).toBeGreaterThan(full - 10);
+    expect(s.live.sidppPsi).toBeGreaterThan(full - 3);
     expect(s.live.sidppPsi).toBeLessThan(full + 2);
-    expect(s.live.lossBblMin).toBeGreaterThan(0);
+    expect(s.live.lossBblMin).toBe(0);
+    expect(s.live.casingPsi).toBeLessThan(s.live.maaspPsi);
     expect(s.live.sicpPsi).toBeGreaterThan(s.live.sidppPsi);
     expect(s.live.killMudPpg).toBeCloseTo(11.3, 1);
     expect(s.radio.calls.some((c) => c.key === 'radio.shutInRead')).toBe(true);
@@ -229,18 +256,36 @@ describe('losses, bits and TD', () => {
     expect(lamps(s).shoe).toBe('off');
   });
 
-  it('lights SHOE when a shut-in pushes casing pressure towards MAASP, and BOP while closed', () => {
-    const s = createTour('practice', 'shoe');
+  it('holds a deep shut-in at the intermediate shoe', () => {
+    const s = createTour('practice', 'deep');
     placeAt(s, 4700, 10.6); // pay sand at 11.3 ppg: a kick
     run(s, { ...GOOD, mudTargetPpg: 10.6 }, 120);
     act(s, 'shutIn');
     run(s, { ...GOOD, gpm: 0, mudTargetPpg: 10.6 }, 300);
-    // The surface shoe at 450 ft with 12.4 ppg rock under it takes only
-    // (12.4 - 10.6) x 0.052 x 450 = 42 psi.
-    expect(s.live.maaspPsi).toBeCloseTo(42.1, 0);
+    // The 2,950 ft shoe, tested to 14.2 ppg, takes
+    // (14.2 - 10.6) x 0.052 x 2,950 = 552 psi.
+    expect(s.live.maaspPsi).toBeCloseTo(552.2, 0);
+    expect(s.live.casingPsi).toBeGreaterThan(0);
+    expect(lamps(s).shoe).toBe('off');
+    expect(s.shoe.broken).toBe(false);
+  });
+
+  it('lights SHOE when a shut-in pushes casing pressure past a weak shoe, which breaks down, and BOP while closed', () => {
+    const s = createTour('practice', 'shoe');
+    placeAt(s, 4700, 10.6);
+    // A poor cement job: the shoe only tested to 11.0 ppg, so it takes
+    // (11.0 - 10.6) x 0.052 x 2,950 = 61 psi.
+    s.shoe = { ...s.shoe, strengthPpg: 11, testedPpg: 11, poorCement: true };
+    run(s, { ...GOOD, mudTargetPpg: 10.6 }, 120);
+    act(s, 'shutIn');
+    run(s, { ...GOOD, gpm: 0, mudTargetPpg: 10.6 }, 120);
     expect(s.live.casingPsi).toBeGreaterThan(s.live.maaspPsi);
     expect(lamps(s).shoe).toBe('danger');
     expect(lamps(s).bop).toBe('on');
+    // Pushed past what it holds, the shoe broke down and now holds less.
+    expect(s.shoe.broken).toBe(true);
+    expect(s.shoe.testedPpg).toBeCloseTo(10.4, 6);
+    expect(s.radio.calls.some((c) => c.key === 'radio.shoeBroken')).toBe(true);
     act(s, 'openUp');
     step(s, GOOD, 1);
     expect(lamps(s).bop).toBe('off');
@@ -271,17 +316,113 @@ describe('losses, bits and TD', () => {
     expect(s.mode).toBe('done');
   });
 
-  it('drills the whole practice well in a 10 to 20 minute tour at normal speed', () => {
+  it('drills the whole practice well, casing point and all, in a 3 to 20 minute tour at normal speed', () => {
     const s = createTour('practice', 'whole');
-    let real = 0;
-    while (s.mode !== 'td' && real < 3600) {
-      advance(s, GOOD, 0.1, 'normal');
-      real += 0.1;
-    }
+    const real = drillToTd(s, 3600);
     expect(s.mode).toBe('td');
+    expect(s.shoe.ft).toBe(2950);
+    expect(s.shoe.testedPpg).not.toBeNull();
     expect(real / 60).toBeGreaterThan(3);
     expect(real / 60).toBeLessThan(20);
     expect(budgetLeft(s)).toBeGreaterThan(0);
+  });
+});
+
+describe('forecast, truth and casing (plan v2)', () => {
+  it('drills a true well that differs from the forecast, and says where the plan flags a transition zone', () => {
+    const s = createTour('practice', 'truth');
+    expect(s.truth.layers[0]!.porePpg).not.toBe(8.6);
+    expect(s.radio.calls.find((c) => c.key === 'radio.transitionFlag')?.params).toEqual({ topFt: 3300, baseFt: 3700 });
+  });
+
+  it('shows the forecast window, not the truth', () => {
+    const s = createTour('practice', 'window');
+    placeAt(s, 4700, 11.5);
+    s.truth.layers = s.truth.layers.map((l) => ({ ...l, porePpg: l.porePpg + 0.3 }));
+    step(s, GOOD, 1);
+    // Forecast pore of the open sands: the pay sand's 11.3. Fracture side:
+    // the weakest forecast below the 2,950 ft shoe, the dolomite's 13.2.
+    expect(s.live.windowPorePpg).toBe(11.3);
+    expect(s.live.windowFracPpg).toBe(13.2);
+  });
+
+  it('stops at the casing point, runs and cements casing, then tests the new shoe', () => {
+    const s = createTour('practice', 'casing');
+    placeAt(s, 2940, 10.4);
+    for (let i = 0; i < 600 && s.mode !== 'casingPoint'; i++) step(s, GOOD, 1);
+    expect(s.mode).toBe('casingPoint');
+    expect(s.holeDepthFt).toBe(2950);
+    expect(s.radio.calls.some((c) => c.key === 'radio.casingPoint')).toBe(true);
+    expect(act(s, 'flowCheck')).toBe(false);
+
+    const before = spent(s);
+    expect(act(s, 'runCasing')).toBe(true);
+    // 2,950 ft at $30 plus a $40k cement job.
+    expect(spent(s) - before).toBeCloseTo(2950 * 30 + 40000, 6);
+    // Trip out and in (1 h per 1,000 ft), run casing (2 h per 1,000 ft), cement (6 h).
+    expect(s.modeSecondsLeft / 3600).toBeCloseTo(2.95 * 3 + 6, 6);
+    run(s, GOOD, Math.ceil(s.modeSecondsLeft));
+    expect(s.mode).toBe('drilling');
+    expect(s.shoe.ft).toBe(2950);
+    expect(s.shoe.testedPpg).toBeNull();
+    // Until the test, MAASP is worked from the forecast at the shoe (14.2),
+    // with the 10.4 ppg mud still in the string (the pumps were off).
+    step(s, GOOD, 1);
+    expect(s.live.maaspPsi).toBeCloseTo((14.2 - 10.4) * 0.052 * 2950, -1);
+
+    // Drill out 10 ft: the crew holds up for the leak-off test.
+    for (let i = 0; i < 600 && s.mode === 'drilling'; i++) step(s, GOOD, 1);
+    expect(s.mode).toBe('leakOff');
+    expect(s.holeDepthFt).toBeCloseTo(2960, 6);
+    run(s, GOOD, 30 * 60);
+    expect(s.mode).toBe('drilling');
+    expect(s.shoe.testedPpg).toBe(s.shoe.strengthPpg);
+    const said = s.radio.calls.find((c) => c.key === 'radio.leakOff' || c.key === 'radio.leakOffPoor');
+    expect(said).toBeDefined();
+  });
+
+  it('charges a casing job once, even if a shut-in interrupts it', () => {
+    const s = createTour('practice', 'interrupt');
+    placeAt(s, 2950, 10.4);
+    s.mode = 'casingPoint';
+    act(s, 'runCasing');
+    const paid = spent(s);
+    run(s, GOOD, 60);
+    expect(act(s, 'shutIn')).toBe(true);
+    run(s, { ...GOOD, gpm: 0 }, 60);
+    act(s, 'openUp');
+    expect(s.mode).toBe('casingPoint');
+    act(s, 'runCasing');
+    expect(spent(s) - paid).toBeLessThan(1000); // only the rig's time
+  });
+
+  it('sometimes gets a poor cement job, which tests weaker than the rock', () => {
+    let poor = 0;
+    for (let i = 0; i < 60; i++) {
+      const s = createTour('practice', `cement${i}`);
+      placeAt(s, 2950, 10.4);
+      s.mode = 'casingPoint';
+      act(s, 'runCasing');
+      s.modeSecondsLeft = 1;
+      step(s, { ...GOOD, gpm: 0 }, 1);
+      const rock = trueLayerAt(s.truth.layers, 2950).fracPpg;
+      if (s.shoe.poorCement) {
+        poor++;
+        expect(rock - s.shoe.strengthPpg).toBeGreaterThanOrEqual(0.4);
+        expect(rock - s.shoe.strengthPpg).toBeLessThanOrEqual(1.0);
+      } else {
+        expect(s.shoe.strengthPpg).toBe(rock);
+      }
+    }
+    expect(poor).toBeGreaterThan(2);
+    expect(poor).toBeLessThan(20);
+  });
+
+  it('warms 0.8 °F per 100 ft from 50 °F at surface in Esker Plains', () => {
+    const s = createTour('practice', 'warm');
+    placeAt(s, 4000, 11.5);
+    step(s, GOOD, 1);
+    expect(s.live.temperatureF).toBeCloseTo(50 + 0.8 * 40, 0);
   });
 });
 
@@ -309,7 +450,7 @@ describe('the lamp table (plan v2)', () => {
     s.live.temperatureF = 300;
     expect(lamps(s).temp).toBe('danger');
     expect(lamps(s).cost).toBe('off');
-    s.money.rig += 0.95 * 60000 - spent(s); // 95% of the budget spent
+    s.money.rig += 0.95 * getWell('practice').budget - spent(s); // 95% of the budget spent
     expect(lamps(s).cost).toBe('warn');
   });
 

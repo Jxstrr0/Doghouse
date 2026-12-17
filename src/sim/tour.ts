@@ -11,8 +11,15 @@
 // kicks, losses, the pit and the shut-in all come from it. Shut in, the well
 // is closed and fluid only leaves through the choke.
 //
+// The well file is the forecast; the sim drills the truth (truth.ts), drawn
+// from the seed when the tour starts. The screens show the forecast window,
+// and the truth shows through as kicks, gas and drilling breaks. Casing is
+// run at the plan's casing points, and a leak-off test after drilling out
+// measures what the new shoe really holds.
+//
 // Pure: no DOM, no clock, no Math.random.
 
+import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import wellTuning from '../data/tuning/well.json';
 import {
@@ -62,6 +69,7 @@ import {
 } from './drilling';
 import { createRadio, say, type RadioLog } from './radio';
 import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
+import { drawTruth, trueLayerAt, withShoe, type TrueLayer, type Truth } from './truth';
 import {
   annularLossPsi,
   annulusCapacityBblPerFt,
@@ -84,7 +92,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 3; // 3: the fluid column (plan v2)
+export const TOUR_STATE_VERSION = 4; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests
 
 /** What the rig is doing. */
 export type Mode =
@@ -93,6 +101,9 @@ export type Mode =
   | 'flowCheck' // pumps off, watching the well for flow
   | 'shutIn' // BOP closed
   | 'trip' // pulling out for a new bit and running back in
+  | 'casingPoint' // at a planned casing point, waiting to run casing
+  | 'casing' // the crew is running and cementing casing
+  | 'leakOff' // testing the new shoe
   | 'td' // at total depth, waiting to run casing
   | 'done' // casing run, well handed over
   | 'lost'; // a blowout: the crew is off the rig and the well is gone
@@ -108,6 +119,20 @@ export interface Inputs {
   mudTargetPpg: number;
   /** Choke opening, 0 (closed) to 1 (open). Only matters when shut in. */
   chokeOpen: number;
+}
+
+/** The deepest casing shoe. */
+export interface Shoe {
+  ft: number;
+  /** What the shoe really holds, as a mud weight, ppg (hidden until the leak-off test). */
+  strengthPpg: number;
+  /** What the leak-off test measured, ppg, or null before the test. */
+  testedPpg: number | null;
+  /** The forecast fracture pressure at the shoe, ppg (MAASP uses it until the test). */
+  forecastPpg: number;
+  poorCement: boolean;
+  /** Pushed past what it holds: it now holds less and takes mud more easily. */
+  broken: boolean;
 }
 
 /** A button on the action bar. */
@@ -166,8 +191,18 @@ export interface Live {
   killMudPpg: number;
   /** Pressure on the casing at surface, psi (the shut-in casing pressure; 0 when open). */
   casingPsi: number;
-  /** The most casing pressure the shoe can take with this mud, psi. */
+  /** The most casing pressure the shoe can take with this mud, psi (from the leak-off test once run). */
   maaspPsi: number;
+  /** Depth of the deepest casing shoe, ft. */
+  shoeFt: number;
+  /**
+   * The forecast mud window for the open hole, ppg: the highest forecast pore
+   * pressure of the open sands, and the weakest forecast fracture pressure
+   * (the shoe's leak-off result once tested). null where there's nothing to
+   * read. This is what the player was told, not the truth.
+   */
+  windowPorePpg: number | null;
+  windowFracPpg: number | null;
 }
 
 export interface TourState {
@@ -193,6 +228,13 @@ export interface TourState {
   mud: { ppg: number; targetPpg: number };
   hole: { cuttingsPct: number; swellPct: number };
 
+  /** The well as it really is: the forecast plus the seed's offsets, drawn once at the start. */
+  truth: Truth;
+  /** The deepest casing shoe. */
+  shoe: Shoe;
+  /** The next planned casing point (index into the well file's list), and whether its job is paid for. */
+  casing: { next: number; paid: boolean };
+
   /** What is in the hole: the string and the annulus, slug by slug. */
   column: Column;
   /** Pressure held at the surface with the BOP shut (the casing gauge), psi. */
@@ -205,7 +247,11 @@ export interface TourState {
    * started; shownBbl is what the gauge last read. The rest are totals.
    */
   pit: { gainBbl: number; shownBbl: number; nextReadAt: number; influxBbl: number; lossBbl: number; ventedBbl: number };
-  gas: { backgroundUnits: number; arrivedUnits: number; parcels: GasParcel[]; nextWanderAt: number };
+  /**
+   * Gas at the shakers, units. Background wanders; creep is background gas
+   * from rock the mud only just holds; arrived is kick and connection gas.
+   */
+  gas: { backgroundUnits: number; creepUnits: number; arrivedUnits: number; parcels: GasParcel[]; nextWanderAt: number };
   /** Total mud pumped this tour, bbl (times connection gas). */
   circulatedBbl: number;
 
@@ -219,7 +265,7 @@ export interface TourState {
   /** Rolling average drilling rate (ft/hr) for spotting a drilling break. */
   ropAvgFtHr: number;
 
-  money: { rig: number; bits: number; mud: number };
+  money: { rig: number; bits: number; mud: number; casing: number };
   stats: { maxGainBbl: number; shutIns: number; tdAtSeconds: number | null; maxCasingPsi: number };
 
   radio: RadioLog;
@@ -232,6 +278,18 @@ export function createTour(wellId: string, seed: string): TourState {
   const streams = createStreams(`${wellId}:${seed}`);
   const g = drill.gas;
   const rig = RIGS[well.rig];
+  // The truth is drawn first, from its own stream, so it never depends on play.
+  const truth = drawTruth(well, regionOf(well), streams.rock);
+  // The surface casing was set and tested before the tour.
+  const surface = trueLayerAt(truth.layers, well.shoeFt).fracPpg;
+  const shoe: Shoe = {
+    ft: well.shoeFt,
+    strengthPpg: surface,
+    testedPpg: surface,
+    forecastPpg: layerAt(well, well.shoeFt).fracPpg,
+    poorCement: false,
+    broken: false,
+  };
   const state: TourState = {
     version: TOUR_STATE_VERSION,
     seed,
@@ -247,12 +305,16 @@ export function createTour(wellId: string, seed: string): TourState {
     bit: { type: well.bit, lifePct: 100, ftDrilled: 0, count: 1 },
     mud: { ppg: well.startMudPpg, targetPpg: well.startMudPpg },
     hole: { cuttingsPct: 0, swellPct: 0 },
+    truth,
+    shoe,
+    casing: { next: 0, paid: false },
     column: createColumn(geometry(rig, well.startDepthFt), well.startMudPpg),
     surfacePsi: 0,
     dpPsi: 0,
     pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0 },
     gas: {
       backgroundUnits: streams.gas.range(g.backgroundMin, g.backgroundMax),
+      creepUnits: 0,
       arrivedUnits: 0,
       parcels: [],
       nextWanderAt: 60,
@@ -264,10 +326,10 @@ export function createTour(wellId: string, seed: string): TourState {
     flowCheck: { sawFlow: false },
     stillSeconds: 0,
     ropAvgFtHr: 0,
-    money: { rig: 0, bits: drill.bit.price[well.bit], mud: 0 },
+    money: { rig: 0, bits: drill.bit.price[well.bit], mud: 0, casing: 0 },
     stats: { maxGainBbl: 0, shutIns: 0, tdAtSeconds: null, maxCasingPsi: 0 },
     radio: createRadio(),
-    live: emptyLive(well),
+    live: emptyLive(well, shoe),
   };
   state.rng = saveStreams(streams);
   // The toolpush's briefing: where the pay sand is and what it wants.
@@ -277,6 +339,10 @@ export function createTour(wellId: string, seed: string): TourState {
       depthFt: pay.topFt,
       ppg: round1(pay.porePpg + 0.2),
     });
+  }
+  const flagged = well.possibleTransition;
+  if (flagged) {
+    say(state.radio, 0, 'toolpush', 'radio.transitionFlag', 'info', { topFt: flagged.topFt, baseFt: flagged.baseFt }, 0);
   }
   return state;
 }
@@ -344,8 +410,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const layout = annulusLayout(col, geo);
   const psiAt = (ft: number): number => annulusPsiAt(layout, ft, surfacePsi, friction, depth);
   const bhp = psiAt(depth);
-  const layers = openLayers(well);
-  const hole = readOpenHole(layers, well.shoeFt, depth, psiAt);
+  const layers = shoeLayers(state);
+  const hole = readOpenHole(layers, state.shoe.ft, depth, psiAt);
 
   // 7. Kicks come in at the bottom, as one slug of whichever fluid most of
   // it is (so two zones kicking at once don't make a stack of thin slugs);
@@ -353,7 +419,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const influxBbl = hole.influxBblPerMin * minutes;
   if (influxBbl > 0) {
     const byFluid: Record<FormationFluid, number> = { gas: 0, oil: 0, water: 0 };
-    for (const r of hole.layers) byFluid[fluidOf(well, layers, r.layer)] += r.influxBblPerMin;
+    for (const r of hole.layers) byFluid[(r.layer as TrueLayer).fluid] += r.influxBblPerMin;
     const main = (Object.keys(byFluid) as FormationFluid[]).reduce((a, b) => (byFluid[b] > byFluid[a] ? b : a));
     addAtBottom(col, influxSlug(main, influxBbl, bhp));
     state.pit.influxBbl += influxBbl;
@@ -368,13 +434,16 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // Mud pouring into broken rock while the well kicks below it: an
   // underground blowout building.
   if (hole.lossBblPerMin > 0 && hole.influxBblPerMin > 0) state.undergroundBbl += hole.lossBblPerMin * minutes;
+  // Mud going into the rock just under the shoe breaks the shoe down.
+  const weakBase = state.shoe.ft + wellTuning.losses.weakZoneFt;
+  if (!state.shoe.broken && hole.layers.some((r) => r.lossBblPerMin > 0 && r.lossDepthFt <= weakBase)) breakShoe(state, stringPpgOf(col));
 
   // 8. Drilling.
   const rock = layerAt(well, depth).rock;
   let rop = 0;
   if (state.mode === 'drilling' && gpm >= drill.rop.minGpmToDrill) {
-    const layer = layerAt(well, depth);
-    const overPsi = bhp - layer.porePpg * wellTuning.psiPerFtPerPpg * depth;
+    // The bit feels the true pore pressure: drilling breaks come from the truth.
+    const overPsi = bhp - trueLayerAt(state.truth.layers, depth).porePpg * wellTuning.psiPerFtPerPpg * depth;
     rop = ropFtPerHr({
       rock,
       bit: state.bit.type,
@@ -387,13 +456,14 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     if (rop > 0) drillAhead(state, well, rop, { wob, rpm, gpm }, dt);
   }
   updateRopAverage(state, rop, dt);
+  if (state.mode === 'drilling') arrivals(state, well);
 
   // 9. Hole condition: shale swells in water-based mud; good flow cleans.
   updateHole(state, well, gpm, rpm, minutes);
   state.stillSeconds = rpm > 0 ? 0 : state.stillSeconds + dt;
 
   // 10. Gas at the shakers.
-  updateGas(state, streams, dt);
+  updateGas(state, streams, bitMarginPpg(state), dt);
 
   // 11. The pit gauge reads every 30 s (no electronic sensors yet).
   state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);
@@ -409,7 +479,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // string and across the bit, plus whatever the annulus side holds), the
   // shut-in drillpipe pressure with the pumps off. A choke move reaches it
   // about a second per 1,000 ft late.
-  const stringPpg = averagePpg(col.string);
+  const stringPpg = stringPpgOf(col);
   const bitPpg = col.string[col.string.length - 1]?.ppg ?? stringPpg;
   const dpTrue = Math.max(
     0,
@@ -422,7 +492,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // 14. Readings for the screens.
   const flowInBblMin = gpm / 42;
   const flowOutBblMin = outBbl / minutes;
-  const openPermeable = layers.filter((l) => l.permeable && l.topFt < depth && l.baseFt > well.shoeFt);
+  const openPermeable = layers.filter((l) => l.permeable && l.topFt < depth && l.baseFt > state.shoe.ft);
   const maxPore = openPermeable.reduce((m, l) => Math.max(m, l.porePpg), 0);
   const annulusPpg = averagePpg(col.annulus);
   const toPpg = wellTuning.psiPerFtPerPpg * depth;
@@ -459,7 +529,9 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     shutInSettled: settled,
     killMudPpg: settled ? killMudPpg(stringPpg, sidpp, depth) : state.mud.ppg,
     casingPsi,
-    maaspPsi: shoeMaaspPsi(well, stringPpg),
+    maaspPsi: shoeMaaspPsi(state.shoe, stringPpg),
+    shoeFt: state.shoe.ft,
+    ...forecastWindow(well, state.shoe, depth),
   };
 
   // 15. Timed modes run out; a blowout ends the well.
@@ -498,35 +570,57 @@ export function act(state: TourState, action: Action): boolean {
       if (state.mode !== 'shutIn') return false;
       const dead = drill.shutIn.deadWithinPsi;
       const stillLive = state.live.sidppPsi > dead || state.live.casingPsi > dead;
-      state.mode = state.holeDepthFt >= well.tdFt ? 'td' : 'drilling';
+      state.mode = restingMode(state, well);
       state.shutIn = { announced: false, settledSeconds: 0, lastDpPsi: state.dpPsi, stillSeconds: 0 };
       say(state.radio, t, 'toolpush', stillLive ? 'radio.openUpLive' : 'radio.openUpDead', stillLive ? 'danger' : 'info', {}, 0);
       return true;
     }
 
     case 'bitTrip':
-      if (state.mode !== 'drilling' && state.mode !== 'td') return false;
+      if (state.mode !== 'drilling' && state.mode !== 'td' && state.mode !== 'casingPoint') return false;
       state.mode = 'trip';
       state.modeSecondsLeft = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * 3600;
       say(state.radio, t, 'toolpush', 'radio.tripStart', 'info', { hours: round1(state.modeSecondsLeft / 3600) }, 0);
       return true;
 
-    case 'runCasing':
-      if (state.mode !== 'td') return false;
-      state.mode = 'done';
-      say(state.radio, t, 'toolpush', 'radio.handover', 'info', {}, 0);
+    case 'runCasing': {
+      if (state.mode === 'td') {
+        // Production casing at TD: the completions crew takes it from here.
+        state.mode = 'done';
+        say(state.radio, t, 'toolpush', 'radio.handover', 'info', {}, 0);
+        return true;
+      }
+      if (state.mode !== 'casingPoint') return false;
+      const c = casingTuning;
+      const ft = state.holeDepthFt;
+      // Paid once, even if a shut-in interrupts the job and it starts again.
+      if (!state.casing.paid) {
+        state.money.casing += ft * c.dollarsPerFt + c.cementJobDollars;
+        state.casing.paid = true;
+      }
+      // Trip the bit out, run the casing, cement it, trip back in.
+      const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft + c.runHoursPer1000Ft) + c.cementHours;
+      state.mode = 'casing';
+      state.modeSecondsLeft = hours * 3600;
+      say(state.radio, t, 'toolpush', 'radio.casingStart', 'info', { hours: round1(hours) }, 0);
       return true;
+    }
   }
 }
 
 /** What the tour has cost so far, dollars. */
 export function spent(state: TourState): number {
-  return state.money.rig + state.money.bits + state.money.mud;
+  return state.money.rig + state.money.bits + state.money.mud + state.money.casing;
 }
 
 /** The well's budget minus what's spent, dollars. */
 export function budgetLeft(state: TourState): number {
   return getWell(state.wellId).budget - spent(state);
+}
+
+/** Gas at the shakers, units: background, creep and anything arriving. */
+export function gasUnits(state: TourState): number {
+  return state.gas.backgroundUnits + state.gas.creepUnits + state.gas.arrivedUnits;
 }
 
 /** Pit gain (+) or loss (-) right now, bbl, before the gauge's delay. */
@@ -634,7 +728,8 @@ function drillAhead(
   c: { wob: number; rpm: number; gpm: number },
   dt: number,
 ): void {
-  const stop = Math.min(state.nextConnectionFt, well.tdFt);
+  let stop = Math.min(state.nextConnectionFt, well.tdFt, nextCasingFt(state, well));
+  if (state.shoe.testedPpg === null) stop = Math.min(stop, leakOffFt(state));
   const ft = Math.min((rop * dt) / 3600, stop - state.holeDepthFt);
   if (ft <= 0) return;
   const rock = layerAt(well, state.holeDepthFt).rock;
@@ -661,20 +756,37 @@ function drillAhead(
   }
 
   lookAhead(state, well);
+}
 
-  // At TD or the next connection.
-  if (state.holeDepthFt >= well.tdFt - 1e-6) {
+/**
+ * Where drilling stops: TD, a casing point, the leak-off test after drilling
+ * out a new shoe, or the next connection. Checked every drilling step, so a
+ * stop that comes due while the well was shut in still happens.
+ */
+function arrivals(state: TourState, well: WellSpec): void {
+  const t = state.seconds;
+  const depth = state.holeDepthFt;
+  const casingFt = nextCasingFt(state, well);
+  if (depth >= well.tdFt - 1e-6) {
     state.holeDepthFt = well.tdFt;
     state.mode = 'td';
-    state.stats.tdAtSeconds = state.seconds;
-    say(state.radio, state.seconds, 'toolpush', 'radio.td', 'info', { depthFt: well.tdFt }, 0);
-  } else if (state.holeDepthFt >= state.nextConnectionFt - 1e-6) {
+    state.stats.tdAtSeconds = t;
+    say(state.radio, t, 'toolpush', 'radio.td', 'info', { depthFt: well.tdFt }, 0);
+  } else if (depth >= casingFt - 1e-6) {
+    state.holeDepthFt = casingFt;
+    state.mode = 'casingPoint';
+    say(state.radio, t, 'toolpush', 'radio.casingPoint', 'info', { depthFt: casingFt }, 0);
+  } else if (state.shoe.testedPpg === null && depth >= leakOffFt(state) - 1e-6) {
+    state.mode = 'leakOff';
+    state.modeSecondsLeft = casingTuning.leakOffMinutes * 60;
+    say(state.radio, t, 'toolpush', 'radio.leakOffStart', 'info', {}, 0);
+  } else if (depth >= state.nextConnectionFt - 1e-6) {
     state.holeDepthFt = state.nextConnectionFt;
     const rig = RIGS[well.rig];
     state.nextConnectionFt += rig.standFt;
     state.mode = 'connection';
     state.modeSecondsLeft = rig.connectionMinutes * 60;
-    say(state.radio, state.seconds, 'floorhand', 'radio.connection', 'info', {}, drill.radio.connectionCallEverySeconds);
+    say(state.radio, t, 'floorhand', 'radio.connection', 'info', {}, drill.radio.connectionCallEverySeconds);
   }
 }
 
@@ -714,7 +826,7 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
   const h = drill.hole;
   // Water-based mud: open shale swells about 1% an hour.
   const shaleOpen = well.layers.some(
-    (l) => l.rock === 'shale' && l.baseFt > well.shoeFt && l.topFt < state.holeDepthFt,
+    (l) => l.rock === 'shale' && l.baseFt > state.shoe.ft && l.topFt < state.holeDepthFt,
   );
   if (shaleOpen && state.mode !== 'done') state.hole.swellPct += (h.shaleSwellPctPerHour * minutes) / 60;
   // Circulating fast enough, with the pipe turning, lifts the cuttings bed out.
@@ -723,8 +835,20 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
   }
 }
 
-function updateGas(state: TourState, streams: RngStreams, dt: number): void {
+/**
+ * How far the mud in the annulus sits above the true pore pressure of the
+ * rock at the bit, ppg, whatever the rock. A hidden transition zone thins
+ * it even in shale, which can't kick but does give up gas.
+ */
+function bitMarginPpg(state: TourState): number {
+  return averagePpg(state.column.annulus) - trueLayerAt(state.truth.layers, state.holeDepthFt).porePpg;
+}
+
+function updateGas(state: TourState, streams: RngStreams, bitMargin: number, dt: number): void {
   const g = drill.gas;
+  // Background creeps up while the overbalance at the bit is thin.
+  const thin = 1 - clamp(bitMargin / g.creepMarginPpg, 0, 1);
+  state.gas.creepUnits += (g.creepUnits * thin - state.gas.creepUnits) * Math.min(1, dt / (g.creepMinutes * 60));
   if (state.seconds >= state.gas.nextWanderAt) {
     state.gas.backgroundUnits = clamp(
       state.gas.backgroundUnits + streams.gas.normal() * g.backgroundStep,
@@ -750,7 +874,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
       state.mode = 'drilling';
       // A thin overbalance shows up as a gas spike a bottoms-up later.
       const g = drill.gas;
-      const margin = state.live.staticMarginPpg;
+      const margin = Math.min(state.live.staticMarginPpg, bitMarginPpg(state));
       if (margin < g.connectionGasMarginPpg) {
         const thin = 1 - clamp(margin / g.connectionGasMarginPpg, 0, 1);
         const units = g.connectionMin + (g.connectionMax - g.connectionMin) * thin * streams.gas.range(0.7, 1);
@@ -763,11 +887,26 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
       say(state.radio, t, 'toolpush', state.flowCheck.sawFlow ? 'radio.flowCheckFlowing' : 'radio.flowCheckStatic', state.flowCheck.sawFlow ? 'danger' : 'info', {}, 0);
       break;
     case 'trip':
-      state.mode = state.holeDepthFt >= well.tdFt ? 'td' : 'drilling';
+      state.mode = restingMode(state, well);
       state.bit = { type: state.bit.type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
       state.money.bits += drill.bit.price[state.bit.type];
       say(state.radio, t, 'toolpush', 'radio.tripDone', 'info', {}, 0);
       break;
+    case 'casing':
+      setShoe(state, well, streams);
+      state.mode = 'drilling';
+      say(state.radio, t, 'toolpush', 'radio.casingDone', 'info', { depthFt: state.shoe.ft, newFt: casingTuning.newHoleFt }, 0);
+      break;
+    case 'leakOff': {
+      const shoe = state.shoe;
+      shoe.testedPpg = shoe.strengthPpg;
+      state.mode = 'drilling';
+      const maasp = Math.round(shoeMaaspPsi(shoe, stringPpgOf(state.column)));
+      const params = { ppg: round1(shoe.strengthPpg), maasp };
+      if (shoe.poorCement) say(state.radio, t, 'toolpush', 'radio.leakOffPoor', 'warn', { ...params, forecast: round1(shoe.forecastPpg) }, 0);
+      else say(state.radio, t, 'toolpush', 'radio.leakOff', 'info', params, 0);
+      break;
+    }
     default:
       break;
   }
@@ -781,11 +920,13 @@ function crewCalls(state: TourState): void {
   const a = drill.calls;
   if (shown >= a.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
-  const gas = state.gas.backgroundUnits + state.gas.arrivedUnits;
+  const gas = gasUnits(state);
   if (gas >= a.gasUnits) say(state.radio, t, 'mudLogger', 'radio.gas', 'warn', { units: Math.round(gas) });
   if (state.bit.lifePct <= a.bitPct && state.mode === 'drilling') say(state.radio, t, 'derrickhand', 'radio.bitWorn', 'warn', { pct: Math.round(state.bit.lifePct) });
   if (live.bitBouncing) say(state.radio, t, 'floorhand', 'radio.bitBounce', 'warn');
-  if (live.gpm > 0 && live.fracMarginPpg < a.fracMarginPpg && live.fracMarginPpg > 0) say(state.radio, t, 'toolpush', 'radio.nearFrac', 'warn', { ppg: round2(live.ecdPpg) });
+  // The toolpush only knows the forecast (and the shoe test), so the warning comes from that.
+  const toldFracMargin = live.windowFracPpg === null ? NO_MARGIN : live.windowFracPpg - live.ecdPpg;
+  if (live.gpm > 0 && toldFracMargin < a.fracMarginPpg && toldFracMargin > 0) say(state.radio, t, 'toolpush', 'radio.nearFrac', 'warn', { ppg: round2(live.ecdPpg) });
   if (live.lossBblMin > 0) say(state.radio, t, 'mudLogger', 'radio.losses', 'danger');
   if (live.stickingRisk) say(state.radio, t, 'toolpush', 'radio.sticking', 'warn');
   if (live.gpm > 0 && live.gpm < a.lowFlowGpm && state.mode === 'drilling' && live.wobKlb > 0) say(state.radio, t, 'toolpush', 'radio.lowFlow', 'warn');
@@ -812,17 +953,98 @@ function openLayers(well: WellSpec): Layer[] {
   return well.layers.map(toPressureLayer);
 }
 
+/** The true layers with the shoe's own strength in the first ft below it. */
+function shoeLayers(state: TourState): TrueLayer[] {
+  const shoe = state.shoe;
+  return withShoe(state.truth.layers, {
+    ft: shoe.ft,
+    strengthPpg: shoe.strengthPpg,
+    lossFactor: shoe.broken ? casingTuning.brokenLossFactor : 1,
+  });
+}
+
+/** The mud weight in the string (what MAASP and kill mud are worked from), ppg. */
+function stringPpgOf(col: Column): number {
+  return averagePpg(col.string);
+}
+
+/** The next planned casing point, ft (Infinity once they're all set). */
+function nextCasingFt(state: TourState, well: WellSpec): number {
+  return well.casingPoints[state.casing.next] ?? Infinity;
+}
+
+/** Where the leak-off test is run: newHoleFt below the shoe. */
+function leakOffFt(state: TourState): number {
+  return state.shoe.ft + casingTuning.newHoleFt;
+}
+
+/** What the rig goes back to after a shut-in or a trip: TD, a casing point, or drilling. */
+function restingMode(state: TourState, well: WellSpec): Mode {
+  if (state.holeDepthFt >= well.tdFt - 1e-6) return 'td';
+  if (state.holeDepthFt >= nextCasingFt(state, well) - 1e-6) return 'casingPoint';
+  return 'drilling';
+}
+
+/**
+ * The cement has set: a new shoe at the casing point. What it really holds
+ * is the true fracture pressure there, less a seeded chance of a poor
+ * cement job. The open shale above is behind pipe now, so the hole starts
+ * clean.
+ */
+function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
+  const c = casingTuning;
+  const ft = nextCasingFt(state, well);
+  const poor = streams.rock.next() < c.poorCementChance;
+  const [minPpg, maxPpg] = c.poorCementPpg as [number, number];
+  const weaker = poor ? streams.rock.range(minPpg, maxPpg) : 0;
+  state.shoe = {
+    ft,
+    strengthPpg: trueLayerAt(state.truth.layers, ft).fracPpg - weaker,
+    testedPpg: null,
+    forecastPpg: layerAt(well, ft).fracPpg,
+    poorCement: poor,
+    broken: false,
+  };
+  state.casing = { next: state.casing.next + 1, paid: false };
+  state.hole = { cuttingsPct: 0, swellPct: 0 };
+}
+
+/** Mud forced into the rock under the shoe: it breaks down, holds less from now on, and the crew knows it. */
+function breakShoe(state: TourState, stringPpg: number): void {
+  const shoe = state.shoe;
+  shoe.broken = true;
+  shoe.strengthPpg -= casingTuning.brokenDropPpg;
+  shoe.testedPpg = shoe.strengthPpg;
+  say(state.radio, state.seconds, 'toolpush', 'radio.shoeBroken', 'danger', {
+    ppg: round1(shoe.strengthPpg),
+    maasp: Math.round(shoeMaaspPsi(shoe, stringPpg)),
+  }, 0);
+}
+
+/**
+ * The forecast mud window for the open hole: what the player was told. The
+ * pore side is the highest forecast pore pressure of the open sands; the
+ * fracture side is the weakest forecast fracture pressure below the shoe,
+ * with the shoe's own leak-off result standing in for the rock at the shoe
+ * once it has been tested.
+ */
+function forecastWindow(well: WellSpec, shoe: Shoe, depthFt: number): { windowPorePpg: number | null; windowFracPpg: number | null } {
+  let pore: number | null = null;
+  let frac = shoe.testedPpg ?? shoe.forecastPpg;
+  for (const layer of well.layers) {
+    if (layer.baseFt <= shoe.ft || layer.topFt >= depthFt) continue;
+    const p = toPressureLayer(layer);
+    if (p.permeable) pore = Math.max(pore ?? 0, layer.porePpg);
+    if (layer.topFt > shoe.ft) frac = Math.min(frac, layer.fracPpg);
+  }
+  return { windowPorePpg: pore, windowFracPpg: frac };
+}
 function geometry(rig: RigSpec, depthFt: number): Geometry {
   return {
     depthFt,
     stringBblPerFt: pipeCapacityBblPerFt(rig.pipeIdIn),
     annulusBblPerFt: annulusCapacityBblPerFt(rig.holeIn, rig.pipeOdIn),
   };
-}
-
-/** What a layer gives when it kicks (water if the well file doesn't say). */
-function fluidOf(well: WellSpec, layers: Layer[], layer: Layer): FormationFluid {
-  return well.layers[layers.indexOf(layer)]?.fluid ?? 'water';
 }
 
 function layerIndexAt(well: WellSpec, depthFt: number): number {
@@ -835,7 +1057,7 @@ function deepestPermeable(well: WellSpec): Layer | undefined {
   return layers.reduce<Layer | undefined>((best, l) => (!best || l.porePpg > best.porePpg ? l : best), undefined);
 }
 
-function emptyLive(well: WellSpec): Live {
+function emptyLive(well: WellSpec, shoe: Shoe): Live {
   return {
     wobKlb: 0,
     rpm: 0,
@@ -866,16 +1088,18 @@ function emptyLive(well: WellSpec): Live {
     shutInSettled: false,
     killMudPpg: well.startMudPpg,
     casingPsi: 0,
-    maaspPsi: shoeMaaspPsi(well, well.startMudPpg),
+    maaspPsi: shoeMaaspPsi(shoe, well.startMudPpg),
+    shoeFt: shoe.ft,
+    ...forecastWindow(well, shoe, well.startDepthFt),
   };
 }
 
 /**
- * MAASP at the casing shoe. Until leak-off tests arrive (milestone 2) the
- * leak-off result is the fracture pressure of the rock just below the shoe.
+ * MAASP at the casing shoe (plan v2): from the leak-off test's result, or
+ * the forecast fracture pressure at the shoe until the test has been run.
  */
-function shoeMaaspPsi(well: WellSpec, mudPpg: number): number {
-  return maaspPsi(layerAt(well, well.shoeFt + 1).fracPpg, mudPpg, well.shoeFt);
+function shoeMaaspPsi(shoe: Shoe, mudPpg: number): number {
+  return maaspPsi(shoe.testedPpg ?? shoe.forecastPpg, mudPpg, shoe.ft);
 }
 
 function margin(x: number): number {

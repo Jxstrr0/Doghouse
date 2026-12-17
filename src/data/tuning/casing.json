@@ -1,0 +1,13 @@
+{
+  "about": "Casing, cement and the leak-off test (plan v2). Running casing takes runHoursPer1000Ft and cementing cementHours, plus a trip out and back in with the bit (drilling.json's tripHoursPer1000Ft). Casing costs dollarsPerFt (plan v2: $25 to $90 by size and grade; Esker's small sizes sit at the cheap end) and each cement job cementJobDollars ($40k to $250k). After newHoleFt of new hole below a fresh shoe the crew runs a leak-off test for leakOffMinutes, which measures the shoe's true strength as a mud weight. A poor cement job (poorCementChance) leaves the shoe weaker by poorCementPpg. Pressure past what the shoe holds breaks it down: it then holds brokenDropPpg less and takes mud brokenLossFactor times as easily.",
+  "runHoursPer1000Ft": 2,
+  "cementHours": 6,
+  "dollarsPerFt": 30,
+  "cementJobDollars": 40000,
+  "newHoleFt": 10,
+  "leakOffMinutes": 30,
+  "poorCementChance": 0.15,
+  "poorCementPpg": [0.4, 1.0],
+  "brokenDropPpg": 0.6,
+  "brokenLossFactor": 3
+}

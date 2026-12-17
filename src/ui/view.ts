@@ -7,7 +7,7 @@ import alarmTuning from '../data/tuning/alarms.json';
 import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
 import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
-import { NO_MARGIN, budgetLeft, getWell, holePct, spent, type TourState } from '../sim/tour';
+import { NO_MARGIN, budgetLeft, gasUnits, getWell, holePct, spent, type TourState } from '../sim/tour';
 import { layerAt } from '../sim/data';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
 
@@ -76,7 +76,7 @@ export interface CabView {
   /** The end-of-well card: handed over, or lost in a blowout. */
   done: null | { title: string; note: string | null; rows: [string, string][] };
   /** Labels for the Hole view, in the player's units. */
-  hole: { bit: string; ecd: string; shoe: string; pore: string; frac: string };
+  hole: { bit: string; ecd: string; shoe: string; casingPoint: string | null; pore: string; frac: string };
 }
 
 /** The fader settings the player has chosen, in real units. */
@@ -134,9 +134,9 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   // Gauges.
   const gauges = gaugeViews(state, f, lampLevels);
 
-  // ECD window: the highest open pore pressure to the weakest fracture pressure.
-  const pore = live.poreMarginPpg >= NO_MARGIN ? null : live.wellborePpg - live.poreMarginPpg;
-  const frac = live.fracMarginPpg >= NO_MARGIN ? null : live.wellborePpg + live.fracMarginPpg;
+  // ECD window: the forecast (what the player was told), never the truth.
+  const pore = live.windowPorePpg;
+  const frac = live.windowFracPpg;
 
   // Radio.
   const calls = state.radio.calls;
@@ -190,16 +190,10 @@ function modeKey(state: TourState): StringKey {
 
 function gaugeViews(state: TourState, f: Formatter, lampLevels: Record<LampId, LampLevel>): Record<GaugeId, GaugeView> {
   const live = state.live;
-  const gas = state.gas.backgroundUnits + state.gas.arrivedUnits;
+  const gas = gasUnits(state);
   const pit = state.pit.shownBbl;
   const pitLevel = worst(lampLevels.kick, lampLevels.loss);
-  const thin = alarmTuning.ecdGauge.thinMarginPpg;
-  const ecdLevel: GaugeLevel =
-    live.poreMarginPpg < 0 || live.fracMarginPpg < 0
-      ? 'danger'
-      : Math.min(live.poreMarginPpg, live.fracMarginPpg) < thin
-        ? 'warn'
-        : 'off';
+  const ecdLevel = forecastVerdict(state) === 'help.verdict.safe' ? 'off' : forecastVerdict(state) === 'help.verdict.thin' ? 'warn' : 'danger';
   const g = (
     label: StringKey,
     value: number,
@@ -257,14 +251,7 @@ function helperLine(
   const full = (id: GaugeId): string => `${gauges[id].text} ${gauges[id].unit}`;
   switch (selected) {
     case 'ecd': {
-      const verdict =
-        live.poreMarginPpg < 0
-          ? 'help.verdict.under'
-          : live.fracMarginPpg < 0
-            ? 'help.verdict.over'
-            : Math.min(live.poreMarginPpg, live.fracMarginPpg) < alarmTuning.ecdGauge.thinMarginPpg
-              ? 'help.verdict.thin'
-              : 'help.verdict.safe';
+      const verdict = forecastVerdict(state);
       const ecd = f.density.value(live.ecdPpg);
       if (frac === null) return t('help.ecdNoPore', { ecd, frac: '?', verdict: t(verdict) });
       if (pore === null) return t('help.ecdNoPore', { ecd, frac: f.density.value(frac), verdict: t(verdict) });
@@ -291,6 +278,23 @@ function helperLine(
     case 'bit':
       return t('help.bit', { pct: `${gauges.bit.text}%` });
   }
+}
+
+/**
+ * How the hole pressure sits in the forecast window: the gauge colour and the
+ * helper's verdict. Read against the forecast, as the player would; the
+ * truth shows itself in kicks, gas and losses.
+ */
+function forecastVerdict(state: TourState): StringKey {
+  const live = state.live;
+  const pore = live.windowPorePpg;
+  const frac = live.windowFracPpg;
+  const poreMargin = pore === null ? NO_MARGIN : live.wellborePpg - pore;
+  const fracMargin = frac === null ? NO_MARGIN : frac - live.wellborePpg;
+  if (poreMargin < 0) return 'help.verdict.under';
+  if (fracMargin < 0) return 'help.verdict.over';
+  if (Math.min(poreMargin, fracMargin) < alarmTuning.ecdGauge.thinMarginPpg) return 'help.verdict.thin';
+  return 'help.verdict.safe';
 }
 
 function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['faders'] {
@@ -320,8 +324,12 @@ function actionViews(state: TourState, tdFt: number): CabView['actions'] {
       m === 'shutIn'
         ? { label: t('action.openUp'), enabled: true, hold: true }
         : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
-    casing: { label: atTd ? t('action.runCasing') : t('action.casing'), enabled: m === 'td', hold: false },
-    bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td', hold: true },
+    casing: {
+      label: atTd || m === 'casingPoint' ? t('action.runCasing') : t('action.casing'),
+      enabled: m === 'td' || m === 'casingPoint',
+      hold: false,
+    },
+    bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td' || m === 'casingPoint', hold: true },
   };
 }
 
@@ -364,10 +372,12 @@ function capitalise(text: string): string {
 function holeLabels(state: TourState, f: Formatter): CabView['hole'] {
   const well = getWell(state.wellId);
   const layer = layerAt(well, state.holeDepthFt);
+  const planFt = well.casingPoints[state.casing.next];
   return {
     bit: t('window.bit', { depth: f.full(f.depth, state.holeDepthFt) }),
     ecd: t('window.ecd', { value: f.density.value(state.live.wellborePpg) }),
-    shoe: t('window.shoe', { depth: f.full(f.depth, well.shoeFt) }),
+    shoe: t('window.shoe', { depth: f.full(f.depth, state.shoe.ft) }),
+    casingPoint: planFt === undefined ? null : t('window.casingPoint', { depth: f.full(f.depth, planFt) }),
     pore: t('window.pore', { value: f.density.value(layer.porePpg) }),
     frac: t('window.frac', { value: f.density.value(layer.fracPpg) }),
   };

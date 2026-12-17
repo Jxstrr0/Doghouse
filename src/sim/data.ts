@@ -51,6 +51,10 @@ export const RIGS = rigsJson as unknown as Record<RigId, RigSpec>;
 
 export interface RegionSpec {
   tempGradientPer100Ft: number;
+  /** How far each layer's true pressures may sit from the forecast, ± ppg (plan v2). */
+  offsetPpg: number;
+  /** Chance that a well flagged with a possible transition zone really has one. */
+  transitionChance: number;
 }
 
 export const REGIONS = regionsJson as unknown as Record<string, RegionSpec>;
@@ -78,7 +82,14 @@ export interface WellSpec {
   rig: RigId;
   bit: BitType;
   tdFt: number;
+  /** Surface casing, already set and tested when the tour starts, ft. */
   shoeFt: number;
+  /** Where the plan sets more casing on the way down, ft (TD's production casing not counted). */
+  casingPoints: number[];
+  /** Where the plan says a transition zone may hide (plan v2's "possible transition zone"). */
+  possibleTransition?: { topFt: number; baseFt: number };
+  /** This well's own chance of a real transition zone, if not the region's. */
+  transitionChance?: number;
   startDepthFt: number;
   startMudPpg: number;
   budget: number;

@@ -316,24 +316,38 @@ button {
   display: none;
 }
 
-/* Kill sheet view: sits between the clock chips and the tabs (scrolls
-   if the sheet runs longer), with the chart beside the first rows. */
+/* Kill view: a button filling the window above the tabs: status, the
+   summary line, then the chart taking what height is left. The clock chips
+   step aside while it shows (the Rate box still says "Shut in"), because on
+   a small phone the window is only a few lines tall. */
+.cab[data-view='kill'] .cab__top {
+  display: none;
+}
+
 .cab__killview {
   position: absolute;
-  top: calc(14px + 1rem);
+  top: 0;
   bottom: 54px;
   left: 0;
   right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
   overflow-y: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  grid-template-rows: auto 1fr;
-  align-content: start;
-  gap: 4px 10px;
-  padding: 2px 10px 6px;
+  padding: 6px 10px 4px;
+  border: 0;
   background: var(--cab-1);
+  color: var(--text);
+  font: inherit;
   font-size: 0.75rem;
   line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cab__killview:disabled {
+  cursor: default;
 }
 
 .cab:not([data-view='kill']) .cab__killview {
@@ -341,8 +355,6 @@ button {
 }
 
 .kill__status {
-  grid-column: 1 / -1;
-  margin: 0;
   font-weight: 700;
 }
 
@@ -351,10 +363,20 @@ button {
   color: var(--text-dim);
 }
 
+/* The summary line ends with a chevron: tap for the full sheet. */
+.kill__summary {
+  color: var(--text-dim);
+}
+
+.kill__summary::after {
+  content: ' \203A';
+}
+
 .kill__chart {
   display: block;
+  flex: 1 1 auto;
   width: 100%;
-  height: 4.5em;
+  min-height: 12px;
   background: var(--cab-0);
   border-radius: 4px;
 }
@@ -380,21 +402,61 @@ button {
   vector-effect: non-scaling-stroke;
 }
 
-.kill__rows {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 1px 8px;
-  margin: 0;
+/* The full kill sheet: drops over the top of the panel (lamps, radio and
+   gauges, and on a small phone most of the faders), with a Close button.
+   The action buttons stay free. */
+.kill-sheet {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 10px 12px;
+  background: var(--cab-1);
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
 }
 
-.kill__rows dt {
+.kill-sheet__title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.kill-sheet__note {
+  margin: 0 0 8px;
   color: var(--text-dim);
 }
 
-.kill__rows dd {
+.kill-sheet__rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0 0 10px;
+}
+
+.kill-sheet__rows dt {
+  color: var(--text-dim);
+}
+
+.kill-sheet__rows dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+
+.kill-sheet__close {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  background: var(--cab-0);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+
 
 .cab__labels {
   position: absolute;
@@ -521,6 +583,7 @@ button {
 
 /* --- Panel ------------------------------------------------------------------- */
 .panel {
+  position: relative; /* for the kill sheet */
   display: grid;
   gap: var(--gap);
   min-width: 0;

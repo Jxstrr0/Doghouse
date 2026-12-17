@@ -87,7 +87,12 @@ export interface CabView {
 
 /** The Kill sheet view: a status line, the schedule as a chart, and the sheet's rows. */
 export interface KillSheetView {
+  /** One short line for the Kill tab. */
   status: string;
+  /** ICP, FCP and the kill mud on one line (null before a kill sheet). */
+  summary: string | null;
+  /** What to do next, in full, at the top of the open sheet (null when there's nothing to do). */
+  note: string | null;
   /** The drillpipe schedule, psi against strokes, and where the kill is on it (null before a kill sheet). */
   chart: null | {
     icp: number;
@@ -329,7 +334,7 @@ function scheduleVerdict(dp: number, target: number): StringKey {
 function killSheetView(state: TourState, f: Formatter): KillSheetView {
   const sheet = state.killSheet;
   const live = state.live;
-  if (!sheet) return { status: t('kill.none'), chart: null, rows: [] };
+  if (!sheet) return { status: t('kill.none'), summary: null, note: null, chart: null, rows: [] };
   const kill = state.kill;
   const total = sheet.strokesToBit + sheet.strokesBitToSurface;
   const p = (psi: number): string => f.full(f.pressure, psi);
@@ -348,14 +353,22 @@ function killSheetView(state: TourState, f: Formatter): KillSheetView {
     [t('kill.row.mud'), f.full(f.density, sheet.mudPpg)],
     [t('kill.row.scr'), t('kill.scrValue', { psi: p(sheet.scrPsi), spm: num(sheet.scrSpm), depth: f.full(f.depth, sheet.scrDepthFt) })],
   ];
+  const mix = f.full(f.density, sheet.mixPpg);
   let status: string;
+  let note: string | null = null;
   const open = state.mode === 'shutIn' && sheet.atSeconds >= state.shutIn.startedAt;
   if (!open) status = t('kill.closed');
-  else if (!kill) status = t('kill.ready', { mix: f.full(f.density, sheet.mixPpg), icp: p(sheet.icpPsi) });
-  else if (kill.phase === 'dead') status = t('kill.dead');
-  else if (kill.phase === 'check') status = t('kill.check');
-  else if (kill.phase === 'weightUp') status = t('kill.weightUp', { mix: f.full(f.density, sheet.mixPpg) });
-  else
+  else if (!kill) {
+    status = t('kill.ready', { mix, icp: p(sheet.icpPsi) });
+    note = t('kill.readyNote', { mix, icp: p(sheet.icpPsi) });
+  } else if (kill.phase === 'dead') status = t('kill.dead');
+  else if (kill.phase === 'check') {
+    status = t('kill.check');
+    note = t('kill.checkNote');
+  } else if (kill.phase === 'weightUp') {
+    status = t('kill.weightUp', { mix });
+    note = t('kill.weightUpNote', { mix });
+  } else
     status = t('kill.circulating', {
       method: t(kill.method === 'waitWeight' ? 'kill.method.waitWeight' : 'kill.method.drillers'),
       n: num(kill.circulation),
@@ -365,6 +378,8 @@ function killSheetView(state: TourState, f: Formatter): KillSheetView {
   const onSchedule = open && kill !== null && (kill.phase === 'circulating' || kill.phase === 'weightUp');
   return {
     status,
+    summary: t('kill.summary', { icp: p(sheet.icpPsi), fcp: p(sheet.fcpPsi), mix }),
+    note,
     chart: {
       icp: sheet.icpPsi,
       fcp: sheet.fcpPsi,

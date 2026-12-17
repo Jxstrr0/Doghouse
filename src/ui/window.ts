@@ -25,6 +25,8 @@ export interface CabWindowLabels {
 
 export interface CabWindow {
   root: HTMLElement;
+  /** The full kill sheet, which opens from the Kill tab over the panel below. */
+  sheet: HTMLElement;
   /** The corner slots for the pause and speed buttons. */
   corners: { left: HTMLElement; right: HTMLElement };
   update(state: TourState, view: CabWindowView, labels: CabWindowLabels): void;
@@ -124,9 +126,12 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
   const tabs = el('div', { class: 'cab__tabs', role: 'group', 'aria-label': t('window.views') }, [tabRig, tabHole, tabKill]);
   const bottom = el('div', { class: 'cab__bottom' }, [left, tabs, right]);
 
-  // Kill sheet view: a status line, the schedule chart, the sheet's rows.
-  // It scrolls between the chips and the tabs when the text is large.
-  const killStatus = el('p', { class: 'kill__status' });
+  // Kill view: where the kill stands, the three numbers that matter while
+  // pumping, and the drillpipe schedule drawn against strokes. The window is
+  // short on a small phone, so the whole view is a button that opens the
+  // full sheet (every number the toolpush worked out) over the panel below.
+  const killStatus = el('span', { class: 'kill__status' });
+  const killSummary = el('span', { class: 'kill__summary' });
   const scheduleLine = svg('polyline', { class: 'kill__schedule' });
   const strokeMark = svg('line', { class: 'kill__strokes', y1: 0, y2: 60 });
   // A zero-length line with a round cap: a dot that stays round although
@@ -137,13 +142,39 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
     strokeMark,
     dpMark,
   ]);
-  const killRows = el('dl', { class: 'kill__rows' });
-  const killView = el('div', { class: 'cab__killview', role: 'region', 'aria-label': t('window.killAlt'), tabindex: 0 }, [
-    killStatus,
-    chart,
+  const killView = el(
+    'button',
+    { class: 'cab__killview', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'kill-sheet' },
+    [killStatus, killSummary, chart],
+  );
+
+  const killNote = el('p', { class: 'kill-sheet__note' });
+  const killRows = el('dl', { class: 'kill-sheet__rows' });
+  const closeSheet = el('button', { class: 'kill-sheet__close', type: 'button' }, [t('window.killClose')]);
+  const sheet = el('section', { class: 'kill-sheet', id: 'kill-sheet', hidden: true, 'aria-label': t('window.killAlt') }, [
+    el('h2', { class: 'kill-sheet__title' }, [t('window.killSheet')]),
+    killNote,
     killRows,
+    closeSheet,
   ]);
   let killRowsFor = '';
+  let sheetOpen = false;
+  const showSheet = (open: boolean): void => {
+    sheetOpen = open;
+    sheet.hidden = !open;
+    setAttr(killView, 'aria-expanded', open ? 'true' : 'false');
+  };
+  killView.addEventListener('click', () => showSheet(!sheetOpen));
+  closeSheet.addEventListener('click', () => {
+    showSheet(false);
+    killView.focus();
+  });
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      showSheet(false);
+      killView.focus();
+    }
+  });
 
   const root = el('section', { class: 'cab', 'aria-label': t('window.views') }, [rig, holeView, killView, top, bottom]);
 
@@ -206,6 +237,7 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
 
   return {
     root,
+    sheet,
     corners: { left, right },
     update(state, view, labels) {
       setText(clockChip, labels.clock);
@@ -217,10 +249,17 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
       setAttr(tabKill, 'aria-pressed', view === 'kill' ? 'true' : 'false');
       const well = getWell(state.wellId);
 
+      if (view !== 'kill' && sheetOpen) showSheet(false);
       if (view === 'kill') {
         const k = labels.killSheet;
         setText(killStatus, k.status);
+        killSummary.hidden = k.summary === null;
+        setText(killSummary, k.summary ?? '');
         setData(killView, 'empty', k.chart ? 'false' : 'true');
+        killView.disabled = k.rows.length === 0;
+        if (killView.disabled && sheetOpen) showSheet(false);
+        killNote.hidden = k.note === null;
+        setText(killNote, k.note ?? '');
         chart.style.display = k.chart ? '' : 'none';
         if (k.chart) {
           // y runs from 0 psi at the bottom to a little over ICP at the top.

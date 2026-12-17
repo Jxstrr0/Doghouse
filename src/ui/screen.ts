@@ -330,7 +330,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     ],
   );
 
-  const panel = el('div', { class: 'panel' }, [lampRow, radioBox, gaugesBox, faderRow, actionBar]);
+  // The kill sheet opens over the top of the panel, under the cab window.
+  const panel = el('div', { class: 'panel' }, [cab.sheet, lampRow, radioBox, gaugesBox, faderRow, actionBar]);
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
     readouts,

@@ -53,6 +53,7 @@ describe('the Kill tab', () => {
     expect(v.killSheet.chart).toBeNull();
     expect(v.killSheet.rows).toHaveLength(0);
     expect(v.killSheet.status).toContain('No kill sheet');
+    expect(v.killSheet.summary).toBeNull();
     expect(v.sppBand).toEqual({ from: null, to: null });
   });
 
@@ -63,6 +64,8 @@ describe('the Kill tab', () => {
     const v = cabView(s, 'oilfield', STILL, 'spp');
     checkWords(v);
     expect(v.killSheet.status).toContain('Hold');
+    expect(v.killSheet.note).toContain('driller\u2019s method');
+    expect(v.killSheet.summary).toMatch(/^ICP .+ psi · FCP .+ psi · mix .+ ppg$/);
     expect(v.killSheet.rows.map(([k]) => k)).toContain('ICP');
     const chart = v.killSheet.chart!;
     expect(chart.icp).toBe(sheet.icpPsi);
@@ -88,6 +91,9 @@ describe('the Kill tab', () => {
     expect(v.killSheet.status).toContain('Driller\u2019s method, circulation 1');
     expect(v.killSheet.chart?.strokes).toBeGreaterThan(0);
     expect(v.killSheet.chart?.dp).toBe(s.live.sppPsi);
+    // The driller's first circulation holds ICP all the way round.
+    expect(v.killSheet.chart?.flat).toBe(true);
+    expect(v.killSheet.note).toBeNull();
     expect(v.helper).toMatch(/^Drillpipe .+ schedule .+ Strokes /);
   });
 });

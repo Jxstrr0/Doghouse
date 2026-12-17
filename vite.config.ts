@@ -12,7 +12,8 @@ const version = readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim
 // Cloudflare's cookieless visit counter (its script and where it reports) and
 // PostHog's anonymous play counts (src/game/analytics.ts), Kelbo, 17 Dec 2026;
 // Longlight's cloud saves, Doghouse's own folder only (src/game/save/cloud.ts,
-// the studio wire-up Kelbo asked for in milestone 7).
+// the studio wire-up Kelbo asked for in milestone 7), and the account
+// service's yes-or-no Supporter answer (src/game/supporter.ts).
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://static.cloudflareinsights.com",
@@ -20,7 +21,7 @@ const CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "media-src 'self' blob:",
-  "connect-src 'self' https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/doghouse/",
+  "connect-src 'self' https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/doghouse/ https://account.longlight.games/api/me",
   "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

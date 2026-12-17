@@ -28,6 +28,7 @@ import { createGauge, type Gauge } from './gauge';
 import { cabView, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
+import { createGraphicsControls } from './graphics';
 import { createSaveControls } from './savecode';
 import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
@@ -305,6 +306,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   countsOnButton.addEventListener('click', () => setCountsOn(true));
   countsOffButton.addEventListener('click', () => setCountsOn(false));
   const sound = createSoundControls(getSession, hooks.onSettings, hooks.onSoundPreview);
+  const graphics = createGraphicsControls(getSession, hooks.onSettings);
   const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
   // Next well: where "Hold to start again" (and Drill another) starts.
@@ -338,6 +340,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           unitsMetric,
         ]),
         sound.root,
+        graphics.root,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.counts') }, [
           el('span', { class: 'choices__label' }, [t('pause.counts')]),
           countsOnButton,
@@ -524,6 +527,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setAttr(countsOnButton, 'aria-pressed', counting ? 'true' : 'false');
         setAttr(countsOffButton, 'aria-pressed', counting ? 'false' : 'true');
         sound.sync(session);
+        graphics.sync(session);
       }
 
       doneOverlay.hidden = !view.done;

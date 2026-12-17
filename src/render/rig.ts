@@ -1,0 +1,456 @@
+// The 3D rig floor seen from the driller's seat: the sky and the prairie,
+// the derrick, the rig floor, and the moving parts (top drive, drilling line,
+// the pipe and the slips), lit by the sun or by the sodium floods.
+//
+// The static parts here are a stand-in built in code; the Blender-built,
+// light-baked rig replaces them in the next step of milestone 4. The moving
+// parts stay code-built: they follow the tour every frame.
+//
+// Lengths in metres. The well centre is x 0, z 0 on the rig floor (y 0);
+// the doghouse and the camera sit toward +z, the V-door and catwalk toward -z.
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import tuning from '../data/tuning/render.json';
+import { wallClock } from '../sim/clock';
+import type { TourState } from '../sim/tour';
+import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
+import { rigPose } from './pose';
+
+const R = tuning.rig;
+const C = tuning.colours;
+const DEG = Math.PI / 180;
+
+export interface RigScene {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  /**
+   * Moves the rig to match the tour. `dt` is real seconds since the last
+   * drawn frame; with `still` (reduced motion) the view doesn't tilt.
+   */
+  update(state: TourState, dt: number, still: boolean): void;
+  /**
+   * Fits the camera to the window's shape. `clear` is the part of the window
+   * not under the chips and tabs, from -1 (bottom) to 1 (top).
+   */
+  resize(width: number, height: number, clear: { bottom: number; top: number }): void;
+  dispose(): void;
+}
+
+/** A box-section member from a to b (a leg, a brace), as geometry ready to merge. */
+function member(a: THREE.Vector3, b: THREE.Vector3, thick: number): THREE.BufferGeometry {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const g = new THREE.BoxGeometry(thick, len, thick);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  const m = new THREE.Matrix4().compose(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
+  g.applyMatrix4(m);
+  return g;
+}
+
+/** A box placed at a point, as geometry ready to merge. */
+function block(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  return new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+}
+
+/** The four-leg derrick: legs, girts and cross-braces (the V-door side is open low down). */
+function derrickGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const half = (y: number): number => R.mastBaseHalf + (R.mastTopHalf - R.mastBaseHalf) * (y / R.mastHeight);
+  const corner = (i: number, y: number): THREE.Vector3 => {
+    const sx = i === 0 || i === 3 ? -1 : 1;
+    const sz = i < 2 ? 1 : -1;
+    return new THREE.Vector3(sx * half(y), y, sz * half(y));
+  };
+  for (let i = 0; i < 4; i++) parts.push(member(corner(i, 0), corner(i, R.mastHeight), 0.32));
+  const levels = Math.floor(R.mastHeight / R.mastPanel);
+  for (let k = 1; k <= levels; k++) {
+    const y0 = (k - 1) * R.mastPanel;
+    const y1 = Math.min(R.mastHeight, k * R.mastPanel);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      // Faces: 0-1 front (toward the doghouse), 1-2 right, 2-3 back (V-door), 3-0 left.
+      parts.push(member(corner(i, y1), corner(j, y1), 0.14));
+      const front = i === 0;
+      const vDoor = i === 2 && y1 <= 7;
+      if (front || vDoor) continue;
+      parts.push(member(corner(i, y0), corner(j, y1), 0.1));
+      parts.push(member(corner(j, y0), corner(i, y1), 0.1));
+    }
+  }
+  // Crown block and its frame at the top.
+  parts.push(block(R.mastTopHalf * 2 + 0.6, 0.6, R.mastTopHalf * 2 + 0.6, 0, R.mastHeight + 0.3, 0));
+  // The top drive's guide rail, behind the well centre.
+  parts.push(block(0.18, R.mastHeight - 3, 0.18, 0, (R.mastHeight - 3) / 2 + 2, -0.75));
+  return mergeGeometries(parts.map((g) => g.toNonIndexed()));
+}
+
+/** A soft round glow for the floodlights (a small texture made once, in code). */
+function glowTexture(): THREE.DataTexture {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5) / size - 0.5;
+      const dy = (y + 0.5) / size - 0.5;
+      const d = Math.min(1, Math.sqrt(dx * dx + dy * dy) * 2);
+      const a = Math.pow(1 - d, 2.2);
+      const i = (y * size + x) * 4;
+      data[i] = 255;
+      data[i + 1] = 255;
+      data[i + 2] = 255;
+      data[i + 3] = Math.round(a * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** A small repeatable random number source, so the stars sit in the same place every visit. */
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+const SKY_VERTEX = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_Position = p.xyww; // always at the far plane
+  }
+`;
+
+// The sky: ground colour below the horizon, horizon colour fading up to the
+// top colour, and a warm glow around the sun when it is low.
+const SKY_FRAGMENT = /* glsl */ `
+  uniform vec3 uTop;
+  uniform vec3 uHorizon;
+  uniform vec3 uGround;
+  uniform vec3 uSunDir;
+  uniform vec3 uSunColour;
+  uniform float uSun;
+  varying vec3 vDir;
+  void main() {
+    float h = vDir.y;
+    vec3 c = mix(uHorizon, uTop, smoothstep(0.0, 0.55, h));
+    c = mix(c, uGround, smoothstep(0.0, -0.04, h));
+    float glow = pow(max(dot(vDir, uSunDir), 0.0), 24.0) * uSun * 0.5;
+    c += uSunColour * glow * smoothstep(-0.05, 0.02, h);
+    gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+export function createRigScene(): RigScene {
+  const scene = new THREE.Scene();
+  const owned: { dispose(): void }[] = [];
+  const own = <T extends { dispose(): void }>(x: T): T => {
+    owned.push(x);
+    return x;
+  };
+  const colour = (hexText: string): THREE.Color => new THREE.Color(hexText);
+  const lambert = (hexText: string): THREE.MeshLambertMaterial => own(new THREE.MeshLambertMaterial({ color: colour(hexText) }));
+
+  // --- Camera: the driller's seat --------------------------------------------
+  const cam = tuning.camera;
+  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 900);
+  camera.position.set(cam.x, cam.y, cam.z);
+  // Horizontal distance from the seat to the well centre, and the view's tilt (radians, up).
+  const reach = Math.hypot(cam.x - cam.lookX, cam.z);
+  const yaw = Math.atan2(cam.x - cam.lookX, cam.z);
+  let pitch = 0;
+  let pitchKnown = false;
+  let clearBand = { bottom: -1, top: 1 };
+  /** A point `f` of the way up the clear band, as -1 (bottom) to 1 (top) of the view. */
+  const inBand = (f: number): number => clearBand.bottom + (clearBand.top - clearBand.bottom) * f;
+  /** Tilt that puts a point `height` m above the floor at `at` (-1 bottom to 1 top) of the view. */
+  const pitchFor = (height: number, at: number): number =>
+    Math.atan2(height - cam.y, reach) - Math.atan(at * Math.tan((camera.fov / 2) * DEG));
+  function aim(): void {
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  }
+
+  // --- Sky, stars, prairie ----------------------------------------------------
+  const skyUniforms = {
+    uTop: { value: new THREE.Color() },
+    uHorizon: { value: new THREE.Color() },
+    uGround: { value: new THREE.Color() },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunColour: { value: new THREE.Color() },
+    uSun: { value: 0 },
+  };
+  const sky = new THREE.Mesh(
+    own(new THREE.SphereGeometry(500, 32, 16)),
+    own(new THREE.ShaderMaterial({ uniforms: skyUniforms, vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false })),
+  );
+  sky.renderOrder = -2;
+  sky.frustumCulled = false;
+  scene.add(sky);
+
+  const rand = seeded(20261217);
+  const starPositions: number[] = [];
+  for (let i = 0; i < 700; i++) {
+    // Even over the upper sky, a little above the horizon.
+    const y = 0.06 + rand() * 0.94;
+    const a = rand() * Math.PI * 2;
+    const rr = Math.sqrt(1 - y * y);
+    starPositions.push(Math.cos(a) * rr * 450, y * 450, Math.sin(a) * rr * 450);
+  }
+  const starGeometry = own(new THREE.BufferGeometry());
+  starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+  const starMaterial = own(new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false }));
+  const stars = new THREE.Points(starGeometry, starMaterial);
+  stars.renderOrder = -1;
+  scene.add(stars);
+
+  const groundMaterial = lambert('#10161e');
+  const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(1600, 1600)), groundMaterial);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -R.floorHeight;
+  scene.add(ground);
+  scene.fog = new THREE.Fog(0x141d2a, 60, 420);
+
+  // --- Lights -----------------------------------------------------------------
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x202020, 0.5);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 0);
+  scene.add(sun, sun.target);
+  const floods: THREE.PointLight[] = [];
+  const glow = own(glowTexture());
+  const glowMaterial = own(
+    new THREE.SpriteMaterial({ map: glow, color: colour(tuning.floods.colour), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
+  );
+  const lampMaterial = own(new THREE.MeshBasicMaterial({ color: colour(C.flood), fog: false }));
+  const lampGeometry = own(new THREE.BoxGeometry(0.5, 0.35, 0.3));
+  const lampGroup = new THREE.Group();
+  for (const p of tuning.floods.lights) {
+    const light = new THREE.PointLight(colour(tuning.floods.colour), tuning.floods.intensity, tuning.floods.range, 2);
+    light.position.set(p.x, p.y, p.z);
+    floods.push(light);
+    scene.add(light);
+    const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
+    lamp.position.set(p.x, p.y, p.z);
+    lampGroup.add(lamp);
+    const halo = new THREE.Sprite(glowMaterial);
+    halo.position.set(p.x, p.y, p.z);
+    halo.scale.setScalar(5);
+    lampGroup.add(halo);
+  }
+  scene.add(lampGroup);
+
+  // --- Static rig (stand-in until the baked rig) --------------------------------
+  const derrick = new THREE.Mesh(own(derrickGeometry()), lambert(C.derrick));
+  scene.add(derrick);
+
+  const floorParts: THREE.BufferGeometry[] = [
+    // The rig floor, with a gap at the V-door where the catwalk comes up.
+    block(R.floorHalf * 2, 0.3, R.floorHalf * 2, 0, -0.15, 0),
+    // Substructure boxes under the floor.
+    block(1.2, R.floorHeight, R.floorHalf * 2, -R.floorHalf + 0.6, -R.floorHeight / 2, 0),
+    block(1.2, R.floorHeight, R.floorHalf * 2, R.floorHalf - 0.6, -R.floorHeight / 2, 0),
+    // Handrails along the open sides.
+    block(0.06, 1.1, R.floorHalf * 2, R.floorHalf - 0.05, 0.55, 0),
+    block(R.floorHalf * 2, 0.06, 0.06, 0, 1.1, -R.floorHalf + 0.05),
+  ];
+  // The catwalk ramp from the V-door down to the pipe racks.
+  const ramp = new THREE.BoxGeometry(1.4, 0.2, 13);
+  ramp.rotateX(Math.atan2(R.floorHeight, 12));
+  ramp.translate(0, -R.floorHeight / 2, -R.floorHalf - 6);
+  floorParts.push(ramp, block(1.6, 0.8, 12, 0, -R.floorHeight + 0.4, -R.floorHalf - 18));
+  const floor = new THREE.Mesh(own(mergeGeometries(floorParts.map((g) => g.toNonIndexed()))), lambert(C.floor));
+  scene.add(floor);
+
+  // The drawworks: a blue housing on the floor to the right, with its drum.
+  const drawworks = new THREE.Mesh(own(new THREE.BoxGeometry(1.6, 1.5, 2.6)), lambert(C.drawworks));
+  drawworks.position.set(4.0, 0.75, 1.2);
+  scene.add(drawworks);
+  const drum = new THREE.Mesh(own(new THREE.CylinderGeometry(0.42, 0.42, 1.7, 18)), lambert(C.steel));
+  drum.rotation.x = Math.PI / 2;
+  drum.position.set(4.0, 1.55, 1.2);
+  scene.add(drum);
+
+  // Pipe on the racks past the catwalk: one instanced cylinder.
+  const rackPipe = own(new THREE.CylinderGeometry(0.06, 0.06, 9.4, 8));
+  rackPipe.rotateX(Math.PI / 2);
+  const racks = new THREE.InstancedMesh(rackPipe, lambert(C.pipe), 30);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < 30; i++) {
+    const row = Math.floor(i / 10);
+    const col = i % 10;
+    m.makeTranslation(-3.2 + col * 0.15 + (col >= 5 ? 5.0 : 0), -R.floorHeight + 0.95 + row * 0.12, -R.floorHalf - 18);
+    racks.setMatrixAt(i, m);
+  }
+  scene.add(racks);
+
+  // --- The doghouse window frame, in front of the camera ----------------------
+  const frame = new THREE.Group();
+  const frameMaterial = own(new THREE.MeshBasicMaterial({ color: colour(C.frame), fog: false }));
+  const frameBar = (w: number, h: number, x: number, y: number): void => {
+    const bar = new THREE.Mesh(own(new THREE.PlaneGeometry(w, h)), frameMaterial);
+    bar.position.set(x, y, -0.5);
+    frame.add(bar);
+  };
+  // Sill along the bottom, a mullion left of centre, a header along the top.
+  frameBar(4, 0.03, 0, -0.27);
+  frameBar(0.009, 2, -0.17, 0);
+  frameBar(4, 0.016, 0, 0.3);
+  camera.add(frame);
+  scene.add(camera);
+
+  // --- Moving parts: top drive, block, drilling line, pipe, slips -------------
+  const hoist = new THREE.Group();
+  const topDrive = new THREE.Mesh(own(new THREE.BoxGeometry(0.9, R.topDriveLength, 0.75)), lambert(C.topDrive));
+  topDrive.position.y = R.topDriveLength / 2 + 0.35;
+  const motor = new THREE.Mesh(own(new THREE.BoxGeometry(0.55, 0.8, 0.95)), lambert(C.steel));
+  motor.position.y = R.topDriveLength - 0.2;
+  const travellingBlock = new THREE.Mesh(own(new THREE.BoxGeometry(0.75, R.blockLength, 0.5)), lambert(C.derrick));
+  travellingBlock.position.y = R.topDriveLength + R.blockLength / 2 + 0.45;
+  // The quill and saver sub turn with the pipe.
+  const spin = new THREE.Group();
+  const quill = new THREE.Mesh(own(new THREE.CylinderGeometry(0.09, 0.09, 0.45, 10)), lambert(C.toolJoint));
+  quill.position.y = 0.22;
+  const mark = new THREE.Mesh(own(new THREE.BoxGeometry(0.05, 0.4, 0.05)), lambert(C.derrick));
+  mark.position.set(0.1, 0.22, 0);
+  spin.add(quill, mark);
+  hoist.add(topDrive, motor, travellingBlock, spin);
+  scene.add(hoist);
+
+  // Drilling line: four falls from the crown down to the block.
+  const lineMaterial = lambert(C.steel);
+  const lineGeometry = own(new THREE.CylinderGeometry(0.02, 0.02, 1, 4));
+  lineGeometry.translate(0, 0.5, 0);
+  const lines: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const line = new THREE.Mesh(lineGeometry, lineMaterial);
+    line.position.x = -0.24 + i * 0.16;
+    lines.push(line);
+    scene.add(line);
+  }
+
+  // The drill pipe from the rotary table up to the quill, with a painted
+  // stripe so you can see it turn.
+  const pipeGroup = new THREE.Group();
+  const pipeGeometry = own(new THREE.CylinderGeometry(0.057, 0.057, 1, 10));
+  pipeGeometry.translate(0, 0.5, 0);
+  const pipe = new THREE.Mesh(pipeGeometry, lambert(C.pipe));
+  const stripe = new THREE.Mesh(own(new THREE.BoxGeometry(0.03, 1, 0.03).translate(0.05, 0.5, 0)), lambert(C.toolJoint));
+  const toolJoint = new THREE.Mesh(own(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 10)), lambert(C.toolJoint));
+  pipeGroup.add(pipe, stripe, toolJoint);
+  scene.add(pipeGroup);
+
+  // Rotary table and slips.
+  const table = new THREE.Mesh(own(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 24)), lambert(C.steel));
+  table.position.y = 0.06;
+  scene.add(table);
+  const slips = new THREE.Mesh(own(new THREE.CylinderGeometry(0.2, 0.14, 0.45, 12)), lambert(C.toolJoint));
+  slips.position.y = 0.3;
+  scene.add(slips);
+
+  // --- Each frame ---------------------------------------------------------------
+  let realClock = 0;
+  let spinAngle = 0;
+  let lastQuill: number | null = null;
+  const sunDir = new THREE.Vector3();
+  const setColour = (c: THREE.Color, rgb: RGB): THREE.Color => c.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
+
+  function light(state: TourState): void {
+    const clock = wallClock(state);
+    const hour = clock.hour + clock.minute / 60;
+    const n = dayOfYear(clock.month, clock.day);
+    const elev = sunElevationDeg(n, hour);
+    const look = skyAt(elev);
+    setColour(skyUniforms.uTop.value, look.top);
+    setColour(skyUniforms.uHorizon.value, look.horizon);
+    setColour(skyUniforms.uGround.value, look.ground);
+    setColour(skyUniforms.uSunColour.value, look.sunColour);
+    skyUniforms.uSun.value = look.sun;
+    // Bearing from north toward east; the rig faces north (-z), east is +x.
+    const az = sunAzimuthDeg(hour) * DEG;
+    const el = elev * DEG;
+    sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+    skyUniforms.uSunDir.value.copy(sunDir);
+    sun.position.copy(sunDir).multiplyScalar(60);
+    sun.intensity = look.sun;
+    setColour(sun.color, look.sunColour);
+    hemi.intensity = look.hemi;
+    setColour(hemi.color, look.hemiColour);
+    setColour(hemi.groundColor, look.ground);
+    setColour(groundMaterial.color, look.ground);
+    if (scene.fog) setColour(scene.fog.color, look.horizon);
+    starMaterial.opacity = look.stars;
+    stars.visible = look.stars > 0.01;
+    for (const f of floods) f.visible = look.floods;
+    lampGroup.visible = look.floods;
+  }
+
+  function update(state: TourState, dt: number, still: boolean): void {
+    realClock += dt;
+    light(state);
+    const pose = rigPose(state, realClock);
+    const q = pose.quillM;
+    hoist.position.y = q;
+    // The drawworks drum turns as the block moves (it spools the line).
+    if (lastQuill !== null) drum.rotation.y += ((q - lastQuill) / 0.42) * 4;
+    lastQuill = q;
+    const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
+    for (const line of lines) {
+      line.position.y = blockTop;
+      line.scale.y = Math.max(0.01, R.mastHeight - blockTop);
+    }
+    // The pipe: from the table to the quill while drilling; while the new
+    // joint hangs, the same; with the slips set and no joint yet, only the
+    // stump stands in the table.
+    const pipeTop = pose.slips && !pose.newJoint ? R.stickUp : q;
+    pipeGroup.scale.y = 1;
+    pipe.scale.y = pipeTop;
+    stripe.scale.y = pipeTop;
+    toolJoint.position.y = pipeTop - 0.25;
+    slips.visible = pose.slips;
+    // The driller's eyes follow the top drive up and down the derrick.
+    const low = pitchFor(0, inBand(cam.tableAt));
+    const high = pitchFor(pose.topM + R.topDriveLength + R.blockLength, inBand(cam.blockAt));
+    const f = still ? 0.5 : Math.min(1, Math.max(0, (q - R.stickUp) / Math.max(1, pose.topM - R.stickUp)));
+    const want = low + (high - low) * f;
+    pitch = pitchKnown ? pitch + (want - pitch) * Math.min(1, dt * cam.followPerSecond) : want;
+    pitchKnown = true;
+    aim();
+    spinAngle += (pose.rpm / 60) * Math.PI * 2 * dt;
+    pipeGroup.rotation.y = spinAngle;
+    spin.rotation.y = spinAngle;
+  }
+
+  function resize(width: number, height: number, clear: { bottom: number; top: number }): void {
+    clearBand = clear.top - clear.bottom > 0.2 ? clear : { bottom: -1, top: 1 };
+    const aspect = width / Math.max(1, height);
+    camera.aspect = aspect;
+    // Keep the width of view; let the height follow the window's shape, within limits.
+    const hf = (cam.hfovDeg / 2) * DEG;
+    const vf = 2 * Math.atan(Math.tan(hf) / aspect) / DEG;
+    camera.fov = Math.min(cam.vfovMaxDeg, Math.max(cam.vfovMinDeg, vf));
+    camera.updateProjectionMatrix();
+    // The frame bars sit on the window's edges whatever its shape.
+    const halfH = Math.tan((camera.fov / 2) * DEG) * 0.5;
+    const halfW = halfH * aspect;
+    const [sill, mullion, header] = frame.children as THREE.Mesh[];
+    sill!.position.y = -halfH + 0.02;
+    header!.position.y = halfH - 0.01;
+    mullion!.position.x = -halfW * 0.38;
+    mullion!.scale.y = halfH;
+  }
+
+  return {
+    scene,
+    camera,
+    update,
+    resize,
+    dispose() {
+      for (const o of owned) o.dispose();
+    },
+  };
+}

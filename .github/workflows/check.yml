@@ -5,7 +5,8 @@
 #   2. tests (sim formulas, credits ledger, and more as they arrive),
 #   3. build (Vite),
 #   4. first-load size budget (6 MB),
-#   5. layout check: every screen at 360 x 560, nothing clipped (scripts/layout.mjs).
+#   5. layout check: every screen at 360 x 560, nothing clipped (scripts/layout.mjs),
+#   6. 3D window check: draws, in budget, survives graphics loss (scripts/render-check.mjs).
 # A red check means one of those failed: open the run, the failing step says why.
 # Claude merges its own PRs once this is green (Kelbo, 17 Dec 2026).
 
@@ -61,3 +62,8 @@ jobs:
 
       - name: Layout check
         run: npm run layout
+
+      # The 3D cab window draws, stays in the phone budget and survives
+      # graphics loss; the Flat choice draws no 3D (scripts/render-check.mjs).
+      - name: 3D window check
+        run: npm run render-check

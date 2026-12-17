@@ -11,6 +11,7 @@ import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save
 import type { Speed } from '../sim/clock';
 import type { Units } from '../ui/format';
 import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
+import { DEFAULT_GRAPHICS, cleanGraphics, type Graphics } from '../render/tiers';
 import type { GaugeId } from '../ui/view';
 import { createGuide, type GuideState } from './guide';
 
@@ -34,6 +35,8 @@ export interface Settings {
   gauge: GaugeId;
   /** Volume sliders on the pause card: alarms, radio, machinery (0 off to 1 full). */
   sound: Volumes;
+  /** How the cab window draws the rig, and how often (pause card). */
+  graphics: Graphics;
   /** The well the next tour starts on (the pause card's Next well choice). */
   well: WellChoice;
 }
@@ -57,6 +60,7 @@ const DEFAULT_SETTINGS: Settings = {
   view: 'rig',
   gauge: 'ecd',
   sound: { ...DEFAULT_VOLUMES },
+  graphics: { ...DEFAULT_GRAPHICS },
   // A new player starts on the guided first tour (plan v2).
   well: 'first',
 };
@@ -174,9 +178,11 @@ export function loadSettings(): Settings {
     const v = saved.sound?.[bus];
     if (typeof v === 'number' && v >= 0 && v <= 1) sound[bus] = v;
   }
+  // Graphics the same way, field by field (src/render/tiers.ts).
+  const graphics = cleanGraphics(saved.graphics);
   // A well that no longer exists (or junk) falls back to the guided tour.
   const well = WELL_CHOICES.includes(saved.well as WellChoice) ? (saved.well as WellChoice) : DEFAULT_SETTINGS.well;
-  return { ...DEFAULT_SETTINGS, ...saved, sound, well };
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

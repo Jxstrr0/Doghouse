@@ -1,0 +1,129 @@
+{
+  "about": "The 3D cab window (plan v2, milestone 4). Presentation only: nothing here changes the well. Lengths in metres (three.js units, 1 = 1 m), angles in degrees, colours as hex. Starting values, tuned by eye on a phone.",
+  "sun": {
+    "about": "Where the sun is, from the tour's wall clock. Esker Plains sits about 52 degrees north. solarNoonHour is the clock time of solar noon (a prairie clock runs about an hour behind the sun). floodsBelowDeg: the floodlights are on whenever the sun is lower than this.",
+    "latitudeDeg": 52,
+    "solarNoonHour": 12.8,
+    "floodsBelowDeg": 4
+  },
+  "sky": {
+    "about": "Sky and light keyed to the sun's height (deg). Between two keys the colours blend. top and horizon paint the sky, ground is the prairie, hemi is the soft light from the sky, sun is the direct sunlight (0 = none).",
+    "keys": [
+      {
+        "sunDeg": -14,
+        "top": "#05080e",
+        "horizon": "#141d2a",
+        "ground": "#0d1218",
+        "hemi": 0.16,
+        "hemiColour": "#5c7090",
+        "sun": 0,
+        "sunColour": "#000000",
+        "stars": 1
+      },
+      {
+        "sunDeg": -5,
+        "top": "#0d1626",
+        "horizon": "#3a4560",
+        "ground": "#141a22",
+        "hemi": 0.3,
+        "hemiColour": "#6f82a6",
+        "sun": 0,
+        "sunColour": "#000000",
+        "stars": 0.35
+      },
+      {
+        "sunDeg": 1,
+        "top": "#2a3d63",
+        "horizon": "#e09a62",
+        "ground": "#3b342b",
+        "hemi": 0.55,
+        "hemiColour": "#c9a98a",
+        "sun": 0.6,
+        "sunColour": "#ffb070",
+        "stars": 0
+      },
+      {
+        "sunDeg": 10,
+        "top": "#4f7fb8",
+        "horizon": "#b9cad8",
+        "ground": "#6e6450",
+        "hemi": 0.95,
+        "hemiColour": "#dfe8f2",
+        "sun": 1.6,
+        "sunColour": "#fff1dc",
+        "stars": 0
+      },
+      {
+        "sunDeg": 40,
+        "top": "#3f78c2",
+        "horizon": "#b2c8dc",
+        "ground": "#76694f",
+        "hemi": 1.1,
+        "hemiColour": "#e6eef7",
+        "sun": 2.2,
+        "sunColour": "#fffaf0",
+        "stars": 0
+      }
+    ]
+  },
+  "floods": {
+    "about": "Floodlights on the derrick, as point lights: sodium orange (colour). intensity in three.js candela; range in m.",
+    "colour": "#ffad5c",
+    "intensity": 70,
+    "range": 34,
+    "lights": [
+      {
+        "x": -2.6,
+        "y": 5.5,
+        "z": 2.6
+      },
+      {
+        "x": 2.6,
+        "y": 5.5,
+        "z": 2.6
+      },
+      {
+        "x": 0,
+        "y": 13,
+        "z": -2.0
+      }
+    ]
+  },
+  "rig": {
+    "about": "The starter single rig, built in code for now (the baked Blender rig replaces the static parts). The well centre is at x 0, z 0, on the rig floor (y 0).",
+    "floorHalf": 5,
+    "floorHeight": 4.2,
+    "mastHeight": 26,
+    "mastBaseHalf": 2.9,
+    "mastTopHalf": 0.9,
+    "mastPanel": 3.2,
+    "stickUp": 0.9,
+    "topDriveLength": 2.4,
+    "blockLength": 1.6
+  },
+  "camera": {
+    "about": "The driller's seat in the doghouse, looking out at the rotary table. The driller's eyes follow the top drive: with it at the table, the view tilts so the table sits tableAt of the way up the clear part of the window (between the chips and the tabs, 0 its bottom, 1 its top); with it at the top of its travel, so the travelling block sits blockAt up. The tilt eases at followPerSecond; with reduced motion it holds halfway. hfovDeg is kept as the window's shape changes; vfov stays between the two limits.",
+    "x": 1.0,
+    "y": 1.7,
+    "z": 12.5,
+    "lookX": -0.2,
+    "tableAt": 0.2,
+    "blockAt": 0.85,
+    "followPerSecond": 1.5,
+    "hfovDeg": 80,
+    "vfovMinDeg": 24,
+    "vfovMaxDeg": 62
+  },
+  "colours": {
+    "about": "Paint. derrick is the safety yellow of the flat drawing.",
+    "derrick": "#f2c230",
+    "steel": "#59626c",
+    "floor": "#3b4148",
+    "topDrive": "#d9d4c4",
+    "pipe": "#8b9098",
+    "toolJoint": "#c8ccd1",
+    "drawworks": "#2f5d8a",
+    "frame": "#0b121b",
+    "flood": "#ffd9a8"
+  }
+}

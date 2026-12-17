@@ -10,6 +10,9 @@
 // On the guided first tour, the toolpush stops the clock at a few moments
 // (src/game/guide.ts) until the player carries on or uses the control.
 //
+// The 3D cab window (src/render/) loads after the first frame, so the panel
+// shows at once; until it draws, and whenever it can't, the flat drawing shows.
+//
 // Anonymous play counts (src/game/analytics.ts) note when the game is ready,
 // when a tour starts and when one is handed over: numbers only, never a save.
 
@@ -23,6 +26,7 @@ import { startCounts, track } from './game/analytics';
 import { dueGuide, showGuide } from './game/guide';
 import { createScreen } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
+import type { Stage } from './render/stage';
 
 /** Seven-segment digits for the gauges, as Kick had. */
 function loadGaugeFont(): void {
@@ -120,9 +124,12 @@ function boot(): void {
     },
   };
   let screen = createScreen(() => session, hooks);
+  let stage: Stage | null = null;
+  const cabOf = (): HTMLElement => screen.root.querySelector('.cab') as HTMLElement;
   function mount(): void {
     screen = createScreen(() => session, hooks);
     app.replaceChildren(screen.root);
+    stage?.attach(cabOf());
   }
   app.classList.remove('boot');
   app.replaceChildren(screen.root);
@@ -167,9 +174,22 @@ function boot(): void {
     }
     sound.update(session.tour, session.settings.sound, paused);
     screen.render(session, paused);
+    stage?.frame({ state: session.tour, view: session.settings.view, paused, graphics: session.settings.graphics }, now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // The 3D window after the first frame. Auto's step-downs are remembered.
+  requestAnimationFrame(() => {
+    void import('./render/stage').then(({ createStage }) => {
+      stage = createStage(cabOf(), {
+        onAutoTier(tier) {
+          session.settings.graphics.autoTier = tier;
+          saveSession(session);
+        },
+      });
+    });
+  });
 }
 
 boot();

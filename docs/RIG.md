@@ -44,6 +44,28 @@ Phones and the Lite tier load the 1024 px lightmaps; Full on a computer
 loads 2048 px. If the pack can't load, a plain stand-in rig shows instead
 (the `?perf=1` readout says `rig stand-in`, and the 3D window check fails).
 
+## Weather, crew and the blowout
+
+These are built in code, not baked, because they change while you watch.
+
+- **Weather** (`src/render/weather.ts`): cloud, falling snow and snow on the
+  ground, drawn from a hash of the tour's seed and the date, so the same
+  tour always has the same weather. Presentation only: it never changes the
+  well. Chances by month are in the `weather` block of `render.json`.
+  `?weather=snow`, `cloud` or `clear` forces a look.
+- **Crew** (`src/render/crew.ts`): two floorhands and the motorhand, simple
+  figures in coveralls and hard hats. The floorhands step in to the rotary
+  table for each connection.
+- **Blowout** (`src/render/blowout.ts`, `effects.ts`; Kelbo, 17 Dec 2026):
+  the spray comes up through the table (or from the BOP below the floor),
+  the crew runs for the V-door and the stairs, and the fire starts only once
+  the last hand is off the rig. The fire's start is worked out from the
+  crew's own routes, so no tuning change can light it early, and
+  `tests/render/blowout.test.ts` holds that rule. Nobody is ever shown hurt.
+  An underground blowout clears the rig with no spray or fire. The
+  end-of-tour card waits for the scene while the 3D window shows it.
+  `?scene=blowout` opens a tour just before the well goes.
+
 ## Why no Draco or KTX2
 
 Those compressed formats need a decoder that builds code at run time, which

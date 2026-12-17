@@ -1,6 +1,8 @@
 // The 3D rig floor seen from the driller's seat: the sky and the prairie,
 // the derrick, the rig floor, and the moving parts (top drive, drilling line,
-// the pipe and the slips), lit by the sun or by the sodium floods.
+// the pipe and the slips), lit by the sun or by the sodium floods, with the
+// weather (cloud, snow), the floor crew and, if the well is lost, the
+// blowout scene: the spray, the crew clearing the floor, then the fire.
 //
 // The static parts (derrick, floor, lease) come from the Blender-built,
 // light-baked rig (src/render/bakedRig.ts, tools/blender/rig.py); a plain
@@ -18,6 +20,10 @@ import type { TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { rigPose } from './pose';
 import { loadBakedRig, type BakedRig } from './bakedRig';
+import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
+import { createCrew } from './crew';
+import { createBlowoutFx, createSnow } from './effects';
+import { weatherAt } from './weather';
 
 const R = tuning.rig;
 const C = tuning.colours;
@@ -30,16 +36,21 @@ export interface RigScene {
   readonly ready: boolean;
   /** Which static rig is showing: the baked one, or the plain stand-in. */
   readonly rigKind: 'loading' | 'baked' | 'stand-in';
+  /** When this blowout scene's end-of-tour card is due (scene seconds), once it has started. */
+  readonly cardAt: number | null;
   /**
    * Moves the rig to match the tour. `dt` is real seconds since the last
    * drawn frame; with `still` (reduced motion) the view doesn't tilt.
+   * `sceneT` is the blowout scene's clock (seconds since the window first
+   * showed the well lost), kept by the stage so a quality change or a lost
+   * graphics card doesn't start the scene over; null when not lost.
    */
-  update(state: TourState, dt: number, still: boolean): void;
+  update(state: TourState, dt: number, still: boolean, sceneT: number | null): void;
   /**
    * Fits the camera to the window's shape. `clear` is the part of the window
    * not under the chips and tabs, from -1 (bottom) to 1 (top).
    */
-  resize(width: number, height: number, clear: { bottom: number; top: number }): void;
+  resize(width: number, height: number, clear: { bottom: number; top: number }, pixelRatio: number): void;
   dispose(): void;
 }
 
@@ -387,12 +398,44 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   slips.position.y = 0.3;
   scene.add(slips);
 
+  // --- Crew, weather and the blowout ----------------------------------------------
+  const crew = createCrew();
+  scene.add(crew.group);
+  const snow = createSnow(small);
+  scene.add(snow.points);
+  const fx = createBlowoutFx(small);
+  scene.add(fx.group);
+  owned.push(crew, snow, fx);
+  // ?weather=clear, cloud or snow forces the weather, for testing.
+  const weatherPin = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('weather');
+  const W = tuning.weather;
+  const overcast = colour(W.overcast);
+  const snowColour = colour(W.snowColour);
+  const fireColour = colour(tuning.blowout.fireColour);
+  const floodLight = colour(tuning.floods.colour).multiplyScalar(0.45);
+
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
   let spinAngle = 0;
   const sunDir = new THREE.Vector3();
   const bakedDay = new THREE.Color();
+  const nightTint = new THREE.Color();
+  const lit = new THREE.Color();
+  const forward = new THREE.Vector3();
   const setColour = (c: THREE.Color, rgb: RGB): THREE.Color => c.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
+  const mixRGB = (a: RGB, b: THREE.Color, t: number): RGB => {
+    const c = new THREE.Color().setRGB(a[0], a[1], a[2], THREE.SRGBColorSpace).lerp(b, t);
+    const out = c.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+    return [out.r, out.g, out.b];
+  };
+  const luma = (c: RGB): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+  // The blowout: the crew's escape from where they stood when the window
+  // first saw the well lost, and the scene's times from that.
+  let lost: { crew: CrewMember[]; times: BlowoutTimes } | null = null;
+  let fire = 0;
+  /** The clock flames flicker by; it stands still with reduced motion. */
+  let flickerClock = 0;
 
   function light(state: TourState): void {
     const clock = wallClock(state);
@@ -400,6 +443,22 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     const n = dayOfYear(clock.month, clock.day);
     const elev = sunElevationDeg(n, hour);
     const look = skyAt(elev);
+    const w = weatherAt(state.seed, clock.month, clock.day, hour, weatherPin);
+    // Cloud greys the sky toward an overcast as bright as the sky was, and
+    // hides the sun and stars.
+    if (w.cloud > 0) {
+      const grey = overcast.clone().multiplyScalar(Math.min(1.2, luma(look.horizon) * 1.25 + 0.02));
+      look.top = mixRGB(look.top, grey, w.cloud * 0.85);
+      look.horizon = mixRGB(look.horizon, grey, w.cloud * 0.7);
+      look.hemiColour = mixRGB(look.hemiColour, overcast, w.cloud * 0.5);
+      look.sun *= 1 - w.cloud * 0.9;
+      look.stars *= 1 - w.cloud;
+    }
+    // Snow on the ground, lit by the sky (and the floods at night).
+    if (w.cover > 0) {
+      const white = snowColour.clone().multiplyScalar(Math.min(1, 0.05 + look.hemi * 1.1 + (look.floods ? 0.08 : 0)));
+      look.ground = mixRGB(look.ground, white, w.cover * 0.85);
+    }
     setColour(skyUniforms.uTop.value, look.top);
     setColour(skyUniforms.uHorizon.value, look.horizon);
     setColour(skyUniforms.uGround.value, look.ground);
@@ -417,18 +476,47 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     setColour(hemi.color, look.hemiColour);
     setColour(hemi.groundColor, look.ground);
     setColour(groundMaterial.color, look.ground);
-    if (scene.fog) setColour(scene.fog.color, look.horizon);
+    if (scene.fog instanceof THREE.Fog) {
+      setColour(scene.fog.color, look.horizon);
+      // Falling snow closes the view in.
+      scene.fog.near = 60 - 50 * w.snowfall;
+      scene.fog.far = 420 - 300 * w.snowfall;
+    }
     starMaterial.opacity = look.stars;
     stars.visible = look.stars > 0.01;
     for (const f of floods) f.visible = look.floods;
     lampGroup.visible = look.floods;
-    // The baked rig: the day map tinted by the sky, the night map by the floods.
+    // The baked rig: the day map tinted by the sky, the night map by the
+    // floods, turning orange and stronger while the rig burns.
     bakedDay.copy(hemi.color).multiplyScalar(look.hemi);
-    baked?.setLight(bakedDay, look.floods ? 1 : 0, 0);
+    const floodsOn = look.floods ? 1 : 0;
+    const flicker = fire * (1.6 + 0.25 * Math.sin(flickerClock * 13) + 0.15 * Math.sin(flickerClock * 31.7));
+    nightTint.setRGB(1, 1, 1).lerp(fireColour, Math.min(1, fire));
+    baked?.setLight(bakedDay, Math.max(floodsOn, flicker), w.cover, nightTint);
+    // What lights a snowflake or the spray: the sky, plus the floods at night.
+    lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
+    if (look.floods) lit.add(floodLight);
+    snow.points.visible = w.snowfall > 0.01;
+    snow.uniforms.uAmount!.value = w.snowfall;
+    // Flakes catch the light brightly (they are lit from every side).
+    (snow.uniforms.uColour!.value as THREE.Color).copy(snowColour).multiply(lit).multiplyScalar(1.8);
   }
 
-  function update(state: TourState, dt: number, still: boolean): void {
+  function update(state: TourState, dt: number, still: boolean, sceneClock: number | null): void {
     realClock += dt;
+    // The blowout scene (the sim has stopped; the scene runs on its own clock).
+    if (state.lost && sceneClock !== null && !lost) {
+      // A scene already under way (after a quality change) starts from the
+      // crew's usual spots; a new one from where they stand now.
+      const at = sceneClock > 0.5 ? CREW.map((m) => m.at) : crew.positions();
+      const escape = CREW.map((m, i) => ({ ...m, at: at[i]! }));
+      lost = { crew: escape, times: blowoutTimes(state.lost.reason, escape) };
+    } else if (!state.lost) lost = null;
+    const sceneT = sceneClock ?? 0;
+    const blow = lost && state.lost ? blowoutLook(state.lost.reason, sceneT, lost.crew) : null;
+    fire = blow?.fire ?? 0;
+    flickerClock = still ? 1.7 : realClock;
+
     light(state);
     const pose = rigPose(state, realClock);
     const q = pose.quillM;
@@ -447,11 +535,23 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     stripe.scale.y = pipeTop;
     toolJoint.position.y = pipeTop - 0.25;
     slips.visible = pose.slips;
+
+    // The crew works the connection, or clears the rig.
+    crew.update(dt, realClock, pose.slips, lost ? { crew: lost.crew, t: sceneT } : null, still);
+    // Reduced motion: the particles and the flicker hold still.
+    fx.group.visible = !!blow;
+    if (blow && state.lost) fx.update(flickerClock, blow.spray, blow.fire, blow.smoke, lit, state.lost.reason === 'bop');
+    snow.uniforms.uTime!.value = still ? 0 : realClock;
+    camera.getWorldDirection(forward);
+    (snow.uniforms.uCentre!.value as THREE.Vector3).copy(camera.position).addScaledVector(forward, W.flakes.radius * 0.6);
+
     // The driller's eyes follow the top drive up and down the derrick.
     const low = pitchFor(0, inBand(cam.tableAt));
     const high = pitchFor(pose.topM + R.topDriveLength + R.blockLength, inBand(cam.blockAt));
     const f = still ? 0.5 : Math.min(1, Math.max(0, (q - R.stickUp) / Math.max(1, pose.topM - R.stickUp)));
-    const want = low + (high - low) * f;
+    // In a blowout the view tilts up a little to take in the spray, with the
+    // floor and the crew clearing it still in sight.
+    const want = blow ? low + (high - low) * tuning.blowout.lookUp : low + (high - low) * f;
     pitch = pitchKnown ? pitch + (want - pitch) * Math.min(1, dt * cam.followPerSecond) : want;
     pitchKnown = true;
     aim();
@@ -460,7 +560,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     spin.rotation.y = spinAngle;
   }
 
-  function resize(width: number, height: number, clear: { bottom: number; top: number }): void {
+  function resize(width: number, height: number, clear: { bottom: number; top: number }, pixelRatio: number): void {
     clearBand = clear.top - clear.bottom > 0.2 ? clear : { bottom: -1, top: 1 };
     const aspect = width / Math.max(1, height);
     camera.aspect = aspect;
@@ -469,6 +569,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     const vf = 2 * Math.atan(Math.tan(hf) / aspect) / DEG;
     camera.fov = Math.min(cam.vfovMaxDeg, Math.max(cam.vfovMinDeg, vf));
     camera.updateProjectionMatrix();
+    // Particle sizes: drawing-buffer pixels per metre at 1 m away.
+    const pxPerM = (height * pixelRatio) / (2 * Math.tan((camera.fov / 2) * DEG));
+    snow.uniforms.uScale!.value = pxPerM;
+    fx.setScale(pxPerM);
     // The frame bars sit on the window's edges whatever its shape.
     const halfH = Math.tan((camera.fov / 2) * DEG) * 0.5;
     const halfW = halfH * aspect;
@@ -487,6 +591,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     },
     get rigKind() {
       return rigKind;
+    },
+    get cardAt() {
+      return lost?.times.cardAt ?? null;
     },
     update,
     resize,

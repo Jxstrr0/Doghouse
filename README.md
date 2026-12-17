@@ -31,6 +31,9 @@ that the Flat choice draws no 3D. `RENDER_SHOTS=1` saves pictures too.
 Testing the 3D window on a phone: add `?perf=1` to the address to see the
 quality tier, frame rate, draw calls and triangles over the window, and
 `?gfx=full`, `?gfx=lite` or `?gfx=flat` to force a tier for that visit.
+`?weather=snow` (or `cloud`, `clear`) forces the weather, and
+`?scene=blowout` opens a tour a moment before the well blows out, to watch
+the blowout scene (it never saves over your own tour).
 Players choose on the pause card under Graphics (Auto, Full, Lite, Flat)
 and Frame rate (60, or 30 to save battery).
 

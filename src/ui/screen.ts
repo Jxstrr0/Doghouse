@@ -61,7 +61,11 @@ export interface ScreenHooks {
 
 export interface Screen {
   root: HTMLElement;
-  render(session: Session, paused: boolean): void;
+  /**
+   * Draws the cab. `holdDone` keeps the end-of-tour card back while the 3D
+   * window plays the blowout scene.
+   */
+  render(session: Session, paused: boolean, holdDone?: boolean): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -456,7 +460,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       elsewhere.hidden = !on;
       resume.hidden = on;
     },
-    render(session, paused) {
+    render(session, paused, holdDone = false) {
       const { tour, settings } = session;
       const inputs = inputsFrom(session);
       const view = cabView(tour, settings.units, inputs, settings.gauge);
@@ -575,20 +579,22 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         graphics.sync(session);
       }
 
-      doneOverlay.hidden = !view.done;
-      if (view.done && !doneShown) {
-        setText(doneTitle, view.done.title);
-        doneNote.hidden = !view.done.note;
-        setText(doneNote, view.done.note ?? '');
+      // Once the card is up it stays up, even if the 3D window starts the scene late.
+      const done = holdDone && !doneShown ? null : view.done;
+      doneOverlay.hidden = !done;
+      if (done && !doneShown) {
+        setText(doneTitle, done.title);
+        doneNote.hidden = !done.note;
+        setText(doneNote, done.note ?? '');
         doneList.replaceChildren(
-          ...view.done.rows.flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]),
+          ...done.rows.flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]),
         );
-        doneKicksTitle.hidden = view.done.kicks.length === 0;
-        doneKicks.hidden = view.done.kicks.length === 0;
-        doneKicks.replaceChildren(...view.done.kicks.map((line) => el('li', {}, [line])));
+        doneKicksTitle.hidden = done.kicks.length === 0;
+        doneKicks.hidden = done.kicks.length === 0;
+        doneKicks.replaceChildren(...done.kicks.map((line) => el('li', {}, [line])));
         again.focus();
       }
-      doneShown = !!view.done;
+      doneShown = !!done;
     },
   };
 }

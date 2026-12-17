@@ -330,7 +330,7 @@ async function boot(): Promise<void> {
       }
     }
     sound.update(session.tour, session.settings.sound, paused);
-    screen.render(session, paused);
+    screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
     stage?.frame({ state: session.tour, view: session.settings.view, paused, graphics: session.settings.graphics }, now);
     requestAnimationFrame(frame);
   }

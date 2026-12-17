@@ -5,16 +5,19 @@
 //   ?scene=killSheet   shut in on the kick, the kill sheet up, Kill tab open
 //   ?scene=kill        circulating kill mud, a minute into the kill
 //   ?scene=done        the tour handed over, with the kick on the end card
+//   ?scene=blowout     drilling on through the kick: the well blows out a
+//                      moment after the scene opens (the 3D blowout scene)
 //
 // A scene is played the honest way: the sim runs from a fixed seed with the
 // controls a driller would use, nothing set by hand. A scene never saves, so
 // it can't overwrite the player's own tour, and it sends no play counts.
 
+import drilling from '../data/tuning/drilling.json';
 import { slowRateGpm } from '../sim/kill';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'kill', 'done'] as const;
+export const SCENES = ['killSheet', 'kill', 'done', 'blowout'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -37,6 +40,14 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
   // Drill into the sand, flow check, shut in on the flow, wait for the sheet.
   runUntil(tour, () => DRILL, () => tour.holeDepthFt >= 1812);
+  if (id === 'blowout') {
+    // The wrong way: keep drilling through the kick until the pits are
+    // nearly past the point of no return (a few real seconds short, so the
+    // 3D window is up before it goes), and let the player watch it go.
+    const brink = drilling.blowout.openGainBbl - 3;
+    runUntil(tour, () => DRILL, () => tour.pit.gainBbl >= brink || tour.mode === 'lost');
+    return { tour, inputs: DRILL };
+  }
   act(tour, 'flowCheck');
   runUntil(tour, () => still, () => tour.mode !== 'flowCheck');
   act(tour, 'shutIn');
@@ -69,13 +80,13 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   return { tour, inputs: { ...still, mudTargetPpg: mix } };
 }
 
-/** A session at the scene's moment, on the Kill tab for the kill scenes. */
+/** A session at the scene's moment, on the Kill tab for the kill scenes and the Rig tab for the blowout. */
 export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
   return {
     tour,
     faders: positionsFor(tour, inputs),
-    settings: { ...settings, view: id === 'done' ? settings.view : 'kill' },
+    settings: { ...settings, view: id === 'done' ? settings.view : id === 'blowout' ? 'rig' : 'kill' },
     guide: null,
     scene: id,
   };

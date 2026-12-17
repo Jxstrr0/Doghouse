@@ -44,6 +44,8 @@ export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 
     months: number[];
   };
   start: { minute: number };
+  /** What the career needs before the job board offers this well. */
+  needs: { reputation: number };
 }
 
 /** Every template, by region. */
@@ -100,7 +102,7 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
   const casingPoints = template.casingAboveLayer.map((i) =>
     round((layers[i] as WellLayer).topFt - t.casingClearFt, t.depthStepFt),
   );
-  const { about: _about, casingAboveLayer: _above, vary: _vary, ...spec } = template;
+  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, ...spec } = template;
   return {
     ...spec,
     id: `${template.id}~${seed}`,

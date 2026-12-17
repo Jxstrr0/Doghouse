@@ -17,6 +17,9 @@
     "daywork",
     "footage"
   ],
+  "needs": {
+    "reputation": 44
+  },
   "possibleTransition": {
     "topFt": 4700,
     "baseFt": 5200

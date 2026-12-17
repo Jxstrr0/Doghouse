@@ -1,5 +1,5 @@
 {
-  "about": "Rig styles. Fader ranges, pumps, day rates and connections. standFt is what one connection adds: a single connects every joint (about 31 ft), a double every 2 joints (62 ft), a triple every 3 (93 ft) (Kelbo, 17 Dec 2026). The starter single and, from Driller (rank 2), the double: a top drive, two pumps, two joints a stand and a 5,000 psi BOP (plan v2, Rig styles). Hole and pipe sizes are in inches (plan v2): the single rig drills a 9.875 in surface hole and a 7.875 in main hole with 4.5 in drill pipe (3.826 in inside). The bottomhole assembly counts as drill pipe until milestone 5. bopPsi is the blowout preventer's rating: more surface pressure than that and the well is lost.",
+  "about": "Rig styles. Fader ranges, pumps, day rates and connections. standFt is what one connection adds: a single connects every joint (about 31 ft), a double every 2 joints (62 ft), a triple every 3 (93 ft) (Kelbo, 17 Dec 2026). The starter single and, from Driller (rank 2), the double: a top drive, two pumps, two joints a stand and a 5,000 psi BOP (plan v2, Rig styles). Hole and pipe sizes are in inches (plan v2): the single rig drills a 9.875 in surface hole and a 7.875 in main hole with 4.5 in drill pipe (3.826 in inside). The bottomhole assembly counts as drill pipe until milestone 5. bopPsi is the blowout preventer's rating: more surface pressure than that and the well is lost. price is what the rig costs to buy, dollars: a new career owns the single; moving to a new rig trades the old one in for tradeInShare of what was spent on it (its price plus the rig kit bolted to it), from career.json.",
   "single": {
     "maxDepthFt": 6000,
     "hookLoadKlb": 150,
@@ -27,7 +27,8 @@
     "holeIn": 7.875,
     "pipeOdIn": 4.5,
     "pipeIdIn": 3.826,
-    "bopPsi": 3000
+    "bopPsi": 3000,
+    "price": 300000
   },
   "double": {
     "maxDepthFt": 12000,
@@ -56,6 +57,7 @@
     "holeIn": 8.75,
     "pipeOdIn": 5,
     "pipeIdIn": 4.276,
-    "bopPsi": 5000
+    "bopPsi": 5000,
+    "price": 600000
   }
 }

@@ -518,11 +518,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           setText(radioText, tip.text);
           setData(radioButton, 'urgency', 'info');
           setData(radioButton, 'speaker', 'toolpush');
-          setData(radioButton, 'tip', 'on');
+          setData(radioButton, 'tipline', 'on');
           setText(radioLive, `${t('speaker.toolpush')}: ${tip.text}`);
           if (tip.target) tipTargets[tip.target].dataset.tip = 'on';
         } else {
-          delete radioButton.dataset.tip;
+          delete radioButton.dataset.tipline;
           lastRadioId = -1; // back to the newest crew call
         }
       }

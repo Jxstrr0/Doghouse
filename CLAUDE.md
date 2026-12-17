@@ -7,10 +7,11 @@ catches you. It is the full rebuild of Kick (v2.2.6), Kelbo's prototype.
 Kelbo sees it as a potential flagship: **quality over speed** (Kelbo,
 17 Dec 2026).
 
-- **Plan:** "Doghouse build plan v2" (17 Dec 2026), the plan of record, kept
-  outside the repo. It replaces the first plan and its audit wherever they
-  differ. `docs/STATUS.md` says where the build stands and which milestone is
-  next.
+- **Plan:** "Doghouse build plan v2.1" (17 Dec 2026), the plan of record,
+  kept outside the repo. It is v2 with Kelbo's safety and incidents rule
+  folded in, and replaces v2, the first plan and its audit wherever they
+  differ ("plan v2" in code comments means this plan). `docs/STATUS.md` says
+  where the build stands and which milestone is next.
 - **Studio catalogue:** `docs/LONGLIGHT-STUDIO.md`, a drop-in copy of the
   master at `.github/LONGLIGHT-STUDIO.md` in Jxstrr0/Kelbo.Website (update the
   master first, then recopy). Read it before naming anything, picking a

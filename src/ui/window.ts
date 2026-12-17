@@ -15,7 +15,7 @@ export interface CabWindowLabels {
   clock: string;
   mode: string;
   crewClock: boolean;
-  hole: { bit: string; ecd: string; shoe: string; pore: string; frac: string };
+  hole: { bit: string; ecd: string; shoe: string; casingPoint: string | null; pore: string; frac: string };
 }
 
 export interface CabWindow {
@@ -80,20 +80,23 @@ export function createCabWindow(onView: (view: 'rig' | 'hole') => void): CabWind
   const layersGroup = svg('g');
   const drilled = svg('rect', { class: 'cab__drilled', x: COLUMN / 2 - 3, y: 0, width: 6, height: 0 });
   const shoe = svg('line', { class: 'cab__shoe', x1: 0, x2: W });
+  // The next planned casing point, dashed until the casing is set.
+  const casingPlan = svg('line', { class: 'cab__shoe cab__shoe--plan', x1: 0, x2: W });
   const ecdAbove = svg('line', { class: 'cab__ecd' });
   const ecdAhead = svg('line', { class: 'cab__ecd cab__ecd--ahead' });
   const bitRow = svg('line', { class: 'cab__bitrow', x1: 0, x2: W });
   const bit = svg('path', { class: 'cab__bitmark' });
-  hole.append(layersGroup, drilled, shoe, bitRow, ecdAbove, ecdAhead, bit);
+  hole.append(layersGroup, drilled, shoe, casingPlan, bitRow, ecdAbove, ecdAhead, bit);
 
   // Labels are HTML on top of the chart, so text never stretches.
   const holeLabels = el('div', { class: 'cab__labels' });
   const bitLabel = el('span', { class: 'cab__label cab__label--bit' });
   const ecdLabel = el('span', { class: 'cab__label cab__label--ecd' });
   const shoeLabel = el('span', { class: 'cab__label cab__label--shoe' });
+  const planLabel = el('span', { class: 'cab__label cab__label--shoe' });
   const poreLabel = el('span', { class: 'cab__label cab__label--pore' });
   const fracLabel = el('span', { class: 'cab__label cab__label--frac' });
-  holeLabels.append(shoeLabel, poreLabel, fracLabel, bitLabel, ecdLabel);
+  holeLabels.append(shoeLabel, planLabel, poreLabel, fracLabel, bitLabel, ecdLabel);
   const holeView = el('div', { class: 'cab__holeview', role: 'img', 'aria-label': t('window.holeAlt') }, [
     hole,
     holeLabels,
@@ -162,8 +165,6 @@ export function createCabWindow(onView: (view: 'rig' | 'hole') => void): CabWind
         svg('line', { class: 'cab__layerline', x1: 0, x2: W, y1: y, y2: y }),
       );
     }
-    setAttr(shoe, 'y1', String(well.shoeFt));
-    setAttr(shoe, 'y2', String(well.shoeFt));
     builtFor = state.wellId;
   }
 
@@ -223,10 +224,24 @@ export function createCabWindow(onView: (view: 'rig' | 'hole') => void): CabWind
       setText(fracLabel, labels.hole.frac);
       place(bitLabel, topFt, depth, COLUMN);
       place(ecdLabel, topFt, depth, xOf(state.live.wellborePpg));
-      place(shoeLabel, topFt, well.shoeFt, COLUMN);
-      // Near the bit the shoe label would sit on the bit label: the line stays.
-      if (Math.abs(well.shoeFt - depth) < HOLE_SPAN_FT * 0.12) shoeLabel.hidden = true;
-      for (const label of [bitLabel, shoeLabel]) keepClearOfChips(label);
+      // The shoe moves down each time casing is set.
+      const shoeFt = state.shoe.ft;
+      setAttr(shoe, 'y1', String(shoeFt));
+      setAttr(shoe, 'y2', String(shoeFt));
+      place(shoeLabel, topFt, shoeFt, COLUMN);
+      // Near the bit a label would sit on the bit label: the line stays.
+      if (Math.abs(shoeFt - depth) < HOLE_SPAN_FT * 0.12) shoeLabel.hidden = true;
+      const planFt = well.casingPoints[state.casing.next];
+      casingPlan.style.display = planFt === undefined ? 'none' : '';
+      setText(planLabel, labels.hole.casingPoint ?? '');
+      if (planFt === undefined) planLabel.hidden = true;
+      else {
+        setAttr(casingPlan, 'y1', String(planFt));
+        setAttr(casingPlan, 'y2', String(planFt));
+        place(planLabel, topFt, planFt, COLUMN);
+        if (Math.abs(planFt - depth) < HOLE_SPAN_FT * 0.12) planLabel.hidden = true;
+      }
+      for (const label of [bitLabel, shoeLabel, planLabel]) keepClearOfChips(label);
       place(poreLabel, topFt, depth, xOf(layer.porePpg));
       place(fracLabel, topFt, depth, xOf(layer.fracPpg));
     },

@@ -60,6 +60,51 @@ Neighbouring mud slugs within 0.02 ppg are blended, and a stack never holds
 more than 40 slugs. Plan v2's worked example volumes (142 bbl in 8,000 ft of
 5 in pipe, 401 bbl of annulus) are tests.
 
+## Forecast and truth (`truth.ts`)
+
+The well file is the forecast: what the offset wells say each layer's pore
+and fracture pressure will be. The plan screen, the ECD gauge's band, its
+colour, the helper line ("ECD 11.62, forecast window 11.0 to 12.5: safe"),
+the hole view and the toolpush's calls all show the forecast. The sim
+drills the truth, drawn once from the seed's `rock` stream when the tour
+starts and kept in the tour state, so a saved well never changes:
+
+- Each layer's true pore and fracture pressure is the forecast plus its own
+  offset, up to the region's band (Esker Plains ±0.2 ppg, `regions.json`).
+- A well file can flag a possible transition zone. In a quarter of wells
+  (Esker Plains) one really is there, inside the flagged band: pore pressure
+  climbs 0.5 to 1.5 ppg over 200 to 500 ft and stays up below; fracture
+  pressure climbs half as much. The climb is cut into 50 ft steps.
+- However the draw falls, the true window stays at least 0.8 ppg open.
+
+The truth shows through as it does on a rig: kicks and losses come from it;
+the drilling rate feels the true overbalance (a drilling break); background
+gas creeps up, by as much as 80 units, where the mud only just holds the
+true pore pressure of the rock at the bit, whatever the rock; connection gas
+reads that same overbalance as well as the open sands'. The leak-off test
+measures the shoe's true strength.
+
+## Casing and the leak-off test
+
+A well file lists its casing points (`casingPoints`); the surface casing
+(`shoeFt`) is set and tested before the tour. At a casing point drilling
+stops (`casingPoint`) until the driller presses Run casing. The crew trips
+out, runs the casing, cements it and trips back in (`casing`): 1 game hour
+per 1,000 ft for the trip, 2 for the casing, 6 for the cement, on a 1,440x
+crew clock. It costs $30 a foot and a $40,000 cement job (`casing.json`),
+paid once even if a shut-in interrupts it.
+
+The new shoe really holds the true fracture pressure of the rock there, less
+0.4 to 1.0 ppg if the cement job was poor (a 15% seeded chance). After
+10 ft of new hole the crew runs a leak-off test (`leakOff`, 30 game minutes),
+which reveals that strength. MAASP comes from the test result, and from the
+forecast fracture pressure at the shoe until the test is run. Pressure past
+what the shoe holds breaks it down: from then on it holds 0.6 ppg less, takes
+mud three times as easily, and the toolpush says what it will hold now.
+
+At TD, Run casing hands the well over (production casing is the next
+crew's job).
+
 ## Known simplifications
 
 - Vertical wells only so far (TVD = MD). Horizontals come with Fireweed Basin.
@@ -71,11 +116,10 @@ more than 40 slugs. Plan v2's worked example volumes (142 bbl in 8,000 ft of
 - The annulus uses the rig's main hole size all the way up (no casing inside
   diameter above the shoe yet). kHole 1.6 and kPipe 20 were set for an 8.75 in
   hole and 5 in pipe and are used as they are on the single rig.
-- Until leak-off tests arrive, the leak-off result at the shoe is the
-  fracture pressure of the rock just below it. The practice well's surface
-  shoe at 450 ft takes very little casing pressure, so shutting in a deep
-  kick lights SHOE and the shoe leaks a little mud: true to life, and the
-  reason real wells set intermediate casing (next in milestone 2).
+- The hole size stays the same below intermediate casing, and running
+  casing doesn't change the string: the bit goes back in as it came out.
+- Casing points are fixed by the well file until the plan screen lets the
+  player move them (milestone 5).
 - Uses the browser's `Math.pow`, `Math.exp` and `Math.log`. They can differ in
   the last digit between browsers, which doesn't matter for saves (they store
   state, not replays). If shared replays or daily seeds ever need identical
@@ -112,10 +156,12 @@ Each step, in order:
 8. Drilling: the rate model, bit wear (with PDC bounce in dolomite), drilled
    solids creeping the pit weight up (0.08 ppg per 1,000 ft), a cuttings bed
    if the flow is too low, new-rock calls, the mud logger's look-ahead,
-   connections and TD. New hole and new pipe fill with mud.
+   and the stops: connections, casing points, the leak-off test after a new
+   shoe, and TD. New hole and new pipe fill with mud.
 9. Hole condition: open shale swells about 1% an hour in water-based mud;
    good flow with the pipe turning cleans out the cuttings bed.
-10. Gas units: background wander, connection gas (a thin pumps-off
+10. Gas units: background wander, creep where the true overbalance at the
+    bit is thin, connection gas (a thin pumps-off
     overbalance gives a spike a bottoms-up after the connection) and kick
     gas as it leaves the hole.
 11. The pit gauge reads the true gain (what came out less what was pumped)
@@ -144,13 +190,15 @@ Game seconds per real second, by rig state (plan v2):
 | --- | --- |
 | Drilling, circulating | 60x (a 12-hour tour in about 12 real minutes) |
 | Fast button | 240x, back to 60x on any early sign or a crew warning call in the last 5 game minutes |
-| Routine connection, trip (crew clock) | 240x |
+| Routine connection, trip, leak-off test (crew clock) | 240x |
+| Running and cementing casing (crew clock) | 1,440x: about 15 game hours in 40 real seconds |
 | Played connection (a warning sign showed) | 15x: a 4-minute connection plays in 16 real seconds |
 | Flow check | 15x |
 | Shut in | 10x |
 
 A warning sign is a lamp that slows the clock, a pit gain, gas coming up, or
-flow with the pumps off; a trip drops to 60x on one. However fast the clock
+flow with the pumps off; a trip, a casing job or a leak-off test drops to 60x
+on one. However fast the clock
 runs, the sim steps at most one game second at a time, so speed never changes
 the well. Pausing is the screen's job. Every speed is in
 `src/data/tuning/time.json`.
@@ -181,7 +229,12 @@ only signal.
 ## The practice well
 
 `src/data/wells/practice.json`: an Esker Plains vertical well from the
-surface shoe at 450 ft to 4,800 ft on the single rig. A gas sand at 3,050 ft
-wants more mud than the 10.2 ppg start; the pay sand at 4,600 ft wants about
-11.5; the shale under the shoe breaks down above 12.4. Drilled at steady
-settings it takes about 9 real minutes.
+surface shoe at 450 ft to 4,800 ft on the single rig. Intermediate casing
+goes in at 2,950 ft, just above a gas sand at 3,050 ft that wants more mud
+than the 10.2 ppg start, so a deep shut-in no longer breaks down the shallow
+shoe (whose shale takes only 12.4). The offset wells flag a possible
+transition zone between 3,300 and 3,700 ft; the pay sand at 4,600 ft wants
+about 11.5 if there isn't one. Drilled at steady settings, casing job
+included, it takes about 11 real minutes; with 11.5 ppg mud and nobody
+watching, the wells that hide a transition zone blow out, so the player has
+to read the gas.

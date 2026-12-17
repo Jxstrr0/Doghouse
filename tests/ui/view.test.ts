@@ -54,13 +54,24 @@ describe('the cab view', () => {
     const s = createTour('practice', 'words');
     let seconds = 0;
     let shutInDone = false;
-    while (s.mode !== 'td' && seconds < 24 * 3600) {
+    let sawLeakOff = false;
+    while (s.mode !== 'td' && seconds < 36 * 3600) {
       step(s, GOOD, 1);
       seconds++;
       if (seconds % 900 === 0) {
         for (const units of ['oilfield', 'metric'] as const) {
           for (const v of views(s, units)) checkWords(v, `${units} at ${seconds}s, ${s.mode}`);
         }
+      }
+      // At the casing point: check the words, run casing; and once more for the shoe test.
+      if (s.mode === 'casingPoint' || (s.mode === 'leakOff' && !sawLeakOff)) {
+        for (const units of ['oilfield', 'metric'] as const) {
+          for (const v of views(s, units)) checkWords(v, `${units} ${s.mode}`);
+        }
+        if (s.mode === 'casingPoint') {
+          expect(cabView(s, 'oilfield', GOOD, 'ecd').actions.casing).toEqual({ label: 'Run casing', enabled: true, hold: false });
+          act(s, 'runCasing');
+        } else sawLeakOff = true;
       }
       // Shut in once on the way down, to cover the shut-in helper lines.
       if (!shutInDone && s.holeDepthFt > 2000 && s.mode === 'drilling') {
@@ -73,6 +84,7 @@ describe('the cab view', () => {
       }
     }
     expect(s.mode).toBe('td');
+    expect(sawLeakOff).toBe(true);
     act(s, 'runCasing');
     const done = cabView(s, 'oilfield', GOOD, 'ecd');
     expect(done.done?.rows.length).toBeGreaterThan(3);

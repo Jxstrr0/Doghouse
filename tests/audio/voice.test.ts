@@ -117,7 +117,7 @@ describe('the Esker voice pack', () => {
     expect(cue).toEqual({ kind: 'radio', urgency: 'info', line: voiceLineFor(tour.radio.calls.at(-1)!) });
 
     const lamps = Object.fromEntries(LAMPS.map((id) => [id, 'off'])) as Record<LampId, LampLevel>;
-    const quiet: SoundSnapshot = { lamps, radioId: 1, radioUrgency: 'info', radioLine: null, mode: 'drilling' };
+    const quiet: SoundSnapshot = { lamps, radioId: 1, radioUrgency: 'info', radioLine: null, radioKey: null, mode: 'drilling' };
     const cost = (level: LampLevel): SoundSnapshot => ({ ...quiet, lamps: { ...lamps, cost: level } });
     expect(cuesBetween(quiet, cost('warn'))).toContainEqual({ kind: 'voice', line: 'DOG-CMAN-0002' });
     expect(cuesBetween(cost('warn'), cost('danger'))).toContainEqual({ kind: 'voice', line: 'DOG-CMAN-0003' });

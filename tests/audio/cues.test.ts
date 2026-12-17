@@ -12,7 +12,7 @@ import { act, createTour, step, type Inputs } from '../../src/sim/tour';
 /** A quiet moment: every lamp dark, call 1 on the radio, drilling. */
 function quiet(): SoundSnapshot {
   const lamps = Object.fromEntries(LAMPS.map((id) => [id, 'off'])) as Record<LampId, LampLevel>;
-  return { lamps, radioId: 1, radioUrgency: 'info', radioLine: null, mode: 'drilling' };
+  return { lamps, radioId: 1, radioUrgency: 'info', radioLine: null, radioKey: null, mode: 'drilling' };
 }
 
 function withLamps(base: SoundSnapshot, set: Partial<Record<LampId, LampLevel>>): SoundSnapshot {
@@ -76,6 +76,22 @@ describe('sound cues', () => {
     expect(kinds(shut, lost)).toEqual(['wellLost']);
   });
 
+  it('set the slips at the start of a connection and pull them at the end', () => {
+    const a = quiet();
+    expect(kinds(a, { ...a, mode: 'connection' })).toEqual(['slipsIn']);
+    expect(kinds({ ...a, mode: 'connection' }, a)).toEqual(['slipsOut']);
+    // A connection that ends in a lost well doesn't pull the slips.
+    expect(kinds({ ...a, mode: 'connection' }, { ...a, mode: 'lost' })).toEqual(['wellLost']);
+  });
+
+  it('go quiet for a beat before a call about someone hurt, and only then', () => {
+    const a = quiet();
+    const call = (key: string): SoundSnapshot => ({ ...a, radioId: 2, radioKey: key, radioUrgency: 'warn' });
+    expect(kinds(a, call('radio.recordable'))).toEqual(['incident', 'radio']);
+    expect(kinds(a, call('radio.stopWork'))).toEqual(['incident', 'radio']);
+    expect(kinds(a, call('radio.nearMiss.pinchedHand'))).toEqual(['radio']);
+  });
+
   it('know when a red lamp is lit, for the horn reminder', () => {
     expect(dangerLit(quiet())).toBe(false);
     expect(dangerLit(withLamps(quiet(), { kick: 'warn' }))).toBe(false);
@@ -119,6 +135,23 @@ describe('the machinery hum', () => {
     expect(tour.live.spm).toBeGreaterThan(0);
     expect(machinery(tour).pumpPulseHz).toBeCloseTo((tour.live.spm / 60) * t.machinery.pumpCylinders);
     expect(machinery(tour).rotaryHz).toBeCloseTo(tour.live.rpm * t.machinery.rotaryHzPerRpm);
+  });
+
+  it('speeds the recorded loops up with the work, within their limits', () => {
+    const r = t.machinery.recorded;
+    const working = createTour('practice', 'hum');
+    step(working, DRILL, 1);
+    const idle = createTour('practice', 'hum');
+    step(idle, IDLE, 1);
+    const w = machinery(working);
+    const i = machinery(idle);
+    expect(i.engineRate).toBeCloseTo(r.engineRateIdle);
+    expect(w.engineRate).toBeGreaterThan(i.engineRate);
+    expect(w.engineRate).toBeLessThanOrEqual(r.engineRateFull);
+    expect(w.rotaryRate).toBeGreaterThan(i.rotaryRate);
+    // The pump recording is played at the sim's chuff rate, kept in range.
+    const expected = Math.min(r.pumpRateMax, Math.max(r.pumpRateMin, w.pumpPulseHz / r.pumpChuffHz));
+    expect(w.pumpRate).toBeCloseTo(expected);
   });
 
   it('hisses through the choke only while shut in with flow coming out', () => {

@@ -24,8 +24,16 @@ export interface SoundSnapshot {
   radioUrgency: Urgency;
   /** The recorded crew line for the newest call, if it has one (src/audio/voice.ts). */
   radioLine: string | null;
+  /** The newest call's string key (radio.stopWork), so incidents can be heard as such. */
+  radioKey: string | null;
   mode: Mode;
 }
+
+/** The recorded machinery files in packs/machinery/ (loops, then one-shots). */
+export const MACHINERY_FILES = ['engine', 'pump', 'rotary', 'slips', 'clank'] as const;
+
+/** Calls that mean someone got hurt: the rig goes quiet for a beat first (plan v2.1). */
+export const INCIDENT_KEYS: readonly string[] = ['radio.recordable', 'radio.stopWork'];
 
 export type Cue =
   | { kind: 'lampWarn'; lamp: LampId } // a lamp turned amber
@@ -35,7 +43,10 @@ export type Cue =
   | { kind: 'voice'; line: string } // a recorded line that is not a radio call (the company man on cost)
   | { kind: 'bopClose' } // shut in
   | { kind: 'bopOpen' } // opened up again
-  | { kind: 'wellLost' }; // a blowout
+  | { kind: 'wellLost' } // a blowout
+  | { kind: 'incident' } // someone got hurt: machinery drops away, the radio waits a beat
+  | { kind: 'slipsIn' } // a connection starts: slips set, the stand stabbed
+  | { kind: 'slipsOut' }; // the connection is made: slips pulled, back to drilling
 
 export function snapshot(state: TourState): SoundSnapshot {
   const call = latest(state.radio);
@@ -44,6 +55,7 @@ export function snapshot(state: TourState): SoundSnapshot {
     radioId: call?.id ?? 0,
     radioUrgency: call?.urgency ?? 'info',
     radioLine: call ? voiceLineFor(call) : null,
+    radioKey: call?.key ?? null,
     mode: state.mode,
   };
 }
@@ -67,6 +79,8 @@ export function cuesBetween(prev: SoundSnapshot | null, next: SoundSnapshot): Cu
   if (next.mode === 'lost' && prev.mode !== 'lost') cues.push({ kind: 'wellLost' });
   if (next.mode === 'shutIn' && prev.mode !== 'shutIn') cues.push({ kind: 'bopClose' });
   if (prev.mode === 'shutIn' && next.mode !== 'shutIn' && next.mode !== 'lost') cues.push({ kind: 'bopOpen' });
+  if (next.mode === 'connection' && prev.mode !== 'connection') cues.push({ kind: 'slipsIn' });
+  if (prev.mode === 'connection' && next.mode !== 'connection' && next.mode !== 'lost') cues.push({ kind: 'slipsOut' });
 
   // Lamps getting worse. One horn covers several lamps going red together,
   // and a horn makes an amber chime in the same frame unneeded.
@@ -87,7 +101,11 @@ export function cuesBetween(prev: SoundSnapshot | null, next: SoundSnapshot): Cu
   if (wasLit && !nowLit && next.mode !== 'lost' && next.mode !== 'done') cues.push({ kind: 'allClear' });
 
   // A new radio call. A lower id means a new tour started: no click for that.
-  if (next.radioId > prev.radioId) cues.push({ kind: 'radio', urgency: next.radioUrgency, line: next.radioLine });
+  // Someone hurt: the quiet comes before the call.
+  if (next.radioId > prev.radioId) {
+    if (next.radioKey !== null && INCIDENT_KEYS.includes(next.radioKey)) cues.push({ kind: 'incident' });
+    cues.push({ kind: 'radio', urgency: next.radioUrgency, line: next.radioLine });
+  }
 
   // The company man calls when the spend gets near the budget, and again
   // when it goes over (the COST lamp, amber then red).
@@ -114,6 +132,10 @@ export interface Machinery {
   rotaryLevel: number;
   /** Hiss of fluid through the choke while shut in. */
   chokeLevel: number;
+  /** Playback speeds for the recorded loops (1 = as recorded). */
+  engineRate: number;
+  pumpRate: number;
+  rotaryRate: number;
 }
 
 const SILENT: Machinery = {
@@ -125,6 +147,9 @@ const SILENT: Machinery = {
   rotaryHz: 0,
   rotaryLevel: 0,
   chokeLevel: 0,
+  engineRate: 1,
+  pumpRate: 1,
+  rotaryRate: 1,
 };
 
 /**
@@ -146,15 +171,21 @@ export function machinery(state: TourState): Machinery {
   // stroke of a triplex pump is three chuffs.
   const strokesPerMin = state.live.spm;
   const shutIn = state.mode === 'shutIn';
+  const r = m.recorded;
+  const pumpPulseHz = (strokesPerMin / 60) * m.pumpCylinders;
   return {
     engineHz: lerp(m.engineIdleHz, m.engineFullHz, load),
     engineLevel: lerp(m.engineIdleLevel, m.engineFullLevel, load),
     engineFilterHz: lerp(m.engineFilterIdleHz, m.engineFilterFullHz, load),
-    pumpPulseHz: (strokesPerMin / 60) * m.pumpCylinders,
+    pumpPulseHz,
     pumpLevel: gpm > 0 ? m.pumpLevel * (0.5 + 0.5 * pumpShare) : 0,
     rotaryHz: rpm * m.rotaryHzPerRpm,
     rotaryLevel: rpm > 0 ? m.rotaryLevel * (0.4 + 0.6 * rotaryShare) : 0,
     chokeLevel: shutIn ? m.chokeLevel * clamp01(state.live.flowOutBblMin / m.chokeFullBblMin) : 0,
+    engineRate: lerp(r.engineRateIdle, r.engineRateFull, load),
+    // The recording's own chuffs, sped up or slowed to the sim's strokes.
+    pumpRate: pumpPulseHz > 0 ? Math.min(r.pumpRateMax, Math.max(r.pumpRateMin, pumpPulseHz / r.pumpChuffHz)) : 1,
+    rotaryRate: lerp(r.rotaryRateSlow, r.rotaryRateFast, rotaryShare),
   };
 }
 

@@ -9,6 +9,11 @@ Doghouse is made by Kelbo / Longlight Interactive.
 | Sofia Sans Condensed (variable) | The Sofia Sans Project Authors (Lettersoup) | OFL-1.1 | [link](https://github.com/lettersoup/Sofia-Sans) | none; bundled from the Fontsource package |
 | DSEG7 Classic Bold | keshikan | OFL-1.1 | [link](https://github.com/keshikan/DSEG) | none; only the DSEG7 Classic Bold woff2 is used |
 | three.js | three.js authors | MIT | [link](https://github.com/mrdoob/three.js) | none; bundled from the npm package (the 3D window and its glTF loader) |
+| Metal pipe being dropped.mp3 | Anzbot | CC0-1.0 | [link](https://freesound.org/people/Anzbot/sounds/562162/) | first 0.65 s with a fade out, mono 32 kHz 64 kbps |
+| large diesel emergency generator is running | Garuda1982 | CC0-1.0 | [link](https://freesound.org/people/Garuda1982/sounds/606933/) | 6 s from 0:53.5, looped with a 0.4 s crossfade, mono 32 kHz 64 kbps |
+| pump.wav | BeroundSound | CC0-1.0 | [link](https://freesound.org/people/BeroundSound/sounds/696035/) | 30 strokes (3.95 s) from 0:43, looped with a 0.4 s crossfade, mono 32 kHz 64 kbps |
+| Fracking.ND.DrillRig.Whine.mp3 | fkunze | CC0-1.0 | [link](https://freesound.org/people/fkunze/sounds/407454/) | 6 s from 0:11, looped with a 0.4 s crossfade, mono 32 kHz 64 kbps |
+| Slips air release v1 | mcpable | CC0-1.0 | [link](https://freesound.org/people/mcpable/sounds/131934/) | trimmed to 0:00.2–0:02.8 with a fade out, mono 32 kHz 64 kbps |
 | Diamond Plate 008 A | ambientCG | CC0-1.0 | [link](https://ambientcg.com/view?id=DiamondPlate008A) | 1K JPG colour map turned into a 512 px grey detail map by tools/blender/prepare_textures.py; tinted by each material's colour in the game |
 | Gravel 043 | ambientCG | CC0-1.0 | [link](https://ambientcg.com/view?id=Gravel043) | 1K JPG colour map turned into a 512 px grey detail map by tools/blender/prepare_textures.py; tinted by each material's colour in the game |
 | Painted Metal 004 | ambientCG | CC0-1.0 | [link](https://ambientcg.com/view?id=PaintedMetal004) | 1K JPG colour map turned into a 512 px grey detail map by tools/blender/prepare_textures.py; tinted by each material's colour in the game |

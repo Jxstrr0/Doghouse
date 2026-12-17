@@ -79,6 +79,32 @@
     "rotaryLevel": 0.05,
     "chokeFullBblMin": 12,
     "chokeLevel": 0.18,
-    "smoothSeconds": 0.3
+    "smoothSeconds": 0.3,
+    "recorded": {
+      "about": "Recorded machinery (milestone 7, packs/machinery/, Freesound CC0) takes over from the synth layers above once it has loaded; the synth plays until then, or for good if the files can't load. Each loop file is loopSeconds of sound with loopPadSeconds of the same loop's sound before and after it, so it loops cleanly whatever delay the phone's mp3 decoder adds. Rates are playback speed (1 = as recorded). The diesel speeds up with the load; the pump recording chuffs pumpChuffHz times a second, so it is sped up or slowed to the sim's pump strokes; the rotary follows rpm. Gains match each recording's loudness (A-weighted) to the synth layer it replaces, so the mix sounds as before; tune by ear.",
+      "pack": "packs/machinery/",
+      "loopPadSeconds": 0.1,
+      "loopSeconds": { "engine": 6, "pump": 3.952125, "rotary": 6 },
+      "engineRateIdle": 0.9,
+      "engineRateFull": 1.15,
+      "engineGain": 2.4,
+      "pumpChuffHz": 7.59,
+      "pumpRateMin": 0.45,
+      "pumpRateMax": 1.4,
+      "pumpGain": 0.1,
+      "rotaryRateSlow": 0.7,
+      "rotaryRateFast": 1.15,
+      "rotaryGain": 1.5,
+      "slipsLevel": 0.35,
+      "clankLevel": 0.3,
+      "clankDelaySeconds": 1.1
+    }
+  },
+  "incident": {
+    "about": "Plan v2.1: when someone gets hurt (a recordable or a lost-time incident), the machinery drops away and the radio waits a beat before the toolpush calls it. No cries or injury sounds, ever.",
+    "quietSeconds": 1.6,
+    "duckLevel": 0.15,
+    "holdSeconds": 5,
+    "returnSeconds": 2.5
   }
 }

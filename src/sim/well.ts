@@ -33,6 +33,8 @@ export interface Layer {
   permeable: boolean;
   /** How easily it flows, bbl/min per psi per 1,000 ft open (0 if not permeable). */
   cPerm: number;
+  /** How easily it takes mud once fractured, bbl/min per psi per 1,000 ft. */
+  cLoss: number;
 }
 
 /** Hydrostatic pressure of a mud column: P = 0.052 x MW x TVD. */
@@ -89,11 +91,15 @@ export function influxBblPerMin(cPerm: number, underbalancePsi: number, openFt: 
   return (cPerm * underbalancePsi * openFt) / 1000;
 }
 
-/** Loss rate, bbl/min, when the wellbore pressure is over the fracture pressure. */
-export function lossBblPerMin(overFracPsi: number): number {
-  if (overFracPsi <= 0) return 0;
-  const { bblPerMinPerPsi, maxBblPerMin } = tuning.losses;
-  return Math.min(maxBblPerMin, bblPerMinPerPsi * overFracPsi);
+/**
+ * Loss rate, bbl/min, when the hole pressure is over the rock's fracture
+ * pressure (plan v2):
+ *   q = cLoss x psi over x weak ft / 1000
+ * weak ft is the open ft of that rock, at most weakZoneFt.
+ */
+export function lossBblPerMin(cLoss: number, overFracPsi: number, openFt: number): number {
+  if (overFracPsi <= 0 || cLoss <= 0 || openFt <= 0) return 0;
+  return (cLoss * overFracPsi * Math.min(openFt, tuning.losses.weakZoneFt)) / 1000;
 }
 
 /**
@@ -184,18 +190,20 @@ export function standpipePsi(mudPpg: number, flowGpm: number, mdFt: number): num
   return stringLossPsi(mudPpg, flowGpm, mdFt) + bitLossPsi(mudPpg, flowGpm) + annularLossPsi(mudPpg, flowGpm, mdFt);
 }
 
-/** How a layer of open hole sits against the wellbore pressure. */
+/** How a layer of open hole sits against the pressure in the hole. */
 export interface LayerReading {
   layer: Layer;
   /** Feet of this layer between the casing shoe and the bottom of the hole. */
   openFt: number;
-  /** Deepest open point of the layer, ft (where the pressure gap is biggest). */
+  /** Deepest open point of the layer, ft (where the kick side is read). */
   depthFt: number;
-  /** Pore pressure minus wellbore pressure, psi (positive means underbalanced). */
+  /** Pore pressure minus hole pressure at the deepest open point, psi (positive means underbalanced). */
   underbalancePsi: number;
-  /** Wellbore pressure minus fracture pressure, psi (positive means losses). */
+  /** Hole pressure minus fracture pressure at the worst open point, psi (positive means losses). */
   overFracPsi: number;
-  /** Wellbore pressure minus pore pressure, psi (positive means overbalanced). */
+  /** Depth of that worst point, ft (where mud would go). */
+  lossDepthFt: number;
+  /** Hole pressure minus pore pressure at the deepest open point, psi (positive means overbalanced). */
   overbalancePsi: number;
   influxBblPerMin: number;
   lossBblPerMin: number;
@@ -209,25 +217,29 @@ export interface OpenHoleReading {
   lossBblPerMin: number;
   /** Smallest gap to the fracture pressure in open hole, ppg (the kick tolerance side). */
   fracMarginPpg: number;
-  /** Smallest gap above pore pressure in open hole, ppg (the kick side). */
+  /** Smallest gap above pore pressure in open permeable hole, ppg (the kick side). */
   poreMarginPpg: number;
 }
 
 /**
- * Reads the whole open hole against one wellbore pressure.
+ * Reads the whole open hole (below the casing shoe, above the bit) against
+ * the pressure in the hole.
  *
- * `wellborePpg` is the pressure in the hole as a ppg equivalent: the ECD while
- * pumping, the mud weight with pumps off, or more when shut in with pressure
- * on the choke. In a vertical well it is the same at every depth in this
- * model, so each layer is read at its deepest open point, where the psi gap is
- * largest.
+ * `pressure` is either the pressure as one ppg equivalent everywhere (the
+ * ECD, say), or a function giving the pressure in psi at any depth, which is
+ * what the fluid column gives: gas and kill mud make it differ with depth,
+ * and pressure held at the surface counts most at the shoe.
+ *
+ * The kick side is read at each layer's deepest open point; the loss side at
+ * whichever end of the layer is worse.
  */
 export function readOpenHole(
   layers: readonly Layer[],
   shoeFt: number,
   holeDepthFt: number,
-  wellborePpg: number,
+  pressure: number | ((depthFt: number) => number),
 ): OpenHoleReading {
+  const psiAt = typeof pressure === 'number' ? (ft: number) => hydrostaticPsi(pressure, ft) : pressure;
   const out: LayerReading[] = [];
   let influx = 0;
   let loss = 0;
@@ -240,16 +252,27 @@ export function readOpenHole(
     const openFt = base - top;
     if (openFt <= 0) continue;
 
-    const psiPerPpg = PSI_PER_FT_PER_PPG * base;
-    const underbalancePsi = (layer.porePpg - wellborePpg) * psiPerPpg;
-    const overFracPsi = (wellborePpg - layer.fracPpg) * psiPerPpg;
+    const atBase = psiAt(base);
+    const underbalancePsi = hydrostaticPsi(layer.porePpg, base) - atBase;
+    // The fracture side: check both ends (pressure held at the surface makes
+    // the top the weak end; heavy mud below light fluid can make it the base).
+    const ends = [top > 0 ? top : Math.min(base, 1), base];
+    let overFracPsi = -Infinity;
+    let lossDepthFt = base;
+    for (const ft of ends) {
+      const over = psiAt(ft) - hydrostaticPsi(layer.fracPpg, ft);
+      if (over > overFracPsi) {
+        overFracPsi = over;
+        lossDepthFt = ft;
+      }
+      fracMargin = Math.min(fracMargin, -over / (PSI_PER_FT_PER_PPG * ft));
+    }
     const layerInflux = layer.permeable ? influxBblPerMin(layer.cPerm, underbalancePsi, openFt) : 0;
-    const layerLoss = lossBblPerMin(overFracPsi);
+    const layerLoss = lossBblPerMin(layer.cLoss, overFracPsi, openFt);
 
     influx += layerInflux;
     loss += layerLoss;
-    fracMargin = Math.min(fracMargin, layer.fracPpg - wellborePpg);
-    if (layer.permeable) poreMargin = Math.min(poreMargin, wellborePpg - layer.porePpg);
+    if (layer.permeable) poreMargin = Math.min(poreMargin, -underbalancePsi / (PSI_PER_FT_PER_PPG * base));
 
     out.push({
       layer,
@@ -257,6 +280,7 @@ export function readOpenHole(
       depthFt: base,
       underbalancePsi,
       overFracPsi,
+      lossDepthFt,
       overbalancePsi: -underbalancePsi,
       influxBblPerMin: layerInflux,
       lossBblPerMin: layerLoss,

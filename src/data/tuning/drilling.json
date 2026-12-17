@@ -26,13 +26,14 @@
   },
   "flowCheck": {
     "minutes": 5,
-    "flowingBblPerMin": 0.01
+    "flowingBblPerMin": 0.02
   },
   "shutIn": {
-    "about": "After the BOP closes, the shut-in pressures build to their final value over settleMinutes. Opening the choke bleeds them: back-pressure = settled x (1 - open)^chokeCurve.",
-    "settleMinutes": 2,
-    "chokeCurve": 2,
-    "settledWithinPsi": 5
+    "about": "Shut in, the pressures count as settled (readable for the kill sheet) once the drillpipe pressure has changed less than settledPsiPerMin for settledSeconds of game time with the pumps off, or after maxSettleMinutes whatever they are doing. Gas migrating up keeps them creeping, which is why the limit isn't zero.",
+    "settledPsiPerMin": 3,
+    "settledSeconds": 30,
+    "deadWithinPsi": 5,
+    "maxSettleMinutes": 8
   },
   "hole": {
     "about": "Hole cleaning and drag. Hole and pipe sizes come from the rig (rigs.json). Annular velocity = annularVelocityFactor x Q / (Dhole^2 - Dpipe^2), ft/min; under minAnnularVelocityFtMin cuttings build a bed.",
@@ -45,15 +46,15 @@
     "dragPerSwellPct": 0.5
   },
   "mud": {
-    "about": "Mixing weight up or down runs about mixPpgPer10Min per pump. Drilled solids push the weight up driftPpgPer1000Ft. Weighting up costs weightUpDollarsPerPpgBbl.",
+    "about": "The hopper mixes the pit toward the mud fader's weight at about mixPpgPer10Min per pump, whether or not the pumps are running; the hole only sees the new weight as it is pumped round. Drilled solids push the pit weight up driftPpgPer1000Ft (plan v2: 0.08, or 0.03 with better shakers). Weighting up costs weightUpDollarsPerPpgBbl.",
     "mixPpgPer10Min": 0.1,
-    "driftPpgPer1000Ft": 0.3,
+    "driftPpgPer1000Ft": 0.08,
     "dollarsPerBbl": 45,
     "weightUpDollarsPerPpgBbl": 12,
     "activeSystemBbl": 450
   },
   "gas": {
-    "about": "Gas units at the shakers. Background wanders between backgroundMin and backgroundMax. A connection with a thin overbalance brings a spike of connectionMin to connectionMax a bottoms-up later. Kick gas adds unitsPerKickBbl for each bbl of influx, also a bottoms-up later, and fades over decayMinutes.",
+    "about": "Gas units at the shakers. Background wanders between backgroundMin and backgroundMax. A connection with a thin overbalance brings a spike of connectionMin to connectionMax a bottoms-up later. Kick gas adds unitsPerKickBbl for each bbl it held at kickGasRefPsi as it leaves the hole, oil kicks unitsPerOilBbl, and both fade over decayMinutes.",
     "backgroundMin": 5,
     "backgroundMax": 20,
     "connectionGasMarginPpg": 0.3,
@@ -61,7 +62,9 @@
     "connectionMax": 200,
     "unitsPerKickBbl": 60,
     "decayMinutes": 6,
-    "backgroundStep": 1.5
+    "backgroundStep": 1.5,
+    "kickGasRefPsi": 2000,
+    "unitsPerOilBbl": 15
   },
   "pit": {
     "about": "Without electronic sensors the pit gauge reads every readEverySeconds.",
@@ -95,5 +98,10 @@
     "lowFlowGpm": 300,
     "lookaheadFt": 150,
     "lookaheadMarginPpg": 0.2
+  },
+  "blowout": {
+    "about": "When the well is lost (plan v2): surface pressure over the rig's BOP rating, an open well that has given back more than openGainBbl, or mud pouring into a broken-down shoe for undergroundLossBbl while the well is kicking (an underground blowout).",
+    "openGainBbl": 80,
+    "undergroundLossBbl": 150
   }
 }

@@ -33,6 +33,7 @@ export const en = {
   'mode.trip': 'Bit trip',
   'mode.td': 'At TD',
   'mode.done': 'Handed over',
+  'mode.lost': 'Well lost',
   'clock.wall': '{month} {day} · {time}',
   'clock.crew': 'Crew clock',
   'month.1': 'Jan',
@@ -183,6 +184,9 @@ export const en = {
   'radio.tripStart': 'Pulling for a new bit. About {hours} hours out and back.',
   'radio.tripDone': 'New bit\u2019s on bottom.',
   'radio.td': 'That\u2019s TD at {depthFt}. Circulate it clean, then we run casing.',
+  'radio.lost.bop': 'Casing pressure\u2019s past what the BOP can hold! Everybody off the floor!',
+  'radio.lost.openFlow': 'She\u2019s blowing out! Everybody off the rig, now!',
+  'radio.lost.underground': 'Shoe\u2019s broken down and she\u2019s flowing underground. We\u2019ve lost the well.',
   'radio.handover': 'Casing\u2019s run and cemented. Well\u2019s handed over.',
 
   // Rock names
@@ -214,6 +218,11 @@ export const en = {
 
   // End of the well
   'done.title': 'Well handed over',
+  'done.lostTitle': 'Well lost',
+  'done.lost.bop': 'Casing pressure went past what the BOP could hold. The crew got off the rig safely; the well is gone.',
+  'done.lost.openFlow': 'The well blew out through the open flowline. The crew got off the rig safely; the well is gone.',
+  'done.lost.underground': 'The shoe broke down and the kick flowed into the rock above it: an underground blowout. The crew is safe; the well is lost.',
+  'done.maxCasing': 'Highest casing pressure',
   'done.time': 'Rig time',
   'done.hours': '{hours} h',
   'done.spent': 'Spent',

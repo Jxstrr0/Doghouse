@@ -27,7 +27,7 @@ describe('the string table', () => {
     for (const key of keys) expect(hasString(key), key).toBe(true);
   });
 
-  it('names every rock, lamp, gauge, gauge page, well, region and month', () => {
+  it('names every rock, lamp, gauge, gauge page, well, region, month and way to lose a well', () => {
     const keys = [
       ...Object.keys(ROCKS).map((r) => `rock.${r}`),
       ...LAMPS.map((l) => `lamp.${l}`),
@@ -38,6 +38,7 @@ describe('the string table', () => {
         .filter((r) => typeof REGIONS[r] === 'object')
         .map((r) => `region.${r}`),
       ...Array.from({ length: 12 }, (_, i) => `month.${i + 1}`),
+      ...(['bop', 'openFlow', 'underground'] as const).flatMap((r) => [`radio.lost.${r}`, `done.lost.${r}`]),
     ];
     for (const key of keys) expect(hasString(key), key).toBe(true);
   });

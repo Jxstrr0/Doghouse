@@ -18,6 +18,8 @@ export interface RockSpec {
   /** Bit life lost per 100 ft, in percent. */
   wearPer100Ft: number;
   permeable: boolean;
+  /** How easily it takes mud once fractured (plan v2's c_loss). */
+  cLoss: number;
 }
 
 export const ROCKS = rockJson.types as Record<RockType, RockSpec>;
@@ -26,6 +28,8 @@ export interface RigSpec {
   maxDepthFt: number;
   hookLoadKlb: number;
   pumps: number;
+  /** Blowout preventer rating, psi. */
+  bopPsi: number;
   wobKlb: [number, number];
   rpm: [number, number];
   gpm: [number, number];
@@ -51,6 +55,9 @@ export interface RegionSpec {
 
 export const REGIONS = regionsJson as unknown as Record<string, RegionSpec>;
 
+/** What flows in from a permeable layer when it kicks. */
+export type FormationFluid = 'gas' | 'oil' | 'water';
+
 /** A rock layer in a well file. Permeability comes from the rock type. */
 export interface WellLayer {
   rock: RockType;
@@ -59,6 +66,10 @@ export interface WellLayer {
   porePpg: number;
   fracPpg: number;
   cPerm: number;
+  /** What it gives if it kicks (water if not set). */
+  fluid?: FormationFluid;
+  /** Its own c_loss, if not the rock type's. */
+  cLoss?: number;
 }
 
 export interface WellSpec {
@@ -89,6 +100,7 @@ export function toPressureLayer(layer: WellLayer): Layer {
     fracPpg: layer.fracPpg,
     permeable,
     cPerm: permeable ? layer.cPerm : 0,
+    cLoss: layer.cLoss ?? ROCKS[layer.rock].cLoss,
   };
 }
 

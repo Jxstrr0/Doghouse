@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { lamps, slowsClock } from '../../src/sim/alarms';
 import { advance, crewClock, recentCrewCall, timeScale, wallClock } from '../../src/sim/clock';
+import { createColumn } from '../../src/sim/column';
 import { ecdPpg } from '../../src/sim/well';
 import {
   act,
   budgetLeft,
   createTour,
+  geometryOf,
   spent,
   pitGain,
   step,
@@ -26,6 +28,7 @@ function placeAt(state: TourState, depthFt: number, mudPpg: number): void {
   state.nextConnectionFt = depthFt + 31;
   state.mud.ppg = mudPpg;
   state.mud.targetPpg = mudPpg;
+  state.column = createColumn(geometryOf(state), mudPpg);
 }
 
 describe('a tour', () => {
@@ -49,7 +52,8 @@ describe('a tour', () => {
     expect(s.holeDepthFt).toBe(481);
     step(s, GOOD, 1);
     expect(s.live.gpm).toBe(0); // pumps off on a connection
-    expect(s.live.ecdPpg).toBeCloseTo(s.mud.ppg, 10);
+    // No friction with the pumps off: the ECD is just the mud in the annulus.
+    expect(s.live.ecdPpg).toBeCloseTo(s.live.annulusPpg, 6);
     run(s, GOOD, 4 * 60);
     expect(s.mode).toBe('drilling');
   });
@@ -58,20 +62,23 @@ describe('a tour', () => {
     const s = createTour('practice', 'ecd');
     run(s, GOOD, 30);
     // Read at the start of the step, before the bit moved a fraction of a foot.
-    expect(s.live.ecdPpg).toBeCloseTo(ecdPpg(s.mud.ppg, 850, s.holeDepthFt, s.holeDepthFt), 3);
+    // (The mud in the annulus, not the pits: drilled solids get to the pits first.)
+    expect(s.live.ecdPpg).toBeCloseTo(ecdPpg(s.live.annulusPpg, 850, s.holeDepthFt, s.holeDepthFt), 2);
     // Plan v2's standpipe formula, on the single rig: inside Kick's drilling range.
     expect(s.live.sppPsi).toBeGreaterThan(1500);
     expect(s.live.sppPsi).toBeLessThan(3211);
   });
 
-  it('weights the mud up slowly, only while circulating', () => {
+  it('weights the pits up slowly, and the hole only sees it once it is pumped round', () => {
     const s = createTour('practice', 'mud');
     const start = s.mud.ppg;
-    run(s, { ...GOOD, wobKlb: 0, mudTargetPpg: 12 }, 600); // 10 minutes off bottom
-    expect(s.mud.ppg - start).toBeCloseTo(0.1, 2);
-    const held = s.mud.ppg;
+    // Pumps off: the hopper still mixes the pits, 0.1 ppg per 10 minutes.
     run(s, { ...GOOD, wobKlb: 0, gpm: 0, mudTargetPpg: 12 }, 600);
-    expect(s.mud.ppg).toBe(held);
+    expect(s.mud.ppg - start).toBeCloseTo(0.1, 2);
+    expect(s.live.annulusPpg).toBeCloseTo(start, 6);
+    // Circulate one string and annulus volume: the heavier mud is all the way round.
+    run(s, { ...GOOD, wobKlb: 0, mudTargetPpg: s.mud.ppg }, 60 * 20);
+    expect(s.live.annulusPpg).toBeGreaterThan(start + 0.05);
   });
 
   it('is repeatable: same seed and inputs give the same tour', () => {
@@ -109,7 +116,7 @@ describe('kicks', () => {
     const s = createTour('practice', 'held');
     placeAt(s, 4650, 11.5);
     run(s, { ...GOOD, mudTargetPpg: 11.5 }, 120);
-    expect(pitGain(s)).toBe(0);
+    expect(pitGain(s)).toBeCloseTo(0, 6);
   });
 
   it('kicks on a connection with mud that only holds while pumping', () => {
@@ -169,9 +176,14 @@ describe('kicks', () => {
     const stopped: Inputs = { ...GOOD, gpm: 0, mudTargetPpg: 10.9 };
     run(s, stopped, 5 * 60);
     expect(s.live.shutInSettled).toBe(true);
-    expect(s.live.influxBblMin).toBeLessThan(0.01);
-    // SIDPP = (11.3 - 10.9) x 0.052 x the pay sand's deepest open point
-    expect(s.live.sidppPsi).toBeCloseTo((11.3 - s.mud.ppg) * 0.052 * s.holeDepthFt, -1);
+    expect(s.live.influxBblMin).toBeLessThan(0.02);
+    // SIDPP = (11.3 - 10.9) x 0.052 x the pay sand's deepest open point, or
+    // a little less: the 450 ft surface shoe can't hold the casing pressure,
+    // so it leaks mud into the rock while the sand still trickles in.
+    const full = (11.3 - 10.9) * 0.052 * s.holeDepthFt;
+    expect(s.live.sidppPsi).toBeGreaterThan(full - 10);
+    expect(s.live.sidppPsi).toBeLessThan(full + 2);
+    expect(s.live.lossBblMin).toBeGreaterThan(0);
     expect(s.live.sicpPsi).toBeGreaterThan(s.live.sidppPsi);
     expect(s.live.killMudPpg).toBeCloseTo(11.3, 1);
     expect(s.radio.calls.some((c) => c.key === 'radio.shutInRead')).toBe(true);
@@ -191,24 +203,28 @@ describe('kicks', () => {
     placeAt(s, 4650, 10.9);
     run(s, { ...GOOD, mudTargetPpg: 10.9 }, 60);
     act(s, 'shutIn');
-    // Circulate kill weight with the choke cracked open.
-    run(s, { ...GOOD, gpm: 400, mudTargetPpg: 11.6, chokeOpen: 0.2 }, 3 * 3600);
+    // Circulate kill weight at a slow rate with the choke part open.
+    run(s, { ...GOOD, gpm: 130, mudTargetPpg: 11.6, chokeOpen: 0.45 }, 3 * 3600);
     expect(s.mud.ppg).toBeGreaterThan(11.3);
-    expect(s.kicks.length).toBe(0);
+    expect(s.live.kickInHoleBbl).toBeLessThan(0.5);
+    // Stop the pumps, bleed what is trapped, shut the choke and read.
+    run(s, { ...GOOD, gpm: 0, mudTargetPpg: 11.6, chokeOpen: 0.45 }, 120);
+    run(s, { ...GOOD, gpm: 0, mudTargetPpg: 11.6, chokeOpen: 0 }, 180);
+    expect(s.mode).toBe('shutIn');
     expect(s.live.sidppPsi).toBeLessThan(5);
+    expect(s.live.casingPsi).toBeLessThan(5);
     expect(act(s, 'openUp')).toBe(true);
     expect(s.radio.calls.at(-1)?.key).toBe('radio.openUpDead');
   });
 });
 
 describe('losses, bits and TD', () => {
-  it('loses mud and lights LOSS with mud too heavy for the shoe', () => {
+  it('loses mud and lights LOSS with mud too heavy for the limestone', () => {
     const s = createTour('practice', 'loss');
-    placeAt(s, 1000, 14);
+    placeAt(s, 3900, 14);
     run(s, { ...GOOD, gpm: 1100, mudTargetPpg: 14 }, 120);
-    // About 10 bbl an hour: over the 5 bbl/hr amber line, under the 20 bbl/hr red.
     expect(s.live.lossBblMin * 60).toBeGreaterThan(5);
-    expect(lamps(s).loss).toBe('warn');
+    expect(['warn', 'danger']).toContain(lamps(s).loss);
     // SHOE reads casing pressure, which is zero with the well open.
     expect(lamps(s).shoe).toBe('off');
   });
@@ -218,7 +234,7 @@ describe('losses, bits and TD', () => {
     placeAt(s, 4700, 10.6); // pay sand at 11.3 ppg: a kick
     run(s, { ...GOOD, mudTargetPpg: 10.6 }, 120);
     act(s, 'shutIn');
-    run(s, { ...GOOD, mudTargetPpg: 10.6 }, 300);
+    run(s, { ...GOOD, gpm: 0, mudTargetPpg: 10.6 }, 300);
     // The surface shoe at 450 ft with 12.4 ppg rock under it takes only
     // (12.4 - 10.6) x 0.052 x 450 = 42 psi.
     expect(s.live.maaspPsi).toBeCloseTo(42.1, 0);

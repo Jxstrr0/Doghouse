@@ -8,11 +8,11 @@
     "referenceFlowGpm": 1000
   },
   "standpipe": {
-    "about": "Standpipe pressure (plan v2) = string loss + bit loss + annular loss. String loss = kPipe x MW x (Q / referenceFlowGpm)^flowExponent x MD / 1000, like the annulus. Bit loss = MW x Q^2 / (bitConstant x TFA^2), the standard nozzle formula. kPipe 20 is for 5 in pipe; a 0.6 sq in nozzle area gives 2,705 psi for 11.3 ppg at 850 gpm and 4,500 ft, inside Kick's 2,188 to 3,211 psi. kickPsiPerBbl takes pressure off for each bbl of light kick fluid in the annulus.",
+    "about": "Standpipe pressure (plan v2) = string loss + bit loss + annular loss, plus any difference in weight between the annulus and the string. String loss = kPipe x MW x (Q / referenceFlowGpm)^flowExponent x MD / 1000, like the annulus. Bit loss = MW x Q^2 / (bitConstant x TFA^2), the standard nozzle formula. kPipe 20 is for 5 in pipe; a 0.6 sq in nozzle area gives 2,705 psi for 11.3 ppg at 850 gpm and 4,500 ft, inside Kick's 2,188 to 3,211 psi. A choke move reaches the drillpipe gauge after about lagSecondsPer1000Ft game seconds per 1,000 ft of hole (plan v2's rule of thumb).",
     "kPipe": 20,
     "tfaSqIn": 0.6,
     "bitConstant": 12031,
-    "kickPsiPerBbl": 4
+    "lagSecondsPer1000Ft": 1
   },
   "geometry": {
     "about": "Pipe and hole volumes: capacity in bbl per ft = diameter in inches squared / capacityConstant. Pump output is bbl per stroke (plan v2 start value).",
@@ -29,9 +29,8 @@
     "cPermFractured": 0.004
   },
   "losses": {
-    "about": "Mud lost to the rock when the wellbore pressure goes over the fracture pressure: bbl/min = bblPerMinPerPsi x psi over, capped at maxBblPerMin (a total loss).",
-    "bblPerMinPerPsi": 0.002,
-    "maxBblPerMin": 20
+    "about": "Mud lost to the rock (plan v2): bbl/min = cLoss x psi over the fracture pressure x weak ft / 1000, where weak ft is the open ft of that layer, at most weakZoneFt. cLoss comes from the rock type (rock.json) unless a well layer sets its own.",
+    "weakZoneFt": 100
   },
   "sticking": {
     "about": "Differential sticking risk starts when the pipe sits still longer than stillMinutes with more than overbalancePsi against open permeable rock.",
@@ -46,10 +45,10 @@
     "atmosphericPsi": 14.7
   },
   "column": {
-    "about": "The fluid column (plan v2): the string and the annulus are stacks of slugs. Neighbouring mud slugs closer than mergePpg are blended into one, and the stack never holds more than maxSlugs (the two closest are blended). Shut in, the closed well is slightly springy: each bbl squeezed in raises the pressure by 1 / (liquidCompressibilityPerPsi x liquid bbl in the hole). Gas migrates up through still mud at gasMigrationFtPerHour.",
+    "about": "The fluid column (plan v2): the string and the annulus are stacks of slugs. Neighbouring mud slugs closer than mergePpg are blended into one, and the stack never holds more than maxSlugs (the two closest are blended). Shut in, the closed well is slightly springy: each bbl squeezed in raises the pressure by 1 / (liquidCompressibilityPerPsi x liquid bbl in the hole): mud itself, the casing stretching and the rock giving a little, about 1,500 psi per bbl in a 4,800 ft single-rig hole. Gas migrates up through still mud at gasMigrationFtPerHour.",
     "mergePpg": 0.02,
     "maxSlugs": 40,
-    "liquidCompressibilityPerPsi": 1e-05,
+    "liquidCompressibilityPerPsi": 2.5e-06,
     "gasMigrationFtPerHour": 1000,
     "maxSurfacePsi": 20000
   },

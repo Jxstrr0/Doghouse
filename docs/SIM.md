@@ -19,7 +19,7 @@ never change another. Each stream's state is four numbers, saved with the game.
 | Annular friction | `APL = kHole × MW × (Q/1000)^1.8 × MD/1000` | kHole 1.6 for an 8.75 in hole; zero with pumps off |
 | ECD | `ECD = MW + APL / (0.052 × TVD)` | 11.3 ppg at 850 gpm and 4,500 ft gives 11.56, inside Kick's 11.49 to 11.62 |
 | Influx | `q = cPerm × underbalance × open ft / 1000` | bbl/min; cPerm 0.0005 (tight sand) to 0.004 (fractured carbonate) |
-| Losses | `q = 0.002 × psi over fracture`, up to 20 bbl/min | starting value, not from Kick |
+| Losses | `q = cLoss × psi over fracture × weak ft / 1000` | plan v2; cLoss by rock (0.001 tight to 0.02 fractured carbonate), weak ft at most 100 |
 | Standpipe | `SPP = P_string + P_bit + APL` | plan v2; 2,705 psi at 11.3 ppg, 850 gpm, 4,500 ft, inside Kick's 2,188 to 3,211; zero with pumps off |
 | String friction | `P_string = kPipe × MW × (Q/1000)^1.8 × MD/1000` | kPipe 20 for 5 in pipe |
 | Bit nozzles | `P_bit = MW × Q² / (12031 × TFA²)` | TFA 0.6 sq in |
@@ -32,14 +32,13 @@ never change another. Each stream's state is four numbers, saved with the game.
 | Differential sticking | still over 2 min, over 1,500 psi against open permeable rock | |
 
 `readOpenHole` reads every open layer (below the casing shoe, above the bit)
-against one wellbore pressure, as a ppg equivalent: the ECD while pumping,
-the mud weight with pumps off, or more when shut in. It returns each layer's
-gap to pore and fracture pressure, the total influx and losses, and the
+against the pressure in the hole, which the fluid column gives at any depth:
+light kick fluid, kill mud and pressure held at the surface all make it
+differ with depth. Each layer's kick side is read at its deepest open point
+and its fracture side at whichever end is worse (with pressure on the
+casing, that is the top, just under the shoe). It returns each layer's gap
+to pore and fracture pressure, the total influx and losses, and the
 tightest margins either side.
-
-In a vertical well this model's ECD is the same at every depth (friction and
-depth grow together), so layers are read at their deepest open point, where
-the psi gap is biggest.
 
 ## The fluid column (`column.ts`)
 
@@ -64,17 +63,19 @@ more than 40 slugs. Plan v2's worked example volumes (142 bbl in 8,000 ft of
 ## Known simplifications
 
 - Vertical wells only so far (TVD = MD). Horizontals come with Fireweed Basin.
-- One mud in the hole: plan v2's fluid column (a stack of slugs in the string
-  and the annulus) comes with milestone 2's kills. The kill sheet formulas
-  above are tested now and wired in then.
+- Kick fluid comes in at the bit, whichever layer it is from, as one slug of
+  whichever fluid most of it is. Gas moves with the mud while pumping (no
+  slip) and migrates at a fixed speed with the pumps off.
+- The string never U-tubes: heavier mud in the string with the pumps off
+  just reads zero on the drillpipe gauge.
 - The annulus uses the rig's main hole size all the way up (no casing inside
   diameter above the shoe yet). kHole 1.6 and kPipe 20 were set for an 8.75 in
   hole and 5 in pipe and are used as they are on the single rig.
-- Until leak-off tests arrive (milestone 2), the leak-off result at the shoe
-  is the fracture pressure of the rock just below it. The practice well's
-  surface shoe at 450 ft takes very little casing pressure, so shutting in a
-  deep kick lights SHOE: true to life, and the reason real wells set
-  intermediate casing.
+- Until leak-off tests arrive, the leak-off result at the shoe is the
+  fracture pressure of the rock just below it. The practice well's surface
+  shoe at 450 ft takes very little casing pressure, so shutting in a deep
+  kick lights SHOE and the shoe leaks a little mud: true to life, and the
+  reason real wells set intermediate casing (next in milestone 2).
 - Uses the browser's `Math.pow`, `Math.exp` and `Math.log`. They can differ in
   the last digit between browsers, which doesn't matter for saves (they store
   state, not replays). If shared replays or daily seeds ever need identical
@@ -94,30 +95,46 @@ Each step, in order:
 
 1. The rig state overrides the faders (pumps and rotary off on a connection,
    a flow check or a trip; off bottom when shut in).
-2. The mud hand mixes toward the mud fader's weight while circulating, about
-   0.1 ppg per 10 minutes per pump.
-3. The pressure in the hole: ECD, plus choke back-pressure when shut in.
-4. `readOpenHole` gives the influx and losses. Influx goes into the annulus as
-   a parcel that reaches the surface one bottoms-up of circulation later.
-5. Circulation carries kick fluid and gas up. Kick fluid reaching the surface
-   shows as gas at the shakers; through the choke it leaves the pits.
-6. Drilling: the rate model, bit wear (with PDC bounce in dolomite), drilled
-   solids creeping the mud weight up, a cuttings bed if the flow is too low,
-   new-rock calls, the mud logger's look-ahead, connections and TD.
-7. Hole condition: open shale swells about 1% an hour in water-based mud;
+2. The hopper mixes the pits toward the mud fader's weight, about 0.1 ppg
+   per 10 minutes per pump, pumping or not. The hole only gets the new
+   weight as it is pumped round.
+3. The pumps push pit mud down the string; the same volume leaves the bit
+   into the annulus.
+4. With the pumps off, gas migrates up through the mud.
+5. The surface. Open, whatever no longer fits flows out to the pits (gas
+   leaves at the shakers). Shut in, the closed well is solved: fluid only
+   leaves through the choke, and the casing pressure is whatever squeezes
+   the well enough for the choke to pass what comes in.
+6. The pressure at every depth from the column, and `readOpenHole`.
+7. Kicks come in at the bit as a slug of gas, oil or water; losses leave at
+   the weak point. Mud going into broken rock while the well kicks builds
+   toward an underground blowout.
+8. Drilling: the rate model, bit wear (with PDC bounce in dolomite), drilled
+   solids creeping the pit weight up (0.08 ppg per 1,000 ft), a cuttings bed
+   if the flow is too low, new-rock calls, the mud logger's look-ahead,
+   connections and TD. New hole and new pipe fill with mud.
+9. Hole condition: open shale swells about 1% an hour in water-based mud;
    good flow with the pipe turning cleans out the cuttings bed.
-8. Gas: background wander, kick gas and connection gas (a thin pumps-off
-   overbalance gives a spike a bottoms-up after the connection).
-9. The pit gauge reads every 30 s (no electronic sensors yet).
-10. The rig's day rate runs.
-11. Readings for the screen, timed modes, and the crew's radio calls.
+10. Gas units: background wander, connection gas (a thin pumps-off
+    overbalance gives a spike a bottoms-up after the connection) and kick
+    gas as it leaves the hole.
+11. The pit gauge reads the true gain (what came out less what was pumped)
+    every 30 s (no electronic sensors yet).
+12. The rig's day rate runs.
+13. The drillpipe gauge: pump pressure while pumping, SIDPP with the pumps
+    off and the well shut in. It follows the true pressure about 1 game
+    second per 1,000 ft late, so a choke move shows up a moment later.
+14. Readings for the screen, timed modes, blowout checks and the crew's
+    radio calls.
 
-Shut-in (simple, until milestone 2's full kill): the BOP closes and the
-back-pressure builds over about two minutes to whatever stops the kick.
-SIDPP is that back-pressure; SICP adds the light kick fluid in the annulus;
-kill mud weight follows. Opening the choke bleeds the back-pressure and lets
-the kick flow. Pumping through the choke weights the mud up and circulates
-the kick out; when the mud holds the zone, the well is dead and can be opened.
+Shut in, the pressures count as settled once the drillpipe gauge moves less
+than 3 psi a minute for 30 game seconds (or after 8 minutes, since migrating
+gas keeps them creeping). Then SIDPP, SICP and kill mud weight are read.
+
+The well is lost (a blowout, plan v2) if surface pressure passes the rig's
+BOP rating (3,000 psi on the single), if an open well gives back more than
+80 bbl, or if 150 bbl goes into broken rock while the well kicks below it.
+Nobody is hurt: the crew gets off the rig and the well is gone.
 
 ## Clock (`clock.ts`)
 

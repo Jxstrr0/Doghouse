@@ -159,14 +159,32 @@ Esker's rules, targets and what was built in `docs/rules/ESKER.md`.
 - [ ] Water from a shallow flow barely changes the mud weight (the hopper
       puts it back): the radio and the washed-out shoe carry it for now
 
+## Milestone 7: sound and the studio (done, 0.7.0.0)
+
+How the sound works is in `docs/SOUND.md`; the voices in `docs/VOICES.md`.
+
+- [x] Crew voices on the radio: the Esker Plains voice pack, recorded with
+      ElevenLabs after Kelbo's yes on the quote
+- [x] Recorded machinery: diesel, mud pump, rotary, slips and a pipe clank
+      (Freesound CC0), laid under the synth alarms
+- [x] Offline play: a service worker keeps the game on the phone, a "New
+      version ready" bar when an update lands (never on a first visit), and
+      a home-screen icon
+- [x] Cloud backup: every save slot kept online under a cloud code, restored
+      by typing the code on another phone. Switched off until the saves
+      Worker with Doghouse in it is uploaded to Cloudflare (Kelbo's yes)
+- [x] Longlight Passport stamp from the career, the Supporter check and the
+      Support Longlight link (no perks yet: Kelbo picks them)
+- [x] The site's side: Doghouse in the saves and account Workers' lists, and
+      in the Passport registry (Kelbo.Website PRs 603 and 604). Play counts,
+      Web Analytics and the Workbench listing came in 0.1.1
+- [ ] Upload the saves and account Workers to Cloudflare, then switch cloud
+      backup on (`CLOUD_LIVE` in `src/game/save/cloud.ts`)
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
 and the newcomer catches a kick by their second tour.
-
-**Esker Plains to release quality**
-
-7. Audio pass 1 and the Supporter slice.
 
 **The wider world**: 8 Coldspring Foothills, 9 full 3D cab, 10 Fireweed
 Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
@@ -177,7 +195,6 @@ Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
 
 - Kick's source code or a recording, to copy its exact formulas into the
   tests (and what standpipe pressure read on a connection)
-- Big files on assets.longlight.games (plan: yes for music and voice packs,
-  needs an OK before milestone 7)
-- Spending audio credits (Esker voice pack at milestone 7, quoted first)
+- Big files on assets.longlight.games (plan: yes for music and voice packs;
+  the Esker packs fit in the game for now)
 - Name clash for a later Steam listing (a subtitle would help)

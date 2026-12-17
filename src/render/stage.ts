@@ -18,6 +18,7 @@
 
 import * as THREE from 'three';
 import type { TourState } from '../sim/tour';
+import { blowoutTimes } from './blowout';
 import { createRigScene, type RigScene } from './rig';
 import { TIER_SETTINGS, TierGovernor, dueForFrame, startTier, type Graphics, type Tier } from './tiers';
 
@@ -36,6 +37,12 @@ export interface Stage {
   attach(host: HTMLElement): void;
   /** The tier on screen now. */
   readonly tier: Tier;
+  /**
+   * True while the 3D window is showing a blowout scene that hasn't finished,
+   * so the end-of-tour card waits for it. False whenever the window isn't
+   * drawing (Flat, another tab, graphics lost): the card shows at once.
+   */
+  holdingDone(state: TourState): boolean;
   dispose(): void;
 }
 
@@ -63,6 +70,9 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   let lastDrawMs: number | null = null;
   let losses = 0;
   let lost = false;
+  /** The blowout scene's clock (seconds drawn since the well was lost), or null. */
+  let sceneT: number | null = null;
+  let lastView = '';
   let noGl = false;
   let width = 0;
   let height = 0;
@@ -140,7 +150,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     height = h;
     if (!renderer || !rig || w <= 0 || h <= 0) return;
     renderer.setSize(w, h, false);
-    rig.resize(w, h, clearBand());
+    rig.resize(w, h, clearBand(), renderer.getPixelRatio());
   }
 
   // Graphics loss: show the flat drawing straight away and stop drawing.
@@ -199,6 +209,13 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     get tier() {
       return tier;
     },
+    holdingDone(state) {
+      // Only while the 3D window is up on the Rig tab: flat, another tab or
+      // lost graphics show the card at once.
+      if (!state.lost || lost || tier === 'flat' || lastView !== 'rig') return false;
+      if (sceneT === null) return lastDrawMs !== null; // starts on the next drawn frame
+      return sceneT < (rig?.cardAt ?? blowoutTimes(state.lost.reason).cardAt);
+    },
     attach(next) {
       if (next === host) return;
       host = next;
@@ -209,6 +226,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     },
     frame(input, nowMs) {
       applyChoice(input.graphics);
+      lastView = input.view;
+      if (!input.state.lost) sceneT = null;
       const visible = document.visibilityState === 'visible';
       const drawing = renderer !== null && rig !== null && rig.ready && !lost && input.view === 'rig' && !input.paused && visible;
       if (!drawing) {
@@ -222,7 +241,10 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       lastDrawMs = nowMs;
       const r = renderer!;
       const scene = rig!;
-      scene.update(input.state, Math.min(0.25, since), reducedMotion.matches);
+      const dt = Math.min(0.25, since);
+      // The blowout scene's clock runs only while it is on screen.
+      if (input.state.lost) sceneT = sceneT === null ? 0 : sceneT + dt;
+      scene.update(input.state, dt, reducedMotion.matches, sceneT);
       r.render(scene.scene, scene.camera);
       show('3d');
 

@@ -75,6 +75,31 @@ How saves work is in `docs/SAVES.md`.
       sheet or download) and loading them back, asking the browser to keep
       storage, last backup shown, a reminder after 14 days
 
+## Milestone 4: cab window in 3D (done, 0.4.0.0)
+
+How the 3D rig is built and lit is in `docs/RIG.md`.
+
+- [x] The 3D window behind the cab chips: camera from the driller's seat
+      following the top drive, the moving parts (top drive, block, drilling
+      line, pipe, slips) driven by the tour
+- [x] Quality tiers (Auto, Full, Lite, Flat) and a 30 fps setting on the
+      pause card, Auto stepping down under 45 fps; `?perf=1` readout
+- [x] The no-3D tier (the flat drawing) and graphics-loss recovery
+- [x] The scripted Blender rig and lease (`tools/blender/rig.py`) with baked
+      day and night light, packed for the web without extra decoders (the
+      page policy stays strict); the Rig bake workflow rebuilds it
+- [x] Night, dawn, day and dusk from the real sun at 52 degrees north;
+      cloud, falling snow and snow on the ground from the tour's seed
+- [x] The floor crew: two floorhands who work each connection, and the
+      motorhand
+- [x] The blowout scene: the spray, the crew clearing the floor, then the
+      fire once everyone is out (tested), the end card waiting for it;
+      `?scene=blowout` to watch it
+- [x] Phone budget in the PR check: under 50 draw calls and 6k triangles on
+      every tier, particle sizes capped, rig pack 0.8 MB on phones
+- [ ] Frame rate on a real 2021 mid-range Android (the plan's target phone):
+      needs Kelbo's phone with `?perf=1`
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
@@ -82,7 +107,6 @@ and the newcomer catches a kick by their second tour.
 
 **Esker Plains to release quality**
 
-4. Cab window in 3D.
 5. Plan and report screens.
 6. Career v1 on Esker Plains, with the balance bot.
 7. Audio pass 1 and the Supporter slice.
@@ -98,6 +122,5 @@ Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
   tests (and what standpipe pressure read on a connection)
 - Big files on assets.longlight.games (plan: yes for music and voice packs,
   needs an OK before milestone 7)
-- Tone of disasters (plan: nobody gets hurt on screen; needed by milestone 4)
 - Spending audio credits (Esker voice pack at milestone 7, quoted first)
 - Name clash for a later Steam listing (a subtitle would help)

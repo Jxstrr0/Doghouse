@@ -125,5 +125,53 @@
     "drawworks": "#2f5d8a",
     "frame": "#0b121b",
     "flood": "#ffd9a8"
+  },
+  "crew": {
+    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work the table during a connection (workAt) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours.",
+    "members": [
+      {"id": "floorhand1", "at": [-1.4, 0, 0.9], "workAt": [-0.75, 0, 0.45], "reactS": 0.5, "route": [[-0.4, 0, -4.6], [0, -0.2, -5.2], [0, -3.2, -16], [-3, -4.2, -22]]},
+      {"id": "floorhand2", "at": [1.2, 0, -0.9], "workAt": [0.75, 0, 0.45], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
+      {"id": "motorhand", "at": [-3.2, 0, -2.5], "reactS": 1.1, "route": [[-1, 0, -4.4], [0, -0.2, -5.2], [0, -3.2, -16], [4, -4.2, -22]]}
+    ],
+    "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "skin": "#b98a6a", "boots": "#2a241e"}
+  },
+  "blowout": {
+    "about": "The blowout scene (Kelbo, 17 Dec 2026): the spray, the crew clearing the floor, then the fire once everyone is out. Seconds after the alarm. The fire starts fireAfterAllOffS after the last hand is off the rig (worked out from their routes at runMPerS), never before; the end-of-tour card shows cardAfterS after the fire starts (or after the crew is off, when nothing burns). lookUp tilts the view that far from the table toward the top of the derrick (0 to 1), keeping the floor in sight.",
+    "sprayAtS": 0.2,
+    "sprayRiseS": 1.5,
+    "runMPerS": 3.6,
+    "fireAfterAllOffS": 3,
+    "fireGrowS": 2.5,
+    "cardAfterS": 5,
+    "lookUp": 0.1,
+    "sprayColour": "#6e5c46",
+    "fireColour": "#ff8a2a",
+    "smokeColour": "#2a2622"
+  },
+  "weather": {
+    "about": "Presentation only: cloud, falling snow and snow on the ground, drawn from a hash of the tour seed and the date (src/render/weather.ts). months runs January to December: snowChance is the chance a day has a spell of snow, cloudChance the chance a dry day is cloudy, cover how white the ground already is that month. A spell lasts snowHours, eases in and out over snowEaseHours, falls at a strength in snowStrength, and whitens the ground by coverPerHour times that strength. ?weather=clear, cloud or snow in the address forces a look for testing.",
+    "months": [
+      {"snowChance": 0.4, "cloudChance": 0.5, "cover": 1.0},
+      {"snowChance": 0.35, "cloudChance": 0.5, "cover": 1.0},
+      {"snowChance": 0.3, "cloudChance": 0.5, "cover": 0.8},
+      {"snowChance": 0.15, "cloudChance": 0.5, "cover": 0.25},
+      {"snowChance": 0.03, "cloudChance": 0.4, "cover": 0},
+      {"snowChance": 0, "cloudChance": 0.35, "cover": 0},
+      {"snowChance": 0, "cloudChance": 0.3, "cover": 0},
+      {"snowChance": 0, "cloudChance": 0.3, "cover": 0},
+      {"snowChance": 0.02, "cloudChance": 0.4, "cover": 0},
+      {"snowChance": 0.12, "cloudChance": 0.45, "cover": 0.05},
+      {"snowChance": 0.3, "cloudChance": 0.5, "cover": 0.35},
+      {"snowChance": 0.4, "cloudChance": 0.55, "cover": 0.9}
+    ],
+    "snowHours": [2, 9],
+    "snowEaseHours": 0.75,
+    "snowStrength": [0.35, 1],
+    "coverPerHour": 0.25,
+    "snowDayCloud": 0.75,
+    "cloudy": [0.35, 0.9],
+    "overcast": "#8d949c",
+    "snowColour": "#eef3f8",
+    "flakes": { "full": 1800, "lite": 700, "radius": 10, "fallMPerS": 1.1, "windMPerS": 2.2, "sizeM": 0.08 }
   }
 }

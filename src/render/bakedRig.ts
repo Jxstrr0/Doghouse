@@ -41,9 +41,11 @@ export interface BakedRig {
   /**
    * The light on every baked surface this frame: `day` tints the day
    * lightmap (the sky's colour times its strength), `night` is the floods
-   * (1 on, 0 off), `snow` how white the upward faces are (0 to 1).
+   * (1 on, 0 off), `snow` how white the upward faces are (0 to 1), and
+   * `nightTint` colours the night map (white for the floods, orange when the
+   * rig burns).
    */
-  setLight(day: THREE.Color, night: number, snow: number): void;
+  setLight(day: THREE.Color, night: number, snow: number, nightTint?: THREE.Color): void;
   dispose(): void;
 }
 
@@ -93,6 +95,7 @@ export async function loadBakedRig(renderer: THREE.WebGLRenderer, small: boolean
     const shared = {
       uDay: { value: new THREE.Color(1, 1, 1) },
       uNight: { value: 0 },
+      uNightTint: { value: new THREE.Color(1, 1, 1) },
       uNightMap: { value: night },
       uSnow: { value: 0 },
       uSnowColour: { value: new THREE.Color('#eef3f8') },
@@ -131,7 +134,7 @@ export async function loadBakedRig(renderer: THREE.WebGLRenderer, small: boolean
         shader.fragmentShader = shader.fragmentShader
           .replace(
             'void main() {',
-            'uniform vec3 uDay;\nuniform float uNight;\nuniform sampler2D uNightMap;\nuniform float uSnow;\nuniform float uSnowable;\nuniform vec3 uSnowColour;\nvarying float vUp;\nvoid main() {',
+            'uniform vec3 uDay;\nuniform float uNight;\nuniform vec3 uNightTint;\nuniform sampler2D uNightMap;\nuniform float uSnow;\nuniform float uSnowable;\nuniform vec3 uSnowColour;\nvarying float vUp;\nvoid main() {',
           )
           // Snow settles on faces that look up.
           .replace(
@@ -142,7 +145,7 @@ export async function loadBakedRig(renderer: THREE.WebGLRenderer, small: boolean
           .replace(
             'vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );\n\t\treflectedLight.indirectDiffuse += lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI;',
             `vec3 lmDay = texture2D( lightMap, vLightMapUv ).rgb * uDay;
-\t\tvec3 lmNight = texture2D( uNightMap, vLightMapUv ).rgb * uNight * ${nightScale.toFixed(4)};
+\t\tvec3 lmNight = texture2D( uNightMap, vLightMapUv ).rgb * uNightTint * uNight * ${nightScale.toFixed(4)};
 \t\treflectedLight.indirectDiffuse += ( lmDay + lmNight ) * lightMapIntensity * RECIPROCAL_PI;`,
           );
       };
@@ -173,12 +176,14 @@ export async function loadBakedRig(renderer: THREE.WebGLRenderer, small: boolean
     return {
       group,
       manifest,
-      setLight(day, night, snow) {
+      setLight(day, night, snow, nightTint) {
         shared.uDay.value.copy(day);
+        if (nightTint) shared.uNightTint.value.copy(nightTint);
+        else shared.uNightTint.value.setRGB(1, 1, 1);
         shared.uNight.value = night;
         shared.uSnow.value = snow;
         // The lenses glow with the floods on and go dark with them off.
-        for (const m of lampMaterials) m.color.copy(m.userData.on as THREE.Color).multiplyScalar(0.12 + 0.88 * night);
+        for (const m of lampMaterials) m.color.copy(m.userData.on as THREE.Color).multiplyScalar(0.12 + 0.88 * Math.min(1, night));
       },
       dispose: () => {
         for (const d of owned) d.dispose();

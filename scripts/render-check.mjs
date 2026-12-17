@@ -7,7 +7,10 @@
 //   - when the graphics are taken away (as iOS does in the background), the
 //     flat drawing shows at once, and the 3D window comes back by itself;
 //   - the Flat choice (?gfx=flat) draws no 3D at all;
-//   - nothing draws while the Hole view covers the window.
+//   - nothing draws while the Hole view covers the window;
+//   - snow (?weather=snow) draws within budget;
+//   - in a blowout (?scene=blowout) the end-of-tour card waits for the
+//     scene (the spray, the crew clearing the floor, the fire), then shows.
 //
 //   npm run render-check     after `npm run build`; part of `npm run check`
 //   RENDER_SHOTS=1 npm run render-check   also saves pictures in layout-shots/
@@ -116,6 +119,36 @@ async function main() {
       await context.close();
     }
 
+    {
+      // Falling snow and the floor crew, at night or day, within budget.
+      const { context, page, errors } = await open(browser, '?perf=1&gfx=lite&weather=snow');
+      if (!(await waitForGfx(page, '3d', 20_000))) fail('snow: the 3D window never drew');
+      await page.waitForTimeout(1500);
+      const r = await readout(page);
+      if (!(r.calls <= BUDGET.lite.calls)) fail(`snow: ${r.calls} draw calls, over ${BUDGET.lite.calls}`);
+      console.log(`snow: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      if (SHOTS) await page.locator('.cab').screenshot({ path: 'layout-shots/3d-snow.png' });
+      for (const e of errors) fail(`snow: page error: ${e}`);
+      await context.close();
+    }
+
+    {
+      // The blowout: the well goes a moment after the scene opens. The card
+      // must wait while the scene plays, then show.
+      const { context, page, errors } = await open(browser, '?perf=1&gfx=lite&scene=blowout');
+      const card = page.locator('.overlay[aria-labelledby="done-title"]');
+      if (!(await waitForGfx(page, '3d', 20_000))) fail('blowout: the 3D window never drew');
+      const lostChip = page.getByText('Well lost').first();
+      await lostChip.waitFor({ timeout: 20_000 }).catch(() => fail('blowout: the well never blew out'));
+      await page.waitForTimeout(3000);
+      if (SHOTS) await page.locator('.cab').screenshot({ path: 'layout-shots/3d-blowout.png' });
+      if (await card.isVisible()) fail('blowout: the end card showed before the scene played');
+      await card.waitFor({ timeout: 45_000 }).catch(() => fail('blowout: the end card never showed after the scene'));
+      if (await card.isVisible()) console.log('blowout: the card waited for the scene, then showed');
+      for (const e of errors) fail(`blowout: page error: ${e}`);
+      await context.close();
+    }
+
     const { context, page, errors } = await open(browser, '?gfx=flat');
     await page.waitForTimeout(2500);
     if ((await gfx(page)) !== 'flat') fail('?gfx=flat still draws 3D');
@@ -132,7 +165,7 @@ async function main() {
     console.error(`3D window check failed:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
     process.exit(1);
   }
-  console.log('3D window check passed: draws, stays in budget, survives graphics loss, flat works');
+  console.log('3D window check passed: draws, stays in budget, survives graphics loss, snow and the blowout scene work, flat works');
 }
 
 main().catch((e) => {

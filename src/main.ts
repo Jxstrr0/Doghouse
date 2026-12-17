@@ -68,6 +68,8 @@ import type { SaveData } from './game/save/migrations';
 import { sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { registerServiceWorker } from './pwa/register';
+import { CLOUD_LIVE, Cloud, cloudCopy } from './game/save/cloud';
+import { createCloudControls, type CloudControls } from './ui/cloud';
 import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createScreen } from './ui/screen';
@@ -160,6 +162,8 @@ async function boot(): Promise<void> {
   function storeSlot(): void {
     if (!store || session.scene || elsewhere) return;
     void store.put({ slot, savedAt: Date.now(), save: snapshot(session) });
+    // Cloud backup (if switched on) sends every slot once the tour is paused.
+    cloud.soon();
     // Once there's a tour worth keeping, ask the browser to keep our storage (once a visit).
     if (hasProgress(session.tour.seconds)) void keepStorage();
   }
@@ -198,6 +202,21 @@ async function boot(): Promise<void> {
     storeSlot();
     void refreshSlots();
   }
+
+  // Cloud backup (src/game/save/cloud.ts): off until switched on. The copy is
+  // every slot, only from the tab that holds the tour, and only once there's
+  // a tour worth keeping; it waits while the clock runs.
+  let cloudControls: CloudControls | null = null;
+  const cloud = new Cloud({
+    copy: async () => {
+      if (session.scene || elsewhere) return null;
+      const all = allSlots();
+      if (!all.some((r) => hasProgress(r.save.tour.seconds))) return null;
+      return cloudCopy(all.map((r) => ({ slot: r.slot, code: encodeSaveCode(r.save) })));
+    },
+    busy: () => !paused,
+    changed: () => cloudControls?.sync(),
+  });
 
   const sound = createSound();
   const app = document.getElementById('app') as HTMLElement;
@@ -268,6 +287,11 @@ async function boot(): Promise<void> {
     },
     onReloadSave(): void {
       location.reload();
+    },
+    pauseExtras(holdButton: (id: string, onFire: () => void) => HTMLButtonElement): HTMLElement[] {
+      if (session.scene || !CLOUD_LIVE) return [];
+      cloudControls = createCloudControls(cloud, () => session, (saves) => void hooks.onRestore(saves), holdButton);
+      return [cloudControls.root];
     },
     onSpud(choices: PlanChoices): void {
       spud(session, choices);

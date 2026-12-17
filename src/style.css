@@ -1976,3 +1976,21 @@ button {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* ------------------------------------------------------------ cloud backup */
+/* The player's cloud code on the pause card (src/ui/cloud.ts): big enough
+   to copy down by hand. */
+.cloud__code {
+  margin: 0.25rem 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--cab-0);
+  border: 1px dashed var(--cab-line);
+  border-radius: 4px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.cloud__box {
+  min-height: 44px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}

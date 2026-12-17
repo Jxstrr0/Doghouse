@@ -61,6 +61,14 @@ const SCENES = [
   { name: 'cab, hole view', open: async (page) => page.click('.tab >> nth=1') },
   { name: 'cab, hole view, metric', units: 'metric', open: async (page) => page.click('.tab >> nth=1') },
   { name: 'cab, kill tab', open: async (page) => page.click('.tab >> nth=2') },
+  // A fresh profile starts on the guided first tour; the toolpush stops the
+  // clock at the first connection, a few seconds in.
+  { name: 'guide card', open: async (page) => page.waitForSelector('.guide:not([hidden])', { timeout: 20000 }) },
+  {
+    name: 'guide card, metric',
+    units: 'metric',
+    open: async (page) => page.waitForSelector('.guide:not([hidden])', { timeout: 20000 }),
+  },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
   {

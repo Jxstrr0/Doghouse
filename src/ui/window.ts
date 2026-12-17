@@ -147,6 +147,32 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
 
   const root = el('section', { class: 'cab', 'aria-label': t('window.views') }, [rig, holeView, killView, top, bottom]);
 
+  // How far down the clock chips reach, in px, kept up to date as the window
+  // or the text size changes. A label that sits above its line hides when it
+  // would run under the chips (the line itself always shows).
+  let chipsBottomPx = 0;
+  let viewHeightPx = 0;
+  let labelHeightPx = 0;
+  if (typeof ResizeObserver !== 'undefined') {
+    const measure = (): void => {
+      const box = holeView.getBoundingClientRect();
+      chipsBottomPx = top.getBoundingClientRect().bottom - box.top;
+      viewHeightPx = box.height;
+      // One line of label text: font size times the 1.2 line height in style.css.
+      labelHeightPx = parseFloat(getComputedStyle(bitLabel).fontSize) * 1.2;
+    };
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(holeView);
+    watcher.observe(top);
+  }
+  /** Hides a label placed above its line if it would run under the chips. */
+  function keepClearOfChips(label: HTMLElement): void {
+    if (label.hidden || viewHeightPx <= 0) return;
+    const linePx = (parseFloat(label.style.top) / 100) * viewHeightPx;
+    // The label sits 115% of its own height above its line (see .cab__label--bit).
+    if (linePx - labelHeightPx * 1.15 < chipsBottomPx) label.hidden = true;
+  }
+
   function buildHole(state: TourState): void {
     const well = getWell(state.wellId);
     layersGroup.replaceChildren();
@@ -280,6 +306,7 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
         place(planLabel, topFt, planFt, COLUMN);
         if (Math.abs(planFt - depth) < HOLE_SPAN_FT * 0.12) planLabel.hidden = true;
       }
+      for (const label of [bitLabel, shoeLabel, planLabel]) keepClearOfChips(label);
       place(poreLabel, topFt, depth, xOf(layer.porePpg));
       place(fracLabel, topFt, depth, xOf(layer.fracPpg));
     },

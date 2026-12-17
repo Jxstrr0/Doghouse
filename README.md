@@ -14,8 +14,14 @@ You need Node 22 or newer.
 ```sh
 npm install      # once
 npm run dev      # play it locally (open the address it prints)
-npm run check    # type check, tests, build and size budget, like the PR check
+npm run check    # type check, tests, build, size budget and layout check, like the PR check
 ```
+
+The layout check (`npm run layout`, `scripts/layout.mjs`) opens every screen on a
+360 x 560 phone, at normal and 200% text, and fails if a label is clipped. It
+needs Playwright's Chromium once: `npx playwright install chromium`. Run
+`LAYOUT_SHOTS=1 npm run layout` to save a picture of each screen in
+`layout-shots/`.
 
 `CLAUDE.md` holds the rules the code keeps; `docs/STATUS.md` says where the
 build stands.

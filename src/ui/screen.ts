@@ -1,0 +1,407 @@
+// The portrait cab screen: one window, one panel, nothing clipped.
+//
+//   readouts   depth · rate · budget left
+//   window     the rig or the hole, wall clock, rig state, pause and speed
+//   lamps      the annunciator: dark until something is wrong
+//   radio      the crew talking: speaker, line, colour by urgency
+//   gauges     four core gauges, swipe for six more; a helper line under them
+//   faders     WOB, rotary, pumps, mud, choke
+//   actions    flow check, shut in (hold), casing, bit trip (hold)
+//
+// The screen reads the session and sends it inputs; it never changes the
+// sim's state itself. All words come from the string table.
+
+import { t, tDynamic, type StringKey } from '../data/strings';
+import { LAMPS } from '../sim/alarms';
+import { act, getWell, type Action } from '../sim/tour';
+import { faderSteps, inputsFrom, type FaderId, type Session } from '../game/session';
+import { el, setAttr, setData, setText } from './dom';
+import { createFader, type Fader } from './fader';
+import { createGauge, type Gauge } from './gauge';
+import { cabView, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
+import { createCabWindow } from './window';
+
+export interface ScreenHooks {
+  /** The player paused, or asked to resume. */
+  onPause: (paused: boolean) => void;
+  /** The player wants a fresh well. */
+  onRestart: () => void;
+  /** Settings changed (save them). */
+  onSettings: () => void;
+}
+
+export interface Screen {
+  root: HTMLElement;
+  render(session: Session, paused: boolean): void;
+}
+
+const FADERS: { id: FaderId; label: StringKey; long: StringKey }[] = [
+  { id: 'wob', label: 'fader.wob', long: 'fader.wobLong' },
+  { id: 'rotary', label: 'fader.rotary', long: 'fader.rotaryLong' },
+  { id: 'pumps', label: 'fader.pumps', long: 'fader.pumpsLong' },
+  { id: 'mud', label: 'fader.mud', long: 'fader.mudLong' },
+  { id: 'choke', label: 'fader.choke', long: 'fader.chokeLong' },
+];
+
+/** How long a hold-to-fire button must be held, ms. */
+const HOLD_MS = 600; // plan v2: SHUT IN is held for 0.6 s
+
+export function createScreen(getSession: () => Session, hooks: ScreenHooks): Screen {
+  // --- Readouts -----------------------------------------------------------
+  const readout = (label: StringKey): [HTMLElement, HTMLElement] => {
+    const value = el('span', { class: 'readout__value' });
+    return [el('div', { class: 'readout' }, [el('span', { class: 'readout__label' }, [t(label)]), value]), value];
+  };
+  const [depthBox, depthValue] = readout('readout.depth');
+  const [rateBox, rateValue] = readout('readout.rate');
+  const [budgetBox, budgetValue] = readout('readout.budget');
+  const readouts = el('header', { class: 'readouts' }, [depthBox, rateBox, budgetBox]);
+
+  // --- Cab window ------------------------------------------------------------
+  const cab = createCabWindow((view) => {
+    getSession().settings.view = view;
+    hooks.onSettings();
+  });
+  const pauseButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('action.pause') }, [
+    el('span', { class: 'icon icon--pause', 'aria-hidden': 'true' }),
+  ]);
+  pauseButton.addEventListener('click', () => hooks.onPause(true));
+  const speedButton = el('button', { class: 'speed-button', type: 'button', 'aria-pressed': 'false' }, [
+    t('action.fast'),
+  ]);
+  speedButton.addEventListener('click', () => {
+    const s = getSession().settings;
+    s.speed = s.speed === 'fast' ? 'normal' : 'fast';
+    hooks.onSettings();
+  });
+  cab.corners.left.append(pauseButton);
+  cab.corners.right.append(speedButton);
+
+  // --- Lamps -------------------------------------------------------------------
+  const lampEls = new Map<string, HTMLElement>();
+  const lampRow = el('div', { class: 'lamps', role: 'group', 'aria-label': t('lamp.panel') });
+  for (const id of LAMPS) {
+    const lamp = el('span', { class: 'lamp', role: 'img', 'data-level': 'off' }, [t(`lamp.${id}`)]);
+    lampEls.set(id, lamp);
+    lampRow.append(lamp);
+  }
+
+  // --- Radio -------------------------------------------------------------------
+  const radioSpeaker = el('span', { class: 'radio__speaker' });
+  const radioText = el('span', { class: 'radio__text' });
+  const radioButton = el(
+    'button',
+    { class: 'radio', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'radio-log', 'data-urgency': 'info' },
+    [radioSpeaker, radioText],
+  );
+  const radioLog = el('ol', { class: 'radio-log', id: 'radio-log', hidden: true, 'aria-label': t('radio.log') });
+  // A polite live region reads each new line aloud to screen readers.
+  const radioLive = el('p', { class: 'visually-hidden', 'aria-live': 'polite' });
+  radioButton.addEventListener('click', () => {
+    radioLog.hidden = !radioLog.hidden;
+    setAttr(radioButton, 'aria-expanded', radioLog.hidden ? 'false' : 'true');
+    lastLogId = -1; // redraw
+  });
+  const radioBox = el('section', { class: 'radio-box', 'aria-label': t('radio.label') }, [radioButton, radioLog, radioLive]);
+
+  // --- Gauges ------------------------------------------------------------------
+  const ranges: Record<GaugeId, [number, number, number?]> = {
+    pit: [-25, 25, 0],
+    spp: [0, 5000],
+    ecd: [8, 15],
+    gas: [0, 500],
+    mud: [8, 15],
+    returns: [80, 120, 100],
+    temp: [0, 300],
+    rate: [0, 400],
+    drag: [0, 50],
+    hole: [0, 100],
+    bit: [0, 100],
+  };
+  const gauges = new Map<GaugeId, Gauge>();
+  for (const id of GAUGES) {
+    const [min, max, origin] = ranges[id];
+    gauges.set(
+      id,
+      createGauge({
+        id,
+        label: t(`gauge.${id}`),
+        min,
+        max,
+        ...(origin !== undefined ? { origin } : {}),
+        onSelect: (g) => {
+          getSession().settings.gauge = g as GaugeId;
+          hooks.onSettings();
+        },
+      }),
+    );
+  }
+  const pages = GAUGE_PAGES.map((ids, i) =>
+    el(
+      'div',
+      { class: 'gauges__page', role: 'group', 'aria-label': tDynamic(`gauge.page.${i + 1}`) },
+      ids.map((id) => (gauges.get(id) as Gauge).root),
+    ),
+  );
+  const pager = el('div', { class: 'gauges__pager' }, pages);
+  const dots = pages.map((_, i) =>
+    el('button', {
+      class: 'dot',
+      type: 'button',
+      'aria-label': t('gauge.pages', { page: i + 1, pages: pages.length }),
+      'aria-pressed': i === 0 ? 'true' : 'false',
+    }),
+  );
+  dots.forEach((dot, i) =>
+    dot.addEventListener('click', () => pager.scrollTo({ left: i * pager.clientWidth, behavior: 'smooth' })),
+  );
+  pager.addEventListener(
+    'scroll',
+    () => {
+      const i = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
+      dots.forEach((d, j) => setAttr(d, 'aria-pressed', i === j ? 'true' : 'false'));
+    },
+    { passive: true },
+  );
+  const helper = el('p', { class: 'helper' });
+  const gaugesBox = el('section', { class: 'gauges' }, [pager, el('div', { class: 'dots' }, dots), helper]);
+
+  // --- Faders ------------------------------------------------------------------
+  const session0 = getSession();
+  const steps = faderSteps(session0);
+  const faders = new Map<FaderId, Fader>();
+  for (const spec of FADERS) {
+    faders.set(
+      spec.id,
+      createFader({
+        id: spec.id,
+        label: t(spec.label),
+        longLabel: t(spec.long),
+        value: session0.faders[spec.id],
+        steps: steps[spec.id],
+        onChange: (v) => {
+          getSession().faders[spec.id] = v;
+        },
+      }),
+    );
+  }
+  const faderRow = el(
+    'section',
+    { class: 'faders' },
+    FADERS.map((s) => (faders.get(s.id) as Fader).root),
+  );
+
+  // --- Actions -----------------------------------------------------------------
+  const actionButton = (id: string, onFire: () => void): HTMLButtonElement => {
+    const fill = el('span', { class: 'action__fill', 'aria-hidden': 'true' });
+    const label = el('span', { class: 'action__label' });
+    const button = el('button', { class: 'action', type: 'button', 'data-action': id }, [fill, label]);
+    let timer = 0;
+    const start = (): void => {
+      if (button.dataset.hold !== 'true') return;
+      setData(button, 'holding', 'true');
+      timer = window.setTimeout(() => {
+        setData(button, 'holding', 'false');
+        onFire();
+      }, HOLD_MS);
+    };
+    const stop = (): void => {
+      window.clearTimeout(timer);
+      setData(button, 'holding', 'false');
+    };
+    button.addEventListener('pointerdown', start);
+    button.addEventListener('pointerup', stop);
+    button.addEventListener('pointerleave', stop);
+    button.addEventListener('pointercancel', stop);
+    button.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+        e.preventDefault();
+        start();
+      }
+    });
+    button.addEventListener('keyup', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') stop();
+    });
+    button.addEventListener('click', () => {
+      if (button.dataset.hold !== 'true') onFire();
+    });
+    button.addEventListener('contextmenu', (e) => e.preventDefault());
+    return button;
+  };
+  const press = (action: Action): void => {
+    act(getSession().tour, action);
+    hooks.onSettings(); // saves straight away after a button
+  };
+  const actions = {
+    flowCheck: actionButton('flowCheck', () => press('flowCheck')),
+    shutIn: actionButton('shutIn', () => press(getSession().tour.mode === 'shutIn' ? 'openUp' : 'shutIn')),
+    casing: actionButton('casing', () => press('runCasing')),
+    bitTrip: actionButton('bitTrip', () => press('bitTrip')),
+  };
+  const actionBar = el('nav', { class: 'actions' }, Object.values(actions));
+
+  // --- Pause and end-of-well overlays --------------------------------------------
+  const unitsOilfield = el('button', { class: 'choice', type: 'button' }, [t('pause.unitsOilfield')]);
+  const unitsMetric = el('button', { class: 'choice', type: 'button' }, [t('pause.unitsMetric')]);
+  unitsOilfield.addEventListener('click', () => {
+    getSession().settings.units = 'oilfield';
+    hooks.onSettings();
+  });
+  unitsMetric.addEventListener('click', () => {
+    getSession().settings.units = 'metric';
+    hooks.onSettings();
+  });
+  const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
+  resume.addEventListener('click', () => hooks.onPause(false));
+  const restart = actionButton('restart', () => hooks.onRestart());
+  restart.dataset.hold = 'true';
+  setText(restart.querySelector('.action__label') as HTMLElement, t('pause.restartConfirm'));
+  const pauseWell = el('p', { class: 'overlay__note' });
+  const pauseClock = el('p', { class: 'overlay__clock' });
+  const pauseOverlay = el(
+    'div',
+    { class: 'overlay overlay--cover', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', hidden: true },
+    [
+      el('div', { class: 'overlay__card' }, [
+        el('h2', { id: 'pause-title', class: 'overlay__title' }, [t('pause.title')]),
+        pauseWell,
+        pauseClock,
+        el('p', { class: 'overlay__note' }, [t('pause.note')]),
+        resume,
+        el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.units') }, [
+          el('span', { class: 'choices__label' }, [t('pause.units')]),
+          unitsOilfield,
+          unitsMetric,
+        ]),
+        restart,
+        el('p', { class: 'overlay__fine' }, [
+          `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
+          t('game.copyright', { year: 2026 }),
+        ]),
+      ]),
+    ],
+  );
+  const doneList = el('dl', { class: 'summary' });
+  const again = el('button', { class: 'big-button', type: 'button' }, [t('done.again')]);
+  again.addEventListener('click', () => hooks.onRestart());
+  const doneOverlay = el(
+    'div',
+    { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-title', hidden: true },
+    [
+      el('div', { class: 'overlay__card' }, [
+        el('h2', { id: 'done-title', class: 'overlay__title' }, [t('done.title')]),
+        doneList,
+        again,
+      ]),
+    ],
+  );
+
+  const panel = el('div', { class: 'panel' }, [lampRow, radioBox, gaugesBox, faderRow, actionBar]);
+  const root = el('main', { class: 'screen' }, [
+    el('h1', { class: 'visually-hidden' }, [t('game.title')]),
+    readouts,
+    cab.root,
+    panel,
+    pauseOverlay,
+    doneOverlay,
+  ]);
+
+  let lastRadioId = -1;
+  let lastLogId = -1;
+  let wasPaused = false;
+  let doneShown = false;
+
+  return {
+    root,
+    render(session, paused) {
+      const { tour, settings } = session;
+      const inputs = inputsFrom(session);
+      const view = cabView(tour, settings.units, inputs, settings.gauge);
+
+      setText(depthValue, view.depth);
+      setText(rateValue, view.rate);
+      setText(budgetValue, view.budget);
+      setData(budgetBox, 'low', view.budgetLow ? 'true' : 'false');
+
+      cab.update(tour, settings.view, view);
+      setAttr(speedButton, 'aria-pressed', settings.speed === 'fast' ? 'true' : 'false');
+      setText(speedButton, settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
+
+      for (const id of LAMPS) {
+        const lamp = lampEls.get(id) as HTMLElement;
+        setData(lamp, 'level', view.lamps[id].level);
+        setAttr(lamp, 'aria-label', view.lamps[id].spoken);
+      }
+
+      if (view.radio && view.radio.id !== lastRadioId) {
+        lastRadioId = view.radio.id;
+        setText(radioSpeaker, view.radio.speaker);
+        setText(radioText, view.radio.text);
+        setData(radioButton, 'urgency', view.radio.urgency);
+        setData(radioButton, 'speaker', view.radio.speakerId);
+        setText(radioLive, `${view.radio.speaker}: ${view.radio.text}`);
+      } else if (!view.radio) {
+        setText(radioText, t('radio.quiet'));
+      }
+      if (!radioLog.hidden && view.radio && view.radio.id !== lastLogId) {
+        lastLogId = view.radio.id;
+        radioLog.replaceChildren(
+          ...view.radioLog.map((r) =>
+            el('li', { class: 'radio-log__item', 'data-urgency': r.urgency }, [
+              el('span', { class: 'radio__speaker', 'data-speaker': r.speakerId }, [r.speaker]),
+              ` ${r.text}`,
+            ]),
+          ),
+        );
+      }
+
+      for (const id of GAUGES) {
+        const g = view.gauges[id];
+        const gauge = gauges.get(id) as Gauge;
+        gauge.show(g.value, g.text, g.unit, g.level, g.spoken);
+        gauge.setSelected(settings.gauge === id);
+      }
+      (gauges.get('ecd') as Gauge).band(view.ecdBand.pore, view.ecdBand.frac);
+      setText(helper, view.helper);
+
+      for (const spec of FADERS) {
+        const fader = faders.get(spec.id) as Fader;
+        const fv = view.faders[spec.id];
+        fader.setDisabled(fv.disabled, fv.readout);
+        if (!fv.disabled) fader.show(fv.readout, fv.spoken);
+      }
+
+      for (const [id, button] of Object.entries(actions)) {
+        const a = view.actions[id as keyof typeof actions];
+        setText(button.querySelector('.action__label') as HTMLElement, a.label);
+        button.disabled = !a.enabled;
+        setData(button, 'hold', a.hold ? 'true' : 'false');
+        setAttr(button, 'aria-description', a.hold ? t('action.hold') : null);
+        if (id === 'shutIn') setData(button, 'kind', 'danger');
+      }
+
+      // Pause covers the gauges, so a kick can't be frozen and studied.
+      pauseOverlay.hidden = !paused;
+      if (paused) {
+        const well = getWell(tour.wellId);
+        setText(pauseWell, t('pause.well', { well: tDynamic(`well.${well.id}`), region: tDynamic(`region.${well.region}`) }));
+        setText(pauseClock, t('pause.clock', { clock: view.clock, mode: view.mode }));
+      }
+      setData(root, 'paused', paused ? 'true' : 'false');
+      setAttr(panel, 'inert', paused ? '' : null);
+      if (paused && !wasPaused) resume.focus();
+      wasPaused = paused;
+      setAttr(unitsOilfield, 'aria-pressed', settings.units === 'oilfield' ? 'true' : 'false');
+      setAttr(unitsMetric, 'aria-pressed', settings.units === 'metric' ? 'true' : 'false');
+
+      doneOverlay.hidden = !view.done;
+      if (view.done && !doneShown) {
+        doneList.replaceChildren(
+          ...view.done.rows.flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]),
+        );
+        again.focus();
+      }
+      doneShown = !!view.done;
+    },
+  };
+}

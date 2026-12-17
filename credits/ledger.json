@@ -1,4 +1,27 @@
 {
   "note": "One row for every outside file in the game (models, textures, skies, sounds, fonts, voices, music). Add the row BEFORE the file enters the repo. `file` is the path under public/ (for example assets/sky/night_snow.ktx2), or npm:<package> for a font or library bundled from npm. ElevenLabs files carry their generation id in `changes`. Run `npm run credits` after editing to rewrite CREDITS.md; the tests fail if a file has no row or CREDITS.md is out of date.",
-  "rows": []
+  "rows": [
+    {
+      "id": "font-001",
+      "file": "npm:@fontsource-variable/sofia-sans-condensed",
+      "title": "Sofia Sans Condensed (variable)",
+      "author": "The Sofia Sans Project Authors (Lettersoup)",
+      "source_url": "https://github.com/lettersoup/Sofia-Sans",
+      "licence": "OFL-1.1",
+      "changes": "none; bundled from the Fontsource package",
+      "fetched": "2026-12-17",
+      "used_in": "all text"
+    },
+    {
+      "id": "font-002",
+      "file": "npm:dseg",
+      "title": "DSEG7 Classic Bold",
+      "author": "keshikan",
+      "source_url": "https://github.com/keshikan/DSEG",
+      "licence": "OFL-1.1",
+      "changes": "none; only the DSEG7 Classic Bold woff2 is used",
+      "fetched": "2026-12-17",
+      "used_in": "gauge digits"
+    }
+  ]
 }

@@ -3,22 +3,55 @@
  * sodium-orange floodlights, cream instrument faces, and annunciator lamps in
  * red, amber and white. Every colour is a variable here; nothing inline.
  * One accent per meaning: white normal, amber warning, red danger.
+ *
+ * Portrait first: everything fits a 360 x 560 phone screen with the browser
+ * bars showing. The cab window takes whatever height is left.
  */
 :root {
-  --cab-0: #0e1621;      /* deepest steel blue: page background */
-  --cab-1: #16212f;      /* panels */
-  --cab-2: #1f2d3e;      /* raised panels, fader tracks */
+  --cab-0: #0b121b;      /* deepest steel blue: page background */
+  --cab-1: #131e2b;      /* panels */
+  --cab-2: #1c2a3b;      /* raised panels, fader tracks */
+  --cab-3: #26384d;      /* pressed and hover */
   --cab-line: #2f4157;   /* hairlines */
   --text: #e8eef5;       /* normal text */
-  --text-dim: #93a3b6;   /* helper text */
+  --text-dim: #9aabbe;   /* helper text */
   --face: #f1e9d2;       /* cream gauge face */
   --face-ink: #1b1e22;   /* ink on the face */
+  --face-track: #d6ccb1; /* empty arc on the face */
+  --face-band: #a9b89a;  /* the safe window marked on the ECD gauge */
   --derrick: #f2c230;    /* safety yellow */
   --sodium: #ff9a3c;     /* floodlight orange */
+  --sky-top: #070b12;
+  --sky-low: #1a2433;
+  --ground: #10161e;
   --ok: #e8eef5;         /* normal: white */
   --warn: #ffb020;       /* warning: amber */
   --danger: #ff4a3d;     /* danger: red */
+  --warn-ink: #241500;
+  --danger-ink: #2a0503;
+  --band: rgba(232, 238, 245, 0.16); /* the mud window on the hole view */
   --focus: #7cc4ff;      /* keyboard focus ring */
+
+  /* Rock colours on the hole view. */
+  --rock-shale: #4a5563;
+  --rock-sandstone: #b08d57;
+  --rock-limestone: #8e9aa6;
+  --rock-dolomite: #6f7f8f;
+  --rock-salt: #d9dde3;
+  --rock-anhydrite: #a7a2b8;
+  --rock-coal: #23272c;
+
+  /* Radio speakers. */
+  --speaker-toolpush: #f2c230;
+  --speaker-mudLogger: #8fd3ff;
+  --speaker-derrickhand: #c9b6ff;
+  --speaker-floorhand: #ffc7a1;
+
+  --font: 'Sofia Sans Condensed Variable', 'Sofia Sans Condensed', system-ui, sans-serif;
+  --font-digits: 'DSEG7', var(--font);
+  --gap: 6px;
+  --radius: 10px;
+  --tap: 44px;
   color-scheme: dark;
 }
 
@@ -31,11 +64,22 @@
 html,
 body {
   margin: 0;
-  min-height: 100%;
+  height: 100%;
   background: var(--cab-0);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font);
+  font-size: 16px;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
 }
 
 :focus-visible {
@@ -43,18 +87,32 @@ body {
   outline-offset: 2px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Boot splash ---------------------------------------------------------- */
 .boot {
   min-height: 100dvh;
   display: grid;
   place-content: center;
   text-align: center;
-  padding: 24px;
   gap: 8px;
 }
 
 .boot__title {
   margin: 0;
   font-size: 2.5rem;
+  font-weight: 800;
   letter-spacing: 0.04em;
   color: var(--derrick);
 }
@@ -64,10 +122,848 @@ body {
   color: var(--text-dim);
 }
 
-.boot__version {
-  margin: 0;
-  font-size: 0.875rem;
+/* --- The screen ------------------------------------------------------------- */
+.screen {
+  height: 100dvh;
+  max-width: 520px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-rows: auto minmax(64px, 1fr) auto;
+  gap: var(--gap);
+  padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+    max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+  overflow: hidden;
+}
+
+/* --- Readouts: fixed widths, so nothing clips ---------------------------------- */
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.readout {
+  background: var(--cab-1);
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  display: grid;
+  min-width: 0;
+}
+
+.readout__label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.readout__value {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.readout[data-low='true'] .readout__value {
+  color: var(--danger);
+}
+
+/* --- Cab window -------------------------------------------------------------- */
+.cab {
+  position: relative;
+  min-height: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--cab-line);
+  background: var(--sky-top);
+}
+
+.cab__rig,
+.cab__hole {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cab[data-view='hole'] .cab__rig {
+  display: none;
+}
+
+.cab__sky {
+  fill: transparent;
+}
+
+.cab__rig {
+  background: linear-gradient(to bottom, var(--sky-top), var(--sky-low));
+}
+
+.cab__glow {
+  fill: var(--sodium);
+  opacity: 0.18;
+}
+
+.cab__derrick {
+  fill: none;
+  stroke: var(--derrick);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.cab__crown,
+.cab__block {
+  fill: var(--derrick);
+}
+
+.cab__line {
+  stroke: var(--text-dim);
+  stroke-width: 0.5;
+}
+
+.cab__floor {
+  fill: var(--cab-3);
+}
+
+.cab__ground {
+  fill: var(--ground);
+}
+
+.cab__hole {
+  background: var(--cab-1);
+}
+
+.cab__rock--shale { fill: var(--rock-shale); }
+.cab__rock--sandstone { fill: var(--rock-sandstone); }
+.cab__rock--limestone { fill: var(--rock-limestone); }
+.cab__rock--dolomite { fill: var(--rock-dolomite); }
+.cab__rock--salt { fill: var(--rock-salt); }
+.cab__rock--anhydrite { fill: var(--rock-anhydrite); }
+.cab__rock--coal { fill: var(--rock-coal); }
+
+.cab__band {
+  fill: var(--band);
+}
+
+/* Outside the window: a faint amber tint on the kick side, red on the loss
+   side. The labels and the helper line say the same in words. */
+.cab__zone--kick {
+  fill: var(--warn);
+  opacity: 0.12;
+}
+
+.cab__zone--loss {
+  fill: var(--danger);
+  opacity: 0.12;
+}
+
+.cab__layerline {
+  stroke: var(--cab-0);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.cab__drilled {
+  fill: var(--cab-0);
+}
+
+.cab__shoe {
+  stroke: var(--text);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.cab__bitrow {
+  stroke: var(--text-dim);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.cab__bitmark {
+  fill: var(--derrick);
+}
+
+.cab__ecd {
+  stroke: var(--text);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.cab__ecd--ahead {
+  stroke-dasharray: 4 4;
+  stroke-width: 1.5;
+}
+
+.cab__holeview {
+  position: absolute;
+  inset: 0;
+}
+
+.cab[data-view='rig'] .cab__holeview {
+  display: none;
+}
+
+.cab__labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cab__label {
+  position: absolute;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(11, 18, 27, 0.78);
+  color: var(--text);
+}
+
+/* Bit and shoe depths sit just right of the rock column, above their line. */
+.cab__label--bit,
+.cab__label--shoe {
+  transform: translate(2px, -115%);
+}
+
+/* Pore and frac sit under the bit row, at the edges of the window band. */
+.cab__label--pore {
+  transform: translate(-100%, 15%);
+  color: var(--warn);
+}
+
+.cab__label--frac {
+  transform: translate(0, 15%);
+  color: var(--danger);
+}
+
+.cab__label--ecd {
+  transform: translate(-50%, -115%);
+  color: var(--text);
+  border: 1px solid var(--text);
+}
+
+.cab__top,
+.cab__bottom {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cab__top {
+  top: 6px;
+  justify-content: space-between;
+}
+
+.cab__bottom {
+  bottom: 6px;
+  justify-content: space-between;
+}
+
+.chip {
+  background: rgba(11, 18, 27, 0.8);
+  border: 1px solid var(--cab-line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip--crew {
+  color: var(--text-dim);
+  margin-right: auto;
+}
+
+.cab__tabs {
+  display: flex;
+  background: rgba(11, 18, 27, 0.8);
+  border: 1px solid var(--cab-line);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.tab {
+  min-height: 36px;
+  min-width: 56px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-weight: 600;
+}
+
+.tab[aria-pressed='true'] {
+  background: var(--cab-3);
+}
+
+.icon-button,
+.speed-button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border-radius: 999px;
+  border: 1px solid var(--cab-line);
+  background: rgba(11, 18, 27, 0.8);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  padding: 0 10px;
+}
+
+.speed-button[aria-pressed='true'] {
+  border-color: var(--text);
+}
+
+.icon--pause {
+  width: 14px;
+  height: 16px;
+  border-left: 5px solid currentColor;
+  border-right: 5px solid currentColor;
+}
+
+/* --- Panel ------------------------------------------------------------------- */
+.panel {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+}
+
+/* Lamps: dark until something is wrong. */
+.lamps {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.lamp {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 5px 0;
+  border-radius: 6px;
+  border: 1px solid var(--cab-line);
+  color: #5d6c7d;
+  background: var(--cab-1);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.lamp[data-level='warn'] {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: var(--warn-ink);
+}
+
+.lamp[data-level='danger'] {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-ink);
+  animation: flash 0.8s steps(2, jump-none) infinite;
+}
+
+@keyframes flash {
+  50% {
+    background: var(--cab-1);
+    color: var(--danger);
+  }
+}
+
+/* Radio strip. */
+.radio-box {
+  position: relative;
+}
+
+.radio {
+  width: 100%;
+  min-height: var(--tap);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-1);
+  line-height: 1.25;
+}
+
+.radio[data-urgency='warn'] {
+  border-color: var(--warn);
+}
+
+.radio[data-urgency='danger'] {
+  border-color: var(--danger);
+  background: var(--danger-ink);
+}
+
+.radio__speaker {
+  flex: none;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--speaker-toolpush);
+}
+
+.radio[data-speaker='mudLogger'] .radio__speaker,
+.radio__speaker[data-speaker='mudLogger'] {
+  color: var(--speaker-mudLogger);
+}
+
+.radio[data-speaker='derrickhand'] .radio__speaker,
+.radio__speaker[data-speaker='derrickhand'] {
+  color: var(--speaker-derrickhand);
+}
+
+.radio[data-speaker='floorhand'] .radio__speaker,
+.radio__speaker[data-speaker='floorhand'] {
+  color: var(--speaker-floorhand);
+}
+
+.radio__text {
+  font-size: 0.9rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.radio-log {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  margin: 0;
+  padding: 8px 10px;
+  list-style: none;
+  background: var(--cab-1);
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  max-height: 50dvh;
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+  font-size: 0.88rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+.radio-log__item[data-urgency='warn'] {
+  color: var(--warn);
+}
+
+.radio-log__item[data-urgency='danger'] {
+  color: var(--danger);
+}
+
+/* Gauges: pages of up to four, swiped sideways; the core four come first. */
+.gauges__pager {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.gauges__pager::-webkit-scrollbar {
+  display: none;
+}
+
+.gauges__page {
+  scroll-snap-align: start;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.gauge {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--tap);
+}
+
+.gauge__face {
+  position: relative;
+  width: min(72px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--face);
+  color: var(--face-ink);
+  display: grid;
+  place-items: center;
+  align-content: center;
+}
+
+.gauge[aria-pressed='true'] .gauge__face {
+  box-shadow: 0 0 0 3px var(--text);
+}
+
+.gauge__dial {
+  position: absolute;
+  inset: 0;
+}
+
+.gauge__track,
+.gauge__band,
+.gauge__fill {
+  fill: none;
+  stroke-width: 7;
+}
+
+.gauge__track {
+  stroke: var(--face-track);
+}
+
+.gauge__band {
+  stroke: var(--face-band);
+}
+
+.gauge__fill {
+  stroke: var(--face-ink);
+}
+
+.gauge[data-level='warn'] .gauge__fill {
+  stroke: var(--warn);
+}
+
+.gauge[data-level='danger'] .gauge__fill {
+  stroke: var(--danger);
+}
+
+.gauge__value {
+  position: relative;
+  font-family: var(--font-digits);
+  font-weight: 700;
+  font-size: 0.78rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge__unit {
+  position: relative;
+  font-size: 0.62rem;
+  font-weight: 600;
+}
+
+.gauge__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+
+.gauge[data-level='warn'] .gauge__label {
+  color: var(--warn);
+}
+
+.gauge[data-level='danger'] .gauge__label {
+  color: var(--danger);
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.dot {
+  width: 28px;
+  height: 18px;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cab-3);
+}
+
+.dot[aria-pressed='true']::before {
+  background: var(--text);
+}
+
+.helper {
+  margin: 0;
+  min-height: 2.5em;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* Faders: thumb-sized, a console of five. */
+.faders {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.fader {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fader__readout {
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.fader__track {
+  position: relative;
+  width: 100%;
+  max-width: 64px;
+  height: clamp(84px, 16dvh, 140px);
+  border-radius: 8px;
+  background: var(--cab-2);
+  border: 1px solid var(--cab-line);
+  touch-action: none;
+  overflow: hidden;
+  cursor: ns-resize;
+}
+
+.fader__fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to top, #3b5674, #577aa0);
+}
+
+.fader__thumb {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 6px;
+  margin-bottom: -3px;
+  border-radius: 3px;
+  background: var(--text);
+}
+
+.fader__label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.fader[data-disabled='true'] .fader__track {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.fader[data-disabled='true'] .fader__readout {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.1;
+}
+
+/* Action bar. */
+.actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.action {
+  position: relative;
+  overflow: hidden;
+  min-height: var(--tap);
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-2);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 4px 6px;
+  line-height: 1.1;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.action:disabled {
+  opacity: 0.4;
+}
+
+.action[data-kind='danger'] {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-ink);
+}
+
+.action__label {
+  position: relative;
+}
+
+.action__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.action[data-holding='true'] .action__fill {
+  transform: scaleX(1);
+  transition: transform 0.7s linear;
+}
+
+/* --- Overlays ------------------------------------------------------------------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(7, 11, 18, 0.94);
+}
+
+/* The pause cover is solid: nothing on the panel shows through it. */
+.overlay--cover {
+  background: var(--cab-0);
+}
+
+.overlay__clock {
+  margin: 0;
+  font-weight: 700;
+}
+
+.overlay__card {
+  width: min(100%, 380px);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--cab-1);
+  border: 1px solid var(--cab-line);
+}
+
+.overlay__title {
+  margin: 0;
+  font-size: 1.6rem;
+  color: var(--derrick);
+}
+
+.overlay__note,
+.overlay__fine {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.overlay__fine {
+  font-size: 0.8rem;
+}
+
+.big-button {
+  min-height: 52px;
+  border-radius: var(--radius);
+  border: 0;
+  background: var(--derrick);
+  color: var(--face-ink);
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.choices {
+  display: grid;
+  gap: 6px;
+}
+
+.choices__label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+
+.choice {
+  min-height: var(--tap);
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-2);
+  text-align: left;
+  padding: 0 12px;
+}
+
+.choice[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--cab-3);
+}
+
+.choice[aria-pressed='true']::after {
+  content: ' ✓';
+}
+
+.summary {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+}
+
+.summary dt {
+  color: var(--text-dim);
+}
+
+.summary dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Short screens: tighten everything so it still fits. */
+@media (max-height: 640px) {
+  :root {
+    --gap: 4px;
+  }
+  .gauge__face {
+    width: min(60px, 100%);
+  }
+  .helper {
+    min-height: 2.4em;
+    font-size: 0.8rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -76,5 +972,11 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  /* Without flashing, danger lamps keep a thick border so they still stand out. */
+  .lamp[data-level='danger'] {
+    animation: none;
+    outline: 2px solid var(--text);
+    outline-offset: -4px;
   }
 }

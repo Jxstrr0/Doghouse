@@ -7,8 +7,10 @@ catches you. It is the full rebuild of Kick (v2.2.6), Kelbo's prototype.
 Kelbo sees it as a potential flagship: **quality over speed** (Kelbo,
 17 Dec 2026).
 
-- **Plan:** Kelbo's "Doghouse build plan" (17 Dec 2026), kept outside the repo.
-  `docs/STATUS.md` says where the build stands and which milestone is next.
+- **Plan:** "Doghouse build plan v2" (17 Dec 2026), the plan of record, kept
+  outside the repo. It replaces the first plan and its audit wherever they
+  differ. `docs/STATUS.md` says where the build stands and which milestone is
+  next.
 - **Studio catalogue:** `docs/LONGLIGHT-STUDIO.md`, a drop-in copy of the
   master at `.github/LONGLIGHT-STUDIO.md` in Jxstrr0/Kelbo.Website (update the
   master first, then recopy). Read it before naming anything, picking a
@@ -92,11 +94,13 @@ Pages on this public repo are free.
   `0.1.0.0`. `package.json` keeps a three-number version players never see.
 - Fictional names for people, companies, places and brands, kept in the
   string table and data files, never in code. The contractor is Sundog
-  Drilling Ltd.; operators include Gullwing Petroleum, Red Coulee Resources
-  and Copperline Gas. The career starts in an invented province, not a real
-  one (Kelbo, 17 Dec 2026). The plan's Tessal, Halvard and Hollin names are
-  being replaced (too close to names in other Longlight games). Check the
-  catalogue's taken list before adding a name.
+  Drilling Ltd., a contractor in Tallgrass, the invented province where the
+  career starts (Esker Plains, Coldspring Foothills and Fireweed Basin are
+  all in Tallgrass). Operators: Gullwing Petroleum, Red Coulee Resources,
+  Copperline Gas, Skarholt Offshore and Ossara National Oil; the desert
+  region is Ossara Dunes (Kelbo, 17 Dec 2026). The plan's Tessal, Halvard
+  and Hollin names are retired (too close to names in other Longlight
+  games). Check the catalogue's taken list before adding a name.
 - **Units:** the sim works in oilfield units only (ft, ppg, psi, bbl, gpm,
   klb, °F). A metric switch in settings (m, kg/m³, kPa, m³) is display only:
   all conversion and number formatting lives in one module, never in the sim

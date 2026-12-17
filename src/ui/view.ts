@@ -1,0 +1,344 @@
+// What the cab screen shows, worked out from the tour state as plain text and
+// levels. No DOM here, so tests can check every line the player can read.
+// screen.ts puts these values on the page.
+
+import { t, tDynamic, type StringKey } from '../data/strings';
+import alarmTuning from '../data/tuning/alarms.json';
+import { LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
+import { crewClock, wallClock } from '../sim/clock';
+import type { RadioCall, Urgency } from '../sim/radio';
+import { NO_MARGIN, budgetLeft, getWell, holePct, spent, type TourState } from '../sim/tour';
+import { layerAt } from '../sim/data';
+import { formatter, num, radioValue, type Formatter, type Units } from './format';
+
+export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit'] as const;
+
+/** Gauge pages, swiped left and right: the four core gauges first (plan v2). */
+export const GAUGE_PAGES: readonly (readonly GaugeId[])[] = [
+  ['pit', 'spp', 'ecd', 'gas'],
+  ['mud', 'temp', 'returns', 'rate'],
+  ['drag', 'hole', 'bit'],
+];
+export type GaugeId = (typeof GAUGES)[number];
+
+export interface GaugeView {
+  /** Number the arc shows (oilfield units; the arc only cares about position). */
+  value: number;
+  text: string;
+  unit: string;
+  level: LampLevel;
+  spoken: string;
+}
+
+export interface RadioView {
+  id: number;
+  speaker: string;
+  speakerId: string;
+  text: string;
+  urgency: Urgency;
+}
+
+export interface FaderView {
+  readout: string;
+  spoken: string;
+  disabled: boolean;
+}
+
+export interface ActionView {
+  label: string;
+  enabled: boolean;
+  /** Needs a hold to fire (the costly or dangerous ones). */
+  hold: boolean;
+}
+
+export interface CabView {
+  depth: string;
+  rate: string;
+  budget: string;
+  budgetLow: boolean;
+  clock: string;
+  mode: string;
+  crewClock: boolean;
+  lamps: Record<LampId, { level: LampLevel; spoken: string }>;
+  radio: RadioView | null;
+  radioLog: RadioView[];
+  gauges: Record<GaugeId, GaugeView>;
+  /** The ECD gauge's safe band, ppg (null if nothing to show). */
+  ecdBand: { pore: number | null; frac: number | null };
+  helper: string;
+  faders: Record<'wob' | 'rotary' | 'pumps' | 'mud' | 'choke', FaderView>;
+  actions: Record<'flowCheck' | 'shutIn' | 'casing' | 'bitTrip', ActionView>;
+  done: null | { rows: [string, string][] };
+  /** Labels for the Hole view, in the player's units. */
+  hole: { bit: string; ecd: string; shoe: string; pore: string; frac: string };
+}
+
+/** The fader settings the player has chosen, in real units. */
+export interface FaderSettings {
+  wobKlb: number;
+  rpm: number;
+  gpm: number;
+  mudTargetPpg: number;
+  chokeOpen: number;
+}
+
+export function cabView(state: TourState, units: Units, faders: FaderSettings, selected: GaugeId): CabView {
+  const f = formatter(units);
+  const live = state.live;
+  const lampLevels = lamps(state);
+  const well = getWell(state.wellId);
+
+  // Top readouts.
+  const rate =
+    state.mode === 'connection'
+      ? t('readout.connection')
+      : state.mode === 'drilling'
+        ? live.ropFtHr > 0
+          ? f.full(f.rate, live.ropFtHr)
+          : t('readout.offBottom')
+        : t(modeKey(state));
+  const left = budgetLeft(state);
+
+  // Cab wall.
+  const wall = wallClock(state);
+  const monthKey = `month.${wall.month}`;
+  const clock = t('clock.wall', {
+    month: tDynamic(monthKey),
+    day: wall.day,
+    time: `${String(wall.hour).padStart(2, '0')}:${String(wall.minute).padStart(2, '0')}`,
+  });
+
+  // Lamps.
+  const lampViews = {} as CabView['lamps'];
+  for (const id of LAMPS) {
+    const level = lampLevels[id];
+    lampViews[id] = { level, spoken: t('lamp.state', { lamp: t(`lamp.${id}`), level: t(`lamp.${level}`) }) };
+  }
+
+  // Gauges.
+  const gauges = gaugeViews(state, f, lampLevels);
+
+  // ECD window: the highest open pore pressure to the weakest fracture pressure.
+  const pore = live.poreMarginPpg >= NO_MARGIN ? null : live.wellborePpg - live.poreMarginPpg;
+  const frac = live.fracMarginPpg >= NO_MARGIN ? null : live.wellborePpg + live.fracMarginPpg;
+
+  // Radio.
+  const calls = state.radio.calls;
+  const radioLog = calls.slice(-8).reverse().map((c) => radioView(c, f));
+
+  return {
+    depth: f.full(f.depth, state.holeDepthFt),
+    rate,
+    budget: f.money(left),
+    budgetLow: left < 0,
+    clock,
+    mode: t(modeKey(state)),
+    crewClock: crewClock(state),
+    lamps: lampViews,
+    radio: radioLog[0] ?? null,
+    radioLog,
+    gauges,
+    ecdBand: { pore, frac },
+    helper: helperLine(state, f, gauges, selected, pore, frac),
+    faders: faderViews(state, f, faders),
+    actions: actionViews(state, well.tdFt),
+    done: state.mode === 'done' ? doneRows(state, f) : null,
+    hole: holeLabels(state, f),
+  };
+}
+
+/** Puts a radio call into words, in the player's units. */
+export function radioView(call: RadioCall, f: Formatter): RadioView {
+  const values: Record<string, string> = {};
+  for (const [name, value] of Object.entries(call.params)) {
+    values[name] = name === 'rock' ? tDynamic(`rock.${String(value)}`) : radioValue(f, name, value);
+  }
+  return {
+    id: call.id,
+    speaker: tDynamic(`speaker.${call.speaker}`),
+    speakerId: call.speaker,
+    text: capitalise(tDynamic(call.key, values)),
+    urgency: call.urgency,
+  };
+}
+
+function modeKey(state: TourState): StringKey {
+  const live = state.live;
+  if (state.mode === 'drilling') {
+    if (live.wobKlb > 0 && live.ropFtHr > 0) return 'mode.drilling';
+    return live.gpm > 0 ? 'mode.offBottom' : 'mode.still';
+  }
+  return `mode.${state.mode}`;
+}
+
+function gaugeViews(state: TourState, f: Formatter, lampLevels: Record<LampId, LampLevel>): Record<GaugeId, GaugeView> {
+  const live = state.live;
+  const gas = state.gas.backgroundUnits + state.gas.arrivedUnits;
+  const pit = state.pit.shownBbl;
+  const pitLevel = worst(lampLevels.kick, lampLevels.loss);
+  const ecdLevel: LampLevel =
+    live.poreMarginPpg < 0 || live.fracMarginPpg < 0
+      ? 'danger'
+      : live.poreMarginPpg < alarmTuning.csg.warnMarginPpg
+        ? 'warn'
+        : lampLevels.csg;
+  const g = (
+    label: StringKey,
+    value: number,
+    text: string,
+    unit: string,
+    level: LampLevel,
+  ): GaugeView => ({ value, text, unit, level, spoken: `${t(label)} ${text} ${unit}` });
+
+  return {
+    pit: g('gauge.pit', pit, f.gain.value(pit), f.gain.unit, pitLevel),
+    spp: g('gauge.spp', live.sppPsi, f.pressure.value(live.sppPsi), f.pressure.unit, 'off'),
+    ecd: g('gauge.ecd', live.ecdPpg, f.density.value(live.ecdPpg), f.density.unit, ecdLevel),
+    gas: g('gauge.gas', gas, num(gas), t('unit.gasUnits'), lampLevels.gas),
+    mud: g('gauge.mud', state.mud.ppg, f.density.value(state.mud.ppg), f.density.unit, 'off'),
+    returns: g(
+      'gauge.returns',
+      live.returnsPct,
+      live.gpm > 0 ? num(live.returnsPct) : '0',
+      t('unit.pct'),
+      live.gpm > 0 && Math.abs(live.returnsPct - 100) >= 2 ? 'warn' : 'off',
+    ),
+    rate: g(
+      'gauge.rate',
+      state.mode === 'drilling' ? live.ropFtHr : 0,
+      f.rate.value(state.mode === 'drilling' ? live.ropFtHr : 0),
+      f.rate.unit,
+      'off',
+    ),
+    temp: g('gauge.temp', live.temperatureF, f.temperature.value(live.temperatureF), f.temperature.unit, 'off'),
+    drag: g('gauge.drag', live.dragPct, num(live.dragPct), t('unit.pct'), lampLevels.drag),
+    hole: g('gauge.hole', holePct(state), num(holePct(state)), t('unit.pct'), lampLevels.hole),
+    bit: g('gauge.bit', state.bit.lifePct, num(state.bit.lifePct), t('unit.pct'), lampLevels.bit),
+  };
+}
+
+/** The one line under the gauges that says what the selected gauge means now. */
+function helperLine(
+  state: TourState,
+  f: Formatter,
+  gauges: Record<GaugeId, GaugeView>,
+  selected: GaugeId,
+  pore: number | null,
+  frac: number | null,
+): string {
+  const live = state.live;
+  if (state.mode === 'shutIn') {
+    return live.shutInSettled
+      ? t('help.shutIn', {
+          sidpp: f.full(f.pressure, live.sidppPsi),
+          sicp: f.full(f.pressure, live.sicpPsi),
+          kmw: f.full(f.density, live.killMudPpg),
+        })
+      : t('help.shutInBuilding', { sidpp: f.full(f.pressure, live.sidppPsi) });
+  }
+  const full = (id: GaugeId): string => `${gauges[id].text} ${gauges[id].unit}`;
+  switch (selected) {
+    case 'ecd': {
+      const verdict =
+        live.poreMarginPpg < 0
+          ? 'help.verdict.under'
+          : live.fracMarginPpg < 0
+            ? 'help.verdict.over'
+            : Math.min(live.poreMarginPpg, live.fracMarginPpg) < alarmTuning.csg.warnMarginPpg
+              ? 'help.verdict.thin'
+              : 'help.verdict.safe';
+      const ecd = f.density.value(live.ecdPpg);
+      if (frac === null) return t('help.ecdNoPore', { ecd, frac: '?', verdict: t(verdict) });
+      if (pore === null) return t('help.ecdNoPore', { ecd, frac: f.density.value(frac), verdict: t(verdict) });
+      return t('help.ecd', { ecd, pore: f.density.value(pore), frac: f.density.value(frac), verdict: t(verdict) });
+    }
+    case 'pit':
+      return t('help.pit', { gain: full('pit') });
+    case 'spp':
+      return t('help.spp', { spp: full('spp') });
+    case 'gas':
+      return t('help.gas', { units: gauges.gas.text });
+    case 'mud':
+      return t('help.mud', { mud: full('mud'), target: f.full(f.density, state.mud.targetPpg) });
+    case 'returns':
+      return t('help.returns', { pct: `${gauges.returns.text}%` });
+    case 'temp':
+      return t('help.temp', { temp: full('temp') });
+    case 'rate':
+      return t('help.rate', { rate: full('rate'), avg: f.full(f.rate, state.ropAvgFtHr) });
+    case 'drag':
+      return t('help.drag', { pct: `${gauges.drag.text}%` });
+    case 'hole':
+      return t('help.hole', { pct: `${gauges.hole.text}%` });
+    case 'bit':
+      return t('help.bit', { pct: `${gauges.bit.text}%` });
+  }
+}
+
+function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['faders'] {
+  const shut = state.mode === 'shutIn';
+  const weight = f.full(f.weight, s.wobKlb);
+  const rpm = t('fader.rpm', { rpm: num(s.rpm) });
+  const flow = f.full(f.flow, s.gpm);
+  const mud = f.full(f.density, s.mudTargetPpg);
+  const choke = t('fader.pctOpen', { pct: num(s.chokeOpen * 100) });
+  return {
+    wob: { readout: f.weight.value(s.wobKlb), spoken: weight, disabled: false },
+    rotary: { readout: num(s.rpm), spoken: rpm, disabled: false },
+    pumps: { readout: f.flow.value(s.gpm), spoken: flow, disabled: false },
+    mud: { readout: f.density.value(s.mudTargetPpg), spoken: mud, disabled: false },
+    choke: shut
+      ? { readout: `${num(s.chokeOpen * 100)}%`, spoken: choke, disabled: false }
+      : { readout: t('fader.chokeLocked'), spoken: t('fader.chokeLocked'), disabled: true },
+  };
+}
+
+function actionViews(state: TourState, tdFt: number): CabView['actions'] {
+  const m = state.mode;
+  const atTd = state.holeDepthFt >= tdFt;
+  return {
+    flowCheck: { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
+    shutIn:
+      m === 'shutIn'
+        ? { label: t('action.openUp'), enabled: true, hold: true }
+        : { label: t('action.shutIn'), enabled: m !== 'done', hold: true },
+    casing: { label: atTd ? t('action.runCasing') : t('action.casing'), enabled: m === 'td', hold: false },
+    bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td', hold: true },
+  };
+}
+
+function doneRows(state: TourState, f: Formatter): { rows: [string, string][] } {
+  const well = getWell(state.wellId);
+  return {
+    rows: [
+      [t('done.time'), t('done.hours', { hours: num(state.seconds / 3600, 1) })],
+      [t('done.spent'), f.money(spent(state))],
+      [t('done.left'), f.money(well.budget - spent(state))],
+      [t('done.maxGain'), f.full(f.volume, state.stats.maxGainBbl)],
+      [t('done.shutIns'), num(state.stats.shutIns)],
+      [t('done.bits'), num(state.bit.count)],
+    ],
+  };
+}
+
+function worst(a: LampLevel, b: LampLevel): LampLevel {
+  const rank = { off: 0, warn: 1, danger: 2 };
+  return rank[a] >= rank[b] ? a : b;
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The Hole view's labels: bit depth, hole pressure, shoe, and the layer at the bit. */
+function holeLabels(state: TourState, f: Formatter): CabView['hole'] {
+  const well = getWell(state.wellId);
+  const layer = layerAt(well, state.holeDepthFt);
+  return {
+    bit: t('window.bit', { depth: f.full(f.depth, state.holeDepthFt) }),
+    ecd: t('window.ecd', { value: f.density.value(state.live.wellborePpg) }),
+    shoe: t('window.shoe', { depth: f.full(f.depth, well.shoeFt) }),
+    pore: t('window.pore', { value: f.density.value(layer.porePpg) }),
+    frac: t('window.frac', { value: f.density.value(layer.fracPpg) }),
+  };
+}

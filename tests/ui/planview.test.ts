@@ -52,3 +52,16 @@ describe('the plan screen', () => {
     expect(v.contracts.map((c) => c.id)).toEqual(['daywork']);
   });
 });
+
+describe('the safety record line', () => {
+  it('shows only on a career, counting days since the last lost-time incident', async () => {
+    const { safetyLine } = await import('../../src/ui/planview');
+    const { newCareer } = await import('../../src/game/career');
+    expect(safetyLine(null)).toBeNull();
+    const c = newCareer();
+    expect(safetyLine(c)).toContain('no lost-time incidents');
+    const hurt = { ...c, day: 12.6, safety: { nearMisses: 3, recordables: 1, lostTime: 1, lastLostTimeDay: 2 } };
+    expect(safetyLine(hurt)).toContain('10 days since the last lost-time incident');
+    expect(safetyLine(hurt)).toContain('Recordable injuries: 1. Near misses: 3.');
+  });
+});

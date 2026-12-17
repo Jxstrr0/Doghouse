@@ -1739,6 +1739,13 @@ button {
   padding: 0 16px;
 }
 
+.plan__safety {
+  margin: 0;
+  padding: 0.4em 0.6em;
+  border-left: 3px solid var(--derrick);
+  font-size: 0.9em;
+}
+
 .plan__well {
   margin: 0;
   font-weight: 700;

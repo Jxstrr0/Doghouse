@@ -9,6 +9,7 @@ import { t, tDynamic } from '../data/strings';
 import economy from '../data/tuning/economy.json';
 import drilling from '../data/tuning/drilling.json';
 import type { BitType, WellSpec } from '../sim/data';
+import { daysSinceLostTime, type Career } from '../game/career';
 import {
   casingRange,
   defaultChoices,
@@ -191,4 +192,18 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       bonus: `${num(economy.contracts.bonusShare * 100)}%`,
     }),
   };
+}
+
+/**
+ * The safety record line on the plan screen (plan v2.1, Safety and
+ * incidents): days since the last lost-time incident, and the career's
+ * recordables and near misses. Null in free play.
+ */
+export function safetyLine(career: Career | null): string | null {
+  if (!career) return null;
+  const { recordables, nearMisses } = career.safety;
+  const days = daysSinceLostTime(career);
+  const lead =
+    days === null ? t('plan.safety.noLostTime') : days === 1 ? t('plan.safety.oneDay') : t('plan.safety.days', { days: num(days) });
+  return t('plan.safety.line', { lead, recordables: num(recordables), nearMisses: num(nearMisses) });
 }

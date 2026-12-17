@@ -1,6 +1,7 @@
 # Where Doghouse stands
 
-Updated 17 Dec 2026. The plan of record is "Doghouse build plan v2": twelve
+Updated 17 Dec 2026. The plan of record is "Doghouse build plan v2.1" (v2
+plus Kelbo's safety and incidents rule): twelve
 milestones in four phases, depth first, so Esker Plains reaches release
 quality before a second region is built. Each milestone ends with a release
 Kelbo can test on his phone.

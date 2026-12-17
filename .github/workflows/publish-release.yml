@@ -1,0 +1,67 @@
+# Publish release: makes a GitHub Release v<VERSION> whenever main has a
+# VERSION that doesn't have a release yet.
+#
+# VERSION holds the four-number game version (Major.Minor.Patch.Build), for
+# example 0.1.0.0. Bump it in a PR; when that PR merges, this run makes the
+# release v0.1.0.1 (or whatever the new number is). A push that leaves VERSION
+# alone finds the release already there and does nothing.
+#
+# The studio site reads each game's newest release to show its version, so
+# the tag must be "v" plus numbers and dots only.
+# Free, no keys: it uses the run's own GitHub token.
+
+name: Publish release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to create the release and its tag
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make the release if this version has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The merge commit's first line, e.g. "0.1.0.1: portrait screen (#4)".
+          # Passed through env so its text is never run as shell code.
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+
+          # Four numbers with dots, nothing else.
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "VERSION must be four numbers like 0.1.0.0, but it reads: $VERSION"
+            exit 1
+          fi
+
+          TAG="v$VERSION"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $TAG already exists, nothing to do."
+            exit 0
+          fi
+
+          # Notes: the merge commit's first line, or a plain line on a hand run.
+          NOTES="$(printf '%s\n' "$SUBJECT" | head -n 1)"
+          [ -n "$NOTES" ] || NOTES="Doghouse $VERSION"
+
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Doghouse $VERSION" \
+            --notes "$NOTES"
+          echo "Made release $TAG."

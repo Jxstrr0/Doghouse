@@ -1197,12 +1197,12 @@ button {
 }
 
 .overlay__subtitle {
-  margin: 12px 0 4px;
+  margin: 0 0 -6px; /* sits close to its list; the card's grid gap does the rest */
   font-size: 0.9rem;
 }
 
 .overlay__kicks {
-  margin: 0 0 12px;
+  margin: 0;
   padding-left: 1.2em;
   font-size: 0.85rem;
   color: var(--text-dim);

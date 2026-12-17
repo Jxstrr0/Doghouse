@@ -1,0 +1,52 @@
+{
+  "about": "Rig upgrades on Esker Plains (plan v2.1, Rig upgrades): price in dollars, kind (travels: moves with the player to a new rig; rig: stays with the rig it was bought for) and what each one changes, read by src/sim/kit.ts. Any upgrade can be bought second-hand at secondHandShare of the price; second-hand kit raises the incident risk on the crew tasks it touches (safety.json, from the crew incidents PR). Prices are plan v2's starting values; the balance bot tunes them toward paying back in two to four wells.",
+  "secondHandShare": 0.6,
+  "items": {
+    "pvt": {
+      "about": "Electronic pit sensors: a live pit gauge and a pit alarm at alarmBbl. Without them the derrickhand calls the pit level on the radio every callMinutes of game time, rounded to roundBbl.",
+      "price": 40000,
+      "kind": "travels",
+      "alarmBbl": 5,
+      "callMinutes": 15,
+      "roundBbl": 5
+    },
+    "gasDetector": {
+      "about": "Gas detector and mud logger: gas units shown live, connection and trip gas flagged on the radio. Without it the mud hand reads the gas every callMinutes.",
+      "price": 60000,
+      "kind": "travels",
+      "callMinutes": 15
+    },
+    "ironRoughneck": {
+      "about": "Connections take connectionFactor of the rig's time (2 game minutes instead of 4 on the single), and connection incidents happen incidentFactor as often.",
+      "price": 120000,
+      "kind": "rig",
+      "connectionFactor": 0.5,
+      "incidentFactor": 0.5
+    },
+    "heatedFloor": {
+      "about": "Heated, winterized floor: freeze-ups build freezeFactor as fast, and slips on the floor happen incidentFactor as often.",
+      "price": 70000,
+      "kind": "rig",
+      "freezeFactor": 0.5,
+      "incidentFactor": 0.5
+    },
+    "extraPump": {
+      "about": "Extra mud pump: the top of the pump range rises by gpmFactor (cleaner hole, higher ECD).",
+      "price": 250000,
+      "kind": "rig",
+      "gpmFactor": 1.5
+    },
+    "shakers": {
+      "about": "Better shakers and centrifuge: drilled solids creep the mud weight driftPpgPer1000Ft instead of drilling.json's 0.08.",
+      "price": 80000,
+      "kind": "rig",
+      "driftPpgPer1000Ft": 0.03
+    },
+    "autodriller": {
+      "about": "Autodriller: holds weight on bit steady, so a bouncing PDC chips bounceFactor as fast.",
+      "price": 150000,
+      "kind": "rig",
+      "bounceFactor": 0.5
+    }
+  }
+}

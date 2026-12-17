@@ -1,43 +1,33 @@
-// The career (plan v2, Career): Sundog Drilling's money, reputation and rig,
-// the player's rank, and the safety record. One save slot holds one career
-// and the well it is on.
+// The career (plan v2.1, Career): Sundog Drilling's money, reputation and
+// rig, the player's rank, and the safety record. One save slot holds one
+// career and the well it is on.
 //
-// This file holds the shapes both the game and the screens use. Promotion,
-// paying a well into the career, the bank line and the upgrade shop's rules
-// arrive with save version 8.
+// The rules: what a finished well does to the career (finishWell), the job
+// board (jobBoard), the upgrade shop (buyKit), moving to a new rig (buyRig)
+// and promotion. Pure: it reads the tuning files and returns new values,
+// never touching the screen or storage. Numbers live in
+// src/data/tuning/career.json and economy.json, prices in rigs.json and
+// upgrades.json.
 
+import careerTuning from '../data/tuning/career.json';
 import economy from '../data/tuning/economy.json';
-import type { RigId } from '../sim/data';
+import { RIGS, type RigId, type WellSpec } from '../sim/data';
+import { KIT, KIT_DATA, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
 import type { ContractType } from '../sim/plan';
+import { Rng } from '../sim/rng';
+import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
+import type { Settlement } from './economy';
 
 /** The five ranks, in order. Milestone 6 plays the first two. */
 export const RANKS = ['relief', 'driller', 'senior', 'toolpush', 'manager'] as const;
 export type RankId = (typeof RANKS)[number];
 
-/**
- * Rig upgrades on sale on Esker Plains (plan v2, Rig upgrades). Camera
- * package, cyber chair, remote choke, BOP upgrades and managed pressure
- * drilling come with the regions and cab views that need them.
- */
-export const UPGRADES = [
-  'pvt',
-  'gasDetector',
-  'ironRoughneck',
-  'heatedFloor',
-  'extraPump',
-  'shakers',
-  'autodriller',
-] as const;
-export type UpgradeId = (typeof UPGRADES)[number];
-
-/** Travels: moves with the player to a new rig. Rig: stays bolted to the rig it was bought for. */
-export type UpgradeKind = 'travels' | 'rig';
-
-export interface OwnedUpgrade {
-  id: UpgradeId;
-  /** Bought second-hand at 60% of the price: raises the incident risk on the tasks it touches. */
-  secondHand: boolean;
-}
+/** Rig upgrades on sale on Esker Plains: the sim's kit list (src/sim/kit.ts). */
+export const UPGRADES = KIT;
+export type UpgradeId = KitId;
+export type UpgradeKind = KitKind;
+/** An upgrade Sundog owns: on the rig it was bought for, or travelling with the player. */
+export type OwnedUpgrade = KitItem;
 
 /** The safety record: a career stat the player protects like the budget. */
 export interface SafetyRecord {
@@ -64,6 +54,8 @@ export interface CareerWell {
 }
 
 export interface Career {
+  /** Seeds the job board, so a career's wells come out the same after a reload. */
+  seed: string;
   /** Sundog's money, dollars. Below zero is the bank line. */
   money: number;
   /** 0 to 100. */
@@ -78,14 +70,17 @@ export interface Career {
   /** Career days, game time: what "days since the last lost-time incident" counts. */
   day: number;
   rig: RigId;
+  /** What was spent on the rig Sundog has now (its price and the rig kit bolted to it): sets its trade-in. */
+  rigSpent: number;
   upgrades: OwnedUpgrade[];
   safety: SafetyRecord;
   log: CareerWell[];
 }
 
 /** A new career: plan v2's starting money, reputation 20, a relief driller on the starter single. */
-export function newCareer(): Career {
+export function newCareer(seed = 'career'): Career {
   return {
+    seed,
     money: economy.money.startingDollars,
     reputation: economy.reputation.start,
     rank: 'relief',
@@ -94,8 +89,290 @@ export function newCareer(): Career {
     kicksKilledCleanly: 0,
     day: 0,
     rig: 'single',
+    rigSpent: RIGS.single.price,
     upgrades: [],
     safety: { nearMisses: 0, recordables: 0, lostTime: 0, lastLostTimeDay: null },
     log: [],
+  };
+}
+
+// ---------------------------------------------------------------- ranks
+
+/** Ranks milestone 6 plays: a driller who meets Senior's line waits for Coldspring. */
+export const PLAYABLE_RANKS = careerTuning.playableRanks as readonly RankId[];
+
+/** The rank above, or null at the top (or at the last rank this build plays). */
+export function nextRank(rank: RankId): RankId | null {
+  const next = RANKS[RANKS.indexOf(rank) + 1];
+  return next && PLAYABLE_RANKS.includes(next) ? next : null;
+}
+
+/** What the next promotion needs and how far along the career is, for the career screen. */
+export interface PromotionProgress {
+  rank: RankId;
+  wells: { have: number; need: number };
+  reputation: { have: number; need: number };
+  kicksKilledCleanly: { have: number; need: number };
+}
+
+/** Progress toward the next rank, or null when there is no next rank to play yet. */
+export function promotionProgress(career: Career): PromotionProgress | null {
+  const rank = nextRank(career.rank);
+  if (!rank) return null;
+  const need = careerTuning.promotion[rank as Exclude<RankId, 'relief'>];
+  return {
+    rank,
+    wells: { have: career.wellsTowardPromotion, need: need.wells },
+    reputation: { have: career.reputation, need: need.reputation },
+    kicksKilledCleanly: { have: career.kicksKilledCleanly, need: need.kicksKilledCleanly },
+  };
+}
+
+function meets(p: PromotionProgress): boolean {
+  return p.wells.have >= p.wells.need && p.reputation.have >= p.reputation.need && p.kicksKilledCleanly.have >= p.kicksKilledCleanly.need;
+}
+
+/** The contracts this rank may take. */
+export function contractsFor(rank: RankId): ContractType[] {
+  return careerTuning.contracts[rank] as ContractType[];
+}
+
+/** The rigs this rank may own. */
+export function rigsFor(rank: RankId): RigId[] {
+  return careerTuning.rigs[rank] as RigId[];
+}
+
+// ---------------------------------------------------------- a finished well
+
+/** What a finished well brings to the career: the settlement plus what happened on it. */
+export interface WellResult {
+  wellId: string;
+  settlement: Settlement;
+  /** Kicks graded "good" on the report. */
+  kicksKilledCleanly: number;
+  nearMisses: number;
+  recordables: number;
+  lostTime: number;
+  assisted: boolean;
+}
+
+/** What finishWell did, for the career screen to say. */
+export interface CareerChange {
+  career: Career;
+  /** Interest paid on the bank line for the well's days, dollars. */
+  interest: number;
+  reputationChange: number;
+  /** The rank the player was promoted to, if they were. */
+  promotedTo: RankId | null;
+}
+
+/**
+ * Pays a finished well into the career: money (and bank line interest),
+ * reputation (the settlement's plus the incidents'), the counts toward
+ * promotion, the safety record, the career day and the log. Then promotes
+ * the player if the next rank's line is met. Returns a new career.
+ */
+export function finishWell(career: Career, result: WellResult): CareerChange {
+  const s = result.settlement;
+  const r = economy.reputation;
+  const days = s.hours / 24 + careerTuning.rigMoveDays;
+  // Interest on what Sundog owed going into the well.
+  const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
+  const reputationChange = s.reputation.change + result.recordables * r.recordable + result.lostTime * r.lostTime;
+  const handedOver = s.outcome === 'handedOver';
+  const day = career.day + days;
+  const next: Career = {
+    ...career,
+    money: Math.round(career.money + s.profit - interest),
+    reputation: Math.min(r.max, Math.max(r.min, career.reputation + reputationChange)),
+    wellsDrilled: career.wellsDrilled + (handedOver ? 1 : 0),
+    // A lost-time incident starts the count again; this well counts only without one.
+    wellsTowardPromotion: result.lostTime > 0 ? 0 : career.wellsTowardPromotion + (handedOver ? 1 : 0),
+    kicksKilledCleanly: career.kicksKilledCleanly + result.kicksKilledCleanly,
+    day,
+    safety: {
+      nearMisses: career.safety.nearMisses + result.nearMisses,
+      recordables: career.safety.recordables + result.recordables,
+      lostTime: career.safety.lostTime + result.lostTime,
+      lastLostTimeDay: result.lostTime > 0 ? day : career.safety.lastLostTimeDay,
+    },
+    log: [
+      ...career.log,
+      {
+        wellId: result.wellId,
+        contract: s.contract,
+        outcome: handedOver ? 'handedOver' : 'lost',
+        profit: Math.round(s.profit),
+        reputationChange,
+        recordables: result.recordables,
+        lostTime: result.lostTime,
+        assisted: result.assisted,
+        day,
+      },
+    ],
+  };
+  const progress = promotionProgress(next);
+  let promotedTo: RankId | null = null;
+  if (progress && meets(progress)) {
+    promotedTo = progress.rank;
+    next.rank = progress.rank;
+    next.wellsTowardPromotion = 0;
+  }
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo };
+}
+
+/** Whole days since the last lost-time incident, or null if there has never been one. */
+export function daysSinceLostTime(career: Career): number | null {
+  const last = career.safety.lastLostTimeDay;
+  return last === null ? null : Math.floor(career.day - last);
+}
+
+// ------------------------------------------------------------- job board
+
+/** A well on the job board. */
+export interface Offer {
+  templateId: string;
+  /** Seeds the generated well (generateWell) and then the tour. */
+  wellSeed: string;
+  contracts: ContractType[];
+}
+
+/** Why a template isn't on the board yet, for the career screen to show as a goal. */
+export interface LockedTemplate {
+  templateId: string;
+  needs: { rig?: RigId; reputation?: number };
+}
+
+/**
+ * True when Sundog's rig can drill a template's well: a rig at least as big
+ * as the template's (a double can drill a single's well), reaching the
+ * deepest TD a seed can give it.
+ */
+function canDrill(career: Career, t: WellTemplate): boolean {
+  return rigRank(career.rig) >= rigRank(t.rig) && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
+}
+
+function rigRank(rig: RigId): number {
+  return Object.keys(RIGS).indexOf(rig);
+}
+
+/** True when Sundog is past the bank line: only cheap daywork until it is paid down. */
+export function pastBankLine(career: Career): boolean {
+  return career.money < economy.money.bankLineDollars;
+}
+
+function cheapest(region: readonly WellTemplate[]): Set<string> {
+  const byDepth = [...region].sort((a, b) => a.tdFt - b.tdFt);
+  return new Set(byDepth.slice(0, careerTuning.board.cheapTemplates).map((t) => t.id));
+}
+
+/** The templates the career can take now, in the region's order. */
+export function openTemplates(career: Career, region = 'esker'): WellTemplate[] {
+  const list = TEMPLATES[region] ?? [];
+  const cheap = cheapest(list);
+  return list.filter(
+    (t) => canDrill(career, t) && career.reputation >= t.needs.reputation && (!pastBankLine(career) || cheap.has(t.id)),
+  );
+}
+
+/** Templates still out of reach, and what each needs. */
+export function lockedTemplates(career: Career, region = 'esker'): LockedTemplate[] {
+  const open = new Set(openTemplates(career, region).map((t) => t.id));
+  return (TEMPLATES[region] ?? [])
+    .filter((t) => !open.has(t.id))
+    .map((t) => {
+      const needs: LockedTemplate['needs'] = {};
+      if (!canDrill(career, t)) needs.rig = t.rig;
+      if (career.reputation < t.needs.reputation) needs.reputation = t.needs.reputation;
+      return { templateId: t.id, needs };
+    });
+}
+
+/**
+ * The job board after the career's last well: up to `offers` different wells
+ * from the open templates, drawn from the career's seed and its well count,
+ * so the same career shows the same board after a reload. Contracts are the
+ * template's, cut to what the rank may take (daywork only past the bank line).
+ */
+export function jobBoard(career: Career, region = 'esker'): Offer[] {
+  const open = openTemplates(career, region);
+  const board = career.log.length;
+  const rng = Rng.fromSeed(`${career.seed}:${board}:board`);
+  const pool = [...open];
+  const offers: Offer[] = [];
+  const allowed = pastBankLine(career) ? (['daywork'] as ContractType[]) : contractsFor(career.rank);
+  while (offers.length < careerTuning.board.offers && pool.length > 0) {
+    const t = pool.splice(rng.int(0, pool.length - 1), 1)[0] as WellTemplate;
+    const contracts = (t.contracts ?? ['daywork']).filter((c) => allowed.includes(c));
+    if (contracts.length === 0) continue;
+    offers.push({ templateId: t.id, wellSeed: `${career.seed}-${board}-${offers.length}`, contracts });
+  }
+  return offers;
+}
+
+/**
+ * The well an offer is for, as the tour drills it: the template's well for
+ * the offer's seed, on Sundog's own rig, offered on the contracts the rank
+ * may take (the plan screen offers only those).
+ */
+export function wellForOffer(career: Career, offer: Offer): WellSpec {
+  const template = templateById(offer.templateId);
+  if (!template) throw new Error(`No well template ${offer.templateId}`);
+  return { ...generateWell(template, offer.wellSeed), rig: career.rig, contracts: [...offer.contracts] };
+}
+
+// ------------------------------------------------------------ the shop
+
+/** Why a purchase can't go ahead. */
+export type ShopRefusal = 'money' | 'owned' | 'rank' | 'sameRig';
+
+/** The price of an upgrade, new or second-hand, dollars. */
+export function kitPrice(id: UpgradeId, secondHand: boolean): number {
+  const price = KIT_DATA[id].price;
+  return secondHand ? Math.round(price * SECOND_HAND_SHARE) : price;
+}
+
+/**
+ * Buys an upgrade with money on hand (never on the bank line). Kit already
+ * owned can't be bought again, except to replace second-hand kit with new.
+ */
+export function buyKit(career: Career, id: UpgradeId, secondHand: boolean): Career | ShopRefusal {
+  const owned = career.upgrades.find((u) => u.id === id);
+  if (owned && (secondHand || !owned.secondHand)) return 'owned';
+  const price = kitPrice(id, secondHand);
+  if (career.money < price) return 'money';
+  return {
+    ...career,
+    money: career.money - price,
+    rigSpent: career.rigSpent + (KIT_DATA[id].kind === 'rig' ? price : 0),
+    upgrades: [...career.upgrades.filter((u) => u.id !== id), { id, secondHand }],
+  };
+}
+
+/** What the rig Sundog has now would fetch as a trade-in, dollars. */
+export function tradeIn(career: Career): number {
+  return Math.round(career.rigSpent * careerTuning.tradeInShare);
+}
+
+/** What moving to another rig costs after the trade-in, dollars. */
+export function rigCost(career: Career, rig: RigId): number {
+  return Math.max(0, RIGS[rig].price - tradeIn(career));
+}
+
+/**
+ * Moves Sundog to another rig: the old one goes as a trade-in with its rig
+ * kit; kit that travels comes along.
+ */
+export function buyRig(career: Career, rig: RigId): Career | ShopRefusal {
+  if (rig === career.rig) return 'sameRig';
+  if (!rigsFor(career.rank).includes(rig)) return 'rank';
+  const cost = rigCost(career, rig);
+  if (career.money < cost) return 'money';
+  return {
+    ...career,
+    money: career.money - cost,
+    rig,
+    rigSpent: RIGS[rig].price,
+    upgrades: career.upgrades.filter((u) => KIT_DATA[u.id].kind === 'travels'),
   };
 }

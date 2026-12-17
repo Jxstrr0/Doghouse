@@ -1,0 +1,68 @@
+# The career
+
+Plan v2.1, Career and Ranks. The rules are pure functions in
+`src/game/career.ts`; numbers are in `src/data/tuning/career.json`,
+`economy.json` (money, bank line, reputation), `rigs.json` (rig prices) and
+`src/data/upgrades.json` (upgrade prices and effects). What each upgrade does
+in the well model is in `src/sim/kit.ts`.
+
+## A career
+
+One save slot holds one career: Sundog's money, reputation (0 to 100), the
+player's rank, the rig and its kit, the safety record and a log of every
+well. A new career has $250k, reputation 20, a relief driller and the
+single rig (valued at $300k).
+
+## After each well (`finishWell`)
+
+- Money: the well's profit (`settle()` in `src/game/economy.ts`). Below zero
+  is the bank line: 0.05% a day interest on what Sundog owed going into the
+  well, for the well's days plus one day to move the rig.
+- Reputation: the settlement's lines (clean well, under par, kicks) plus −3
+  for each recordable and −15 for each lost-time incident.
+- Promotion: wells handed over at TD count toward the next rank; a lost-time
+  incident starts the count again. Relief driller → Driller after 3 wells.
+  Driller → Senior driller needs 5 more and reputation 40 (plan v2.1's "8
+  wells" counts from the start), but this build stops at Driller: Senior
+  arrives with Coldspring Foothills in milestone 8.
+
+## The job board (`jobBoard`)
+
+Three different wells from the region's templates the career can take: the
+rig must be at least the template's rig and reach its deepest seed, and the
+reputation must meet the template's `needs`. Contracts are cut to what the
+rank may take (relief: daywork; driller: daywork and footage). Past −$500k
+only the three shallowest templates on daywork are offered. The board is
+drawn from the career's seed and well count, so it is the same after a
+reload. `lockedTemplates` says what each closed well needs, for the career
+screen to show as a goal.
+
+| Template | Needs |
+| --- | --- |
+| esker-01, 02, 08 | nothing |
+| esker-03 | reputation 24 |
+| esker-04 | reputation 28 |
+| esker-05 | reputation 32 |
+| esker-06 | the double, reputation 36 |
+| esker-07 | the double, reputation 44 |
+
+A well from a single's template drilled on the double uses the double
+(`wellForOffer`).
+
+## The shop
+
+- Upgrades (`buyKit`) cost the plan's prices, or 60% second-hand. Money on
+  hand only, never the bank line. Second-hand kit can be replaced with new.
+- Rigs (`buyRig`): from Driller, the double ($600k). The old rig is traded in
+  for half of what was spent on it (its price plus its rig kit); kit marked
+  "rig" goes with it, kit that travels comes along.
+
+| Upgrade | Price | Kind | Effect |
+| --- | --- | --- | --- |
+| Electronic pit sensors | $40k | travels | live pit gauge, 5 bbl alarm |
+| Gas detector | $60k | travels | gas units live |
+| Iron roughneck | $120k | rig | connections take half the time, half the connection incidents |
+| Heated floor | $70k | rig | freeze-ups build half as fast, half the slips |
+| Extra mud pump | $250k | rig | pump range top ×1.5 |
+| Better shakers | $80k | rig | mud creeps 0.03 ppg per 1,000 ft, not 0.08 |
+| Autodriller | $150k | rig | bit bounce chips half as fast |

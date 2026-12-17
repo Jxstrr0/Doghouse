@@ -111,6 +111,7 @@ export function checkTemplate(t: WellTemplate, seeds: number = c.seeds): string[
     say('casingAboveLayer must name layers in order, below the first');
   }
   if (!t.operator) say('a career template needs an operator');
+  if (!t.needs || !inside(t.needs.reputation, [0, 100])) say('needs.reputation must be 0 to 100');
   if (out.length > 0) return out;
   const problems = new Set<string>();
   for (let i = 0; i < seeds; i++) {

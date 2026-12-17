@@ -31,18 +31,23 @@
     "stepFt": 10
   },
   "reputation": {
-    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100). Recordables, spills, H2S and lost-time incidents join in milestone 6 with the incidents. A clean well reaches TD with no kick written up.",
+    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100, kept between 0 and 100). A clean well reaches TD with no kick written up. Each recordable and lost-time incident on the well counts once (milestone 6); spills and H2S come with the regions that have them.",
     "start": 20,
     "cleanWell": 4,
     "underPar": 2,
     "kickKilledCleanly": 3,
     "bigKick": -5,
     "bigKickBbl": 25,
-    "blowout": -30
+    "blowout": -30,
+    "recordable": -3,
+    "lostTime": -15,
+    "min": 0,
+    "max": 100
   },
   "money": {
-    "about": "Plan v2's starting money and bank line, for the career (milestone 6).",
+    "about": "Plan v2's starting money and bank line. Below zero Sundog is on the bank line and pays interestPerDay of what it owes for each career day; past bankLineDollars only cheap daywork is offered until it is paid down. Rigs and upgrades are bought with money on hand, never on the bank line.",
     "startingDollars": 250000,
-    "bankLineDollars": -500000
+    "bankLineDollars": -500000,
+    "interestPerDay": 0.0005
   }
 }

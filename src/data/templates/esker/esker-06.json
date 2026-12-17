@@ -16,6 +16,9 @@
     "daywork",
     "footage"
   ],
+  "needs": {
+    "reputation": 36
+  },
   "vary": {
     "depthPct": 0.06,
     "boundaryFt": 30,

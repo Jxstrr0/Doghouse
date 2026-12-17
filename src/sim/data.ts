@@ -46,6 +46,8 @@ export interface RigSpec {
   gpm: [number, number];
   mudPpg: [number, number];
   dayRate: number;
+  /** What the rig costs to buy, dollars (the career's rig shop). */
+  price: number;
   /** Feet added per connection: one joint on a single, two on a double, three on a triple. */
   standFt: number;
   connectionMinutes: number;

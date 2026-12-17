@@ -22,6 +22,7 @@ import {
   type PlanChoices,
 } from '../sim/plan';
 import { formatter, num, type Formatter, type Units } from './format';
+import { wellName } from '../game/wellname';
 
 export const BITS: readonly BitType[] = ['pdc', 'tricone'];
 
@@ -149,7 +150,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
   const profit = parProfit(well, plan);
 
   return {
-    well: t('plan.well', { well: tDynamic(`well.${well.id}`), region: tDynamic(`region.${well.region}`) }),
+    well: t('plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
     facts: t('plan.facts', {
       td: f.full(f.depth, well.tdFt),
       shoe: f.full(f.depth, well.shoeFt),

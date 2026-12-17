@@ -32,6 +32,9 @@ import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { incidentView } from './ui/incident';
+import type { CareerChange, Offer } from './game/career';
+import { buildReport } from './game/report';
+import { settle } from './game/economy';
 import {
   ACTIVE_SLOT_KEY,
   activeSlot,
@@ -40,10 +43,13 @@ import {
   loadSettings,
   loadWorkingSave,
   newTour,
+  payCareerWell,
   saveSession,
   sessionFromSave,
   setActiveSlot,
   spud,
+  startCareer,
+  takeOffer,
   toSave,
   WELL_CHOICES,
   type WellChoice,
@@ -235,7 +241,15 @@ async function boot(): Promise<void> {
       saveSession(session);
     },
     onRestart(): void {
-      session = { ...newTour(session.settings), ...(session.scene ? { scene: session.scene } : {}) };
+      // A finished career well goes back to the job board, not to free play.
+      if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) {
+        payCareer();
+        openCareer(true);
+        return;
+      }
+      // Free play keeps the career (it waits on the career screen).
+      const career = session.career;
+      session = { ...newTour(session.settings), career, ...(session.scene ? { scene: session.scene } : {}) };
       sound.reset();
       paused = false;
       finishNoted = false;
@@ -307,17 +321,70 @@ async function boot(): Promise<void> {
       groups.push(createStudioControls(() => session).root);
       return groups;
     },
+    onCareer(open: boolean): void {
+      openCareer(open);
+    },
+    onCareerStart(): void {
+      startCareer(session);
+      saveSession(session);
+      openCareer(true);
+    },
+    onTakeOffer(offer: Offer): void {
+      // The offer's well on Sundog's rig, opening on the plan screen.
+      takeOffer(session, offer);
+      careerOpen = false;
+      careerChange = null;
+      sound.reset();
+      paused = false;
+      finishNoted = false;
+      lastMoment = momentKey(session.tour);
+      saveSession(session);
+      storeSlot();
+      mount();
+    },
     onSpud(choices: PlanChoices): void {
       spud(session, choices);
       sound.reset();
       paused = false;
       lastMoment = momentKey(session.tour);
       noteStarted('spud');
+      // The company man introduces himself on a footage or turnkey well.
+      if (careerWell() && session.tour.plan.contract !== 'daywork') sound.event('contractStart');
       saveSession(session);
       storeSlot();
       mount();
     },
   };
+
+  // The career (milestone 6): the career screen, and paying each career well
+  // into it once it is handed over or lost. A well off the job board is a
+  // career well; the guided, lesson and practice wells are free play.
+  let careerOpen = false;
+  /** What the last career well did, for the career screen to say. */
+  let careerChange: CareerChange | null = null;
+  function careerWell(): boolean {
+    return session.career !== null && !session.scene && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
+  }
+  function openCareer(open: boolean): void {
+    careerOpen = open;
+    screen.showCareer(open, careerChange);
+    if (open && session.career) sound.event('jobBoard', session.career.log.length);
+  }
+  /** Pays a finished career well in (once), with the office's calls about it. */
+  function payCareer(): void {
+    const change = payCareerWell(session);
+    if (!change) return;
+    careerChange = change;
+    // The company man on how it went, then the office (each waits its turn).
+    const verdict = buildReport(session.tour, settle(session.tour)).verdict;
+    if (verdict === 'clean') sound.event('underPar');
+    else if (verdict === 'writeUp') sound.event('writeUp');
+    const last = change.career.log[change.career.log.length - 1];
+    if (last && last.lostTime > 0) sound.event('lostTimeRecord');
+    else if (change.promotedTo) sound.event('promotion');
+    saveSession(session);
+    storeSlot();
+  }
   let screen = createScreen(() => session, hooks);
   // The incident card (milestone 6) stops the clock while it shows. Only
   // incidents that happen while playing get a card, not ones in a loaded save.
@@ -336,6 +403,7 @@ async function boot(): Promise<void> {
   const cabOf = (): HTMLElement => screen.root.querySelector('.cab') as HTMLElement;
   function mount(): void {
     screen = createScreen(() => session, hooks);
+    screen.showCareer(careerOpen, careerChange);
     incidentOpen = false;
     incidentsSeen = session.tour.crew.incidents.length;
     screen.setElsewhere(elsewhere);
@@ -392,8 +460,10 @@ async function boot(): Promise<void> {
     last = now;
     // The guide card stops the clock while it shows.
     // The clock stands still on the plan screen too, until spud.
-    if (!paused && !session.planning && !session.guide?.showing && !incidentOpen) {
+    if (!paused && !session.planning && !session.guide?.showing && !incidentOpen && !careerOpen) {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      // A career well handed over or lost is paid into the career at once.
+      if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) payCareer();
       // Someone hurt: the card says what happened and why, and the clock
       // waits until the player carries on. The worst new incident gets it.
       const incidents = session.tour.crew.incidents;

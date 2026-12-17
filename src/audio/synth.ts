@@ -18,7 +18,7 @@ import t from '../data/tuning/audio.json';
 import type { TourState } from '../sim/tour';
 import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, snapshot, type Cue, type SoundSnapshot } from './cues';
-import { VOICE_PACK, voiceFile } from './voice';
+import { VOICE_PACK, voiceFile, voiceLineForEvent, type VoiceEvent } from './voice';
 
 export type Bus = 'alarms' | 'radio' | 'machinery';
 
@@ -38,6 +38,12 @@ export interface Sound {
   reset(): void;
   /** A short sample of one group, so the player hears a slider's new level. */
   preview(bus: Bus, volumes: Volumes): void;
+  /**
+   * A crew or office call that isn't a sim radio call (the dispatcher on the
+   * job board, the company man at spud): a click and the recorded line.
+   * `n` picks from the line's pool.
+   */
+  event(event: VoiceEvent, n?: number): void;
 }
 
 /** Sliders feel even when the level goes with the square of their position. */
@@ -75,6 +81,8 @@ export function createSound(): Sound {
   let lastHornAt = -Infinity;
   let lastRadioAt = -Infinity;
   let lastHumAt = -Infinity;
+  /** Paused last frame: the voice on air is cut once, as the pause starts. */
+  let wasPaused = false;
   /** After an incident the radio waits until this time (the quiet beat). */
   let quietUntil = -Infinity;
   /** Radio calls held back for the quiet beat; dropped on pause or a new tour. */
@@ -175,9 +183,12 @@ export function createSound(): Sound {
     update(state, volumes, paused) {
       const snap = snapshot(state);
       if (paused) {
-        // Nothing sounds under the pause cover, and the hum fades out. The
-        // snapshot isn't kept, so whatever changed shows up on resume.
-        if (engine) voices.hush(engine);
+        // Nothing from the rig sounds under the pause cover, and the hum fades
+        // out. The snapshot isn't kept, so whatever changed shows up on
+        // resume. The voice on air is cut as the pause starts; a line asked
+        // for while paused (the dispatcher on the career screen) still plays.
+        if (engine && !wasPaused) voices.hush(engine);
+        wasPaused = true;
         dropHeld();
         if (engine && engine.ctx.currentTime - lastHumAt >= 0.1) {
           lastHumAt = engine.ctx.currentTime;
@@ -185,6 +196,7 @@ export function createSound(): Sound {
         }
         return;
       }
+      wasPaused = false;
       const cues = cuesBetween(prev, snap);
       prev = snap;
       if (!engine) return;
@@ -223,6 +235,12 @@ export function createSound(): Sound {
         voices.say(engine, t.voice.previewLine, 'info');
       }
       // The machinery is heard as soon as play resumes.
+    },
+    event(event, n = 0) {
+      const line = voiceLineForEvent(event, n);
+      if (!engine || !line) return;
+      radioClick(engine, engine.ctx.currentTime, 'info', false);
+      voices.say(engine, line, 'info');
     },
   };
 }

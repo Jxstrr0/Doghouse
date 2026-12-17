@@ -1,0 +1,139 @@
+// The career screen's words (plan v2.1, Career and Ranks; milestone 6): who
+// Sundog is now, how far the next promotion is, what the last well did, and
+// the job board. No page here: src/ui/career.ts draws it. Pure, so it is
+// tested without a page. The rules are src/game/career.ts.
+
+import { t, tDynamic } from '../data/strings';
+import {
+  jobBoard,
+  lockedTemplates,
+  pastBankLine,
+  promotionProgress,
+  wellForOffer,
+  type Career,
+  type CareerChange,
+  type Offer,
+} from '../game/career';
+import { wellName } from '../game/wellname';
+import type { ContractType } from '../sim/plan';
+import { num, type Formatter } from './format';
+import { safetyLine } from './planview';
+
+/** One well on the job board. */
+export interface OfferCard {
+  offer: Offer;
+  /** The operator and lease, as on the sign at the lease road. */
+  title: string;
+  /** Depth to TD and the rig. */
+  facts: string;
+  /** The contracts it can be drilled on. */
+  contracts: string;
+}
+
+export interface CareerView {
+  /** "Relief driller at Sundog Drilling". */
+  title: string;
+  /** How far the next rank is, or that the next rank comes later. */
+  promotion: string;
+  /** Money on hand, or what is owed on the bank line (amber, red past the line). */
+  money: { label: string; value: string; level: 'ok' | 'warn' | 'danger' };
+  reputation: string;
+  safety: string;
+  /** What the last well did to the career, or null before the first one. */
+  change: string | null;
+  /** True when the change was a promotion (the screen makes it stand out). */
+  promoted: boolean;
+  offers: OfferCard[];
+  /** Said when the board is empty. */
+  empty: string | null;
+  /** The wells still out of reach, grouped by what opens them. */
+  locked: string[];
+}
+
+/** The career screen in words, in the player's units. `change` is the last well's, if one was just paid. */
+export function careerView(career: Career, f: Formatter, change: CareerChange | null = null): CareerView {
+  const offers = jobBoard(career).map((offer) => offerCard(career, offer, f));
+  const bankLine = career.money < 0;
+  return {
+    title: t('career.title', { rank: tDynamic(`career.rank.${career.rank}`) }),
+    promotion: promotionLine(career),
+    money: {
+      label: bankLine ? t('career.money.owed') : t('career.money.onHand'),
+      value: f.money(Math.abs(career.money)),
+      level: pastBankLine(career) ? 'danger' : bankLine ? 'warn' : 'ok',
+    },
+    reputation: t('career.reputation', { n: num(career.reputation) }),
+    safety: safetyLine(career) ?? '',
+    change: change ? changeLine(change, f) : null,
+    promoted: change?.promotedTo != null,
+    offers,
+    empty: offers.length === 0 ? t('career.board.empty') : null,
+    locked: lockedLines(career),
+  };
+}
+
+function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
+  const well = wellForOffer(career, offer);
+  return {
+    offer,
+    title: wellName(well),
+    facts: t('career.offer.facts', {
+      td: f.full(f.depth, well.tdFt),
+      rig: tDynamic(`report.rig.${well.rig}`),
+    }),
+    contracts: contractList(offer.contracts),
+  };
+}
+
+/** "Daywork", "Daywork or footage". */
+function contractList(contracts: readonly ContractType[]): string {
+  // "Daywork or footage": only the first name keeps its capital.
+  const names = contracts.map((c, i) => (i === 0 ? tDynamic(`contract.${c}`) : tDynamic(`contract.${c}`).toLowerCase()));
+  if (names.length <= 1) return names[0] ?? '';
+  return t('career.offer.or', { first: names.slice(0, -1).join(', '), last: names[names.length - 1] ?? '' });
+}
+
+/** Wells to go, and any reputation or clean kills still needed, for the next rank. */
+function promotionLine(career: Career): string {
+  const p = promotionProgress(career);
+  if (!p) return t('career.promotion.later');
+  const rank = tDynamic(`career.rank.${p.rank}`);
+  const parts = [t('career.promotion.wells', { have: num(Math.min(p.wells.have, p.wells.need)), need: num(p.wells.need) })];
+  if (p.reputation.need > 0) parts.push(t('career.promotion.reputation', { need: num(p.reputation.need) }));
+  if (p.kicksKilledCleanly.need > 0) parts.push(t('career.promotion.kicks', { need: num(p.kicksKilledCleanly.need) }));
+  return t('career.promotion', { rank, needs: parts.join(', ') });
+}
+
+/** "Last well: +$45,210, reputation +7." plus interest and a promotion. */
+function changeLine(change: CareerChange, f: Formatter): string {
+  const last = change.career.log[change.career.log.length - 1];
+  const profit = last?.profit ?? 0;
+  const parts = [
+    t('career.change', {
+      money: profit < 0 ? f.money(profit) : `+${f.money(profit)}`,
+      reputation: change.reputationChange > 0 ? `+${num(change.reputationChange)}` : num(change.reputationChange),
+    }),
+  ];
+  if (change.interest > 0) parts.push(t('career.change.interest', { money: f.money(change.interest) }));
+  if (change.promotedTo) parts.push(t('career.change.promoted', { rank: tDynamic(`career.rank.${change.promotedTo}`) }));
+  return parts.join(' ');
+}
+
+/** "1 more well opens at reputation 24." Grouped, so a long list reads as a few goals. */
+function lockedLines(career: Career): string[] {
+  const groups = new Map<string, number>();
+  for (const l of lockedTemplates(career)) {
+    const key =
+      l.needs.rig && l.needs.reputation !== undefined
+        ? t('career.locked.both', { rig: tDynamic(`career.rig.${l.needs.rig}`), n: num(l.needs.reputation) })
+        : l.needs.rig
+          ? t('career.locked.rig', { rig: tDynamic(`career.rig.${l.needs.rig}`) })
+          : l.needs.reputation !== undefined
+            ? t('career.locked.reputation', { n: num(l.needs.reputation) })
+            : t('career.locked.bankLine');
+    groups.set(key, (groups.get(key) ?? 0) + 1);
+  }
+  return [...groups].map(([needs, count]) =>
+    t(count === 1 ? 'career.locked.one' : 'career.locked.many', { count: num(count), needs }),
+  );
+}

@@ -19,7 +19,7 @@ import { act, getWell, type Action } from '../sim/tour';
 import { RIGS } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
 import { formatter } from './format';
-import { faderSteps, inputsFrom, WELL_CHOICES, type FaderId, type Session } from '../game/session';
+import { faderSteps, inputsFrom, WELL_CHOICES, type FaderId, type Session, type WellChoice } from '../game/session';
 import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
 import type { TipTarget } from '../game/tips';
 import { tipView } from './tips';
@@ -33,6 +33,9 @@ import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
 import { createAssistControls } from './assists';
 import { createIncidentCard, type IncidentView } from './incident';
+import { createCareerScreen } from './career';
+import { wellName } from '../game/wellname';
+import type { CareerChange, Offer } from '../game/career';
 import { createReport } from './report';
 import { createSaveControls, type BackupState } from './savecode';
 import type { FileResult } from '../game/save/safety';
@@ -78,6 +81,12 @@ export interface ScreenHooks {
   onReloadSave: () => void;
   /** Spud: start the tour on the plan screen's choices. */
   onSpud: (choices: PlanChoices) => void;
+  /** The pause card's Career button, or the career screen's Back (false). */
+  onCareer: (open: boolean) => void;
+  /** Start a career (the career screen's button, before there is one). */
+  onCareerStart: () => void;
+  /** Take a well off the job board. */
+  onTakeOffer: (offer: Offer) => void;
   /** Studio groups for the pause card, after Backups (cloud backup): built with the card's hold button. */
   pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => HTMLElement[];
 }
@@ -105,6 +114,8 @@ export interface Screen {
   showIncident(view: IncidentView, onClose: () => void): void;
   /** Takes the incident card down (a new tour, or a loaded one). */
   hideIncident(): void;
+  /** Shows or hides the career screen; `change` is what the last career well did, if one was just paid. */
+  showCareer(open: boolean, change: CareerChange | null): void;
 }
 
 const FADERS: { id: FaderId; label: StringKey; long: StringKey }[] = [
@@ -362,6 +373,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const assists = createAssistControls(getSession, hooks.onSettings);
   const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
+  // The career screen: Sundog's numbers and the job board (src/ui/career.ts).
+  const careerButton = el('button', { class: 'choice', type: 'button' }, [t('career.button')]);
+  careerButton.addEventListener('click', () => hooks.onCareer(true));
   // Next well: where "Hold to start again" (and Drill another) starts.
   const wellChoices = WELL_CHOICES.map((id) => {
     const button = el('button', { class: 'choice', type: 'button', 'data-well': id }, [tDynamic(`pause.next.${id}`)]);
@@ -401,6 +415,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         saveCode.reminder,
         elsewhere,
         resume,
+        careerButton,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.units') }, [
           el('span', { class: 'choices__label' }, [t('pause.units')]),
           unitsOilfield,
@@ -458,6 +473,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     killTab: cab.tabs.kill,
   };
   const incident = createIncidentCard();
+  const career = createCareerScreen({
+    onStart: () => hooks.onCareerStart(),
+    onTake: (offer) => hooks.onTakeOffer(offer),
+    onClose: () => hooks.onCareer(false),
+  });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
     readouts,
@@ -467,6 +487,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     pauseOverlay,
     report.root,
     incident.root,
+    career.root,
   ]);
 
   let lastRadioId = -1;
@@ -488,6 +509,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       });
     },
     hideIncident: () => incident.hide(),
+    showCareer: (open, change) => career.show(getSession(), open, change),
     setElsewhere(on) {
       elsewhere.hidden = !on;
       resume.hidden = on;
@@ -612,7 +634,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       pauseOverlay.hidden = !paused;
       if (paused) {
         const well = getWell(tour.wellId);
-        setText(pauseWell, t('pause.well', { well: tDynamic(`well.${well.id}`), region: tDynamic(`region.${well.region}`) }));
+        setText(pauseWell, t('pause.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }));
         setText(pauseClock, t('pause.clock', { clock: view.clock, mode: view.mode }));
       }
       setData(root, 'paused', paused ? 'true' : 'false');
@@ -631,6 +653,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         sound.sync(session);
         graphics.sync(session);
         assists.sync(session);
+        // No starting again part-way through a career well (no rewinding, Kelbo, 17 Dec 2026).
+        const tour = session.tour;
+        restart.hidden =
+          session.career !== null &&
+          !session.scene &&
+          !WELL_CHOICES.includes(tour.wellId as WellChoice) &&
+          tour.mode !== 'done' &&
+          tour.mode !== 'lost';
       }
 
       // Once the card is up it stays up, even if the 3D window starts the scene late.

@@ -51,6 +51,38 @@ tips are a later batch, once their words have settled in play.
 Quote (17 Dec 2026, from the connector's free estimates; `eleven_v4`
 prices this account at 0.541 credits a character, tags included): about
 **3,170 credits** at one take, about 6,330 at two. The account had 56,996
-credits left that month, resetting 4 Jan 2027. Status `quoted` in the sheet
-until Kelbo says yes; then the same lines are built as one flow, priced again
-on the flow before anything runs, and generated.
+credits left that month, resetting 4 Jan 2027. Kelbo said yes to one take a line.
+
+## Recorded (17 Dec 2026)
+
+- Generated once from the ElevenLabs flow "Doghouse — Esker Plains voice pack
+  v1": **3,166.5 credits**, the same as the quote, no failures, no retries.
+  Every row in `audio/script.csv` is `generated` with its generation id.
+- **Masters** (128 kbps mp3 as delivered) are kept outside the repo, in the
+  project's files (`doghouse-voice/esker-v1/`), with a takes list.
+- **In the game:** `public/packs/voice-esker/`, re-encoded for a radio: mono,
+  24 kHz, 48 kbps, tags stripped (`ffmpeg -ac 1 -ar 24000 -b:a 48k
+  -map_metadata -1`). 108 files, about 2.35 MB, 381 seconds. Streamed like
+  the rig pack, never at first load; a file is fetched the first time its
+  line plays.
+- **Which line plays:** `src/data/voice/esker.json` maps every sim radio key
+  to its pool of lines, plus game events (COST lamp, contract start, job
+  board, promotion) that have no radio key. `tests/audio/voice.test.ts` fails
+  if a line has no file, script row or credit, if a file isn't used, or if a
+  radio call the sim makes has no voice and isn't on the short not-voiced
+  list (pit tallies, freeze-up and steam steps, crew changes).
+- **Playback** (`src/audio/synth.ts`, `createVoices`): the mic click, then the
+  line through a band-pass, a soft clip and a little static, then the
+  release hiss. One voice on air; a more urgent call cuts in, otherwise one
+  waits its turn and is dropped if it goes stale. The Radio slider sets the
+  level and its preview plays a line. Calls with no voice keep the beeps.
+- **Credits:** one ledger row per file (`voice-001` to `voice-108`), licence
+  ElevenLabs, written into `CREDITS.md`.
+
+## Redoing a line
+
+A redo spends credits, so it needs its own quote and Kelbo's yes first. Keep
+the line id, change the text or tags on the flow's node, quote that one line,
+generate once on a yes, re-encode it as above under the same file name with
+`_t2` added, point `esker.json` and the ledger row at the new file, and keep
+the old file until the new one has shipped.

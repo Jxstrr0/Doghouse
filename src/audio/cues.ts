@@ -14,6 +14,7 @@ import { lamps, LAMPS, type LampId, type LampLevel } from '../sim/alarms';
 import { RIGS } from '../sim/data';
 import { latest, type Urgency } from '../sim/radio';
 import { getWell, type Mode, type TourState } from '../sim/tour';
+import { voiceLineFor, voiceLineForEvent } from './voice';
 
 /** What can be heard of the tour at one moment. */
 export interface SoundSnapshot {
@@ -21,6 +22,8 @@ export interface SoundSnapshot {
   /** The newest radio call's id (0 before the first call). */
   radioId: number;
   radioUrgency: Urgency;
+  /** The recorded crew line for the newest call, if it has one (src/audio/voice.ts). */
+  radioLine: string | null;
   mode: Mode;
 }
 
@@ -28,7 +31,8 @@ export type Cue =
   | { kind: 'lampWarn'; lamp: LampId } // a lamp turned amber
   | { kind: 'lampDanger'; lamp: LampId } // a lamp turned red: the horn
   | { kind: 'allClear' } // the last warning or danger lamp went dark
-  | { kind: 'radio'; urgency: Urgency } // someone keyed the radio
+  | { kind: 'radio'; urgency: Urgency; line: string | null } // someone keyed the radio, and maybe speaks
+  | { kind: 'voice'; line: string } // a recorded line that is not a radio call (the company man on cost)
   | { kind: 'bopClose' } // shut in
   | { kind: 'bopOpen' } // opened up again
   | { kind: 'wellLost' }; // a blowout
@@ -39,6 +43,7 @@ export function snapshot(state: TourState): SoundSnapshot {
     lamps: lamps(state),
     radioId: call?.id ?? 0,
     radioUrgency: call?.urgency ?? 'info',
+    radioLine: call ? voiceLineFor(call) : null,
     mode: state.mode,
   };
 }
@@ -82,7 +87,15 @@ export function cuesBetween(prev: SoundSnapshot | null, next: SoundSnapshot): Cu
   if (wasLit && !nowLit && next.mode !== 'lost' && next.mode !== 'done') cues.push({ kind: 'allClear' });
 
   // A new radio call. A lower id means a new tour started: no click for that.
-  if (next.radioId > prev.radioId) cues.push({ kind: 'radio', urgency: next.radioUrgency });
+  if (next.radioId > prev.radioId) cues.push({ kind: 'radio', urgency: next.radioUrgency, line: next.radioLine });
+
+  // The company man calls when the spend gets near the budget, and again
+  // when it goes over (the COST lamp, amber then red).
+  if (next.mode !== 'lost' && next.lamps.cost !== prev.lamps.cost) {
+    const event = next.lamps.cost === 'danger' ? 'costDanger' : next.lamps.cost === 'warn' && prev.lamps.cost !== 'danger' ? 'costWarn' : null;
+    const line = event ? voiceLineForEvent(event) : null;
+    if (line) cues.push({ kind: 'voice', line });
+  }
   return cues;
 }
 

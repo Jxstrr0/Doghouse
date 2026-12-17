@@ -661,6 +661,31 @@ export const en = {
   'assist.killCoach.about': 'The toolpush checks a kill twice as often and calls smaller drifts.',
   'assist.steadyFast': 'Steady fast mode',
   'assist.steadyFast.about': 'Fast mode turns off at any warning and stays off until you turn it back on.',
+  // The incident report card (milestone 6): src/ui/incident.ts. Never graphic:
+  // the card tells the aftermath, and names the cause the player controlled.
+  'safety.card.title.recordable': 'Recordable incident',
+  'safety.card.title.lostTime': 'Lost-time incident',
+  'safety.card.when': '{hours} h into the tour',
+  'safety.card.whatTitle': 'What happened',
+  'safety.card.whyTitle': 'Why',
+  'safety.card.preventTitle': 'What would have prevented it',
+  'safety.card.what': '{what} during {task}. {after}',
+  'safety.card.after.recordable': 'First aid on the rig; they\u2019re off the floor until the next crew change.',
+  'safety.card.after.lostTime': 'The crew stopped work and the medic drove them to town.',
+  'safety.card.why.fastMode': 'The crew was rushing to keep up with fast mode.',
+  'safety.card.why.ignoredFreezeUp': 'A freeze-up was left alone, so the crew worked on icy steel.',
+  'safety.card.why.tiredCrew': 'It was late in the crew\u2019s shift and they were tired.',
+  'safety.card.why.secondHandKit': 'Second-hand kit on the rig gave way under load.',
+  'safety.card.why.none': 'Nothing you did. Even a careful rig has the odd incident.',
+  'safety.card.prevent.fastMode': 'Ease off fast mode for connections and trips: it doubles the risk on every crew task.',
+  'safety.card.prevent.ignoredFreezeUp': 'Deal with a freeze-up when the crew calls it, or buy the heated floor.',
+  'safety.card.prevent.tiredCrew': 'Late in a shift, keep fast mode off until the fresh crew comes on.',
+  'safety.card.prevent.secondHandKit': 'Buy new kit when you can: second-hand kit raises the risk.',
+  'safety.card.prevent.none': 'A steady pace and the right kit keep the odds low.',
+  'safety.card.cost.recordable': 'Reputation {change} on this well. One hand short until the crew change, so connections are slower.',
+  'safety.card.cost.lostTime': 'Reputation {change} on this well. Work stops until the next crew change, and the count toward your next promotion starts again.',
+  'safety.card.backToWork': 'Back to work',
+  'safety.card.carryOn': 'Carry on',
 } as const;
 
 export type StringKey = keyof typeof en;

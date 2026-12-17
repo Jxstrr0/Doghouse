@@ -17,7 +17,7 @@ import { slowRateGpm } from '../sim/kill';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'kill', 'done', 'blowout'] as const;
+export const SCENES = ['killSheet', 'kill', 'done', 'blowout', 'incident'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -38,6 +38,22 @@ function runUntil(tour: TourState, inputs: () => Inputs, done: () => boolean): v
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
+  if (id === 'incident') {
+    // The incident card over the cab: a few stands down, then the longest
+    // card there is (a lost-time incident), set by hand. Only the card is
+    // shown; the sim's own rolls make the real ones.
+    runUntil(tour, () => DRILL, () => tour.holeDepthFt >= 1600);
+    tour.crew.incidents.push({
+      kind: 'lostTime',
+      task: 'tripStand',
+      cause: 'ignoredFreezeUp',
+      what: 'struckByPipe',
+      atSeconds: Math.round(tour.seconds),
+      tourHour: 7.5,
+      depthFt: Math.round(tour.holeDepthFt),
+    });
+    return { tour, inputs: still };
+  }
   // Drill into the sand, flow check, shut in on the flow, wait for the sheet.
   runUntil(tour, () => DRILL, () => tour.holeDepthFt >= 1812);
   if (id === 'blowout') {

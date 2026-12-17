@@ -1264,6 +1264,37 @@ button {
   color: var(--text-dim);
 }
 
+/* --- Incident report card (src/ui/incident.ts) ------------------------------- */
+.incident__title[data-level='warn'] {
+  color: var(--warn);
+}
+
+.incident__title[data-level='danger'] {
+  color: var(--danger);
+}
+
+.incident__block {
+  display: grid;
+  gap: 4px;
+}
+
+.incident__text {
+  margin: 0;
+}
+
+/* What it costs, set off with the card's accent along its edge. */
+.incident__cost {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--warn);
+  background: var(--cab-2);
+  border-radius: 4px;
+}
+
+.incident__cost[data-level='danger'] {
+  border-left-color: var(--danger);
+}
+
 /* --- End-of-well report (src/ui/report.ts) ----------------------------------- */
 /* The safety line: the words say it; amber or red only backs them up. */
 .report__safety {

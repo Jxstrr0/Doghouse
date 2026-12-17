@@ -31,6 +31,7 @@ import '@fontsource-variable/sofia-sans-condensed/wght.css';
 import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
+import { incidentView } from './ui/incident';
 import {
   ACTIVE_SLOT_KEY,
   activeSlot,
@@ -318,10 +319,25 @@ async function boot(): Promise<void> {
     },
   };
   let screen = createScreen(() => session, hooks);
+  // The incident card (milestone 6) stops the clock while it shows. Only
+  // incidents that happen while playing get a card, not ones in a loaded save.
+  let incidentOpen = false;
+  let incidentsSeen = session.tour.crew.incidents.length;
+  // ?scene=incident: the card for the scene's incident, for the layout check.
+  const sceneIncident = session.scene === 'incident' ? session.tour.crew.incidents.at(-1) : undefined;
+  const sceneCard = sceneIncident ? incidentView(sceneIncident) : null;
+  if (sceneCard) {
+    incidentOpen = true;
+    screen.showIncident(sceneCard, () => {
+      incidentOpen = false;
+    });
+  }
   let stage: Stage | null = null;
   const cabOf = (): HTMLElement => screen.root.querySelector('.cab') as HTMLElement;
   function mount(): void {
     screen = createScreen(() => session, hooks);
+    incidentOpen = false;
+    incidentsSeen = session.tour.crew.incidents.length;
     screen.setElsewhere(elsewhere);
     app.replaceChildren(screen.root);
     stage?.attach(cabOf());
@@ -376,8 +392,24 @@ async function boot(): Promise<void> {
     last = now;
     // The guide card stops the clock while it shows.
     // The clock stands still on the plan screen too, until spud.
-    if (!paused && !session.planning && !session.guide?.showing) {
+    if (!paused && !session.planning && !session.guide?.showing && !incidentOpen) {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      // Someone hurt: the card says what happened and why, and the clock
+      // waits until the player carries on. The worst new incident gets it.
+      const incidents = session.tour.crew.incidents;
+      if (incidents.length > incidentsSeen) {
+        const fresh = incidents.slice(incidentsSeen);
+        incidentsSeen = incidents.length;
+        const worst = fresh.find((i) => i.kind === 'lostTime') ?? fresh.find((i) => i.kind === 'recordable');
+        const view = worst && !session.scene ? incidentView(worst) : null;
+        if (view) {
+          incidentOpen = true;
+          saveSession(session);
+          screen.showIncident(view, () => {
+            incidentOpen = false;
+          });
+        }
+      }
       // Steady fast mode (an assist): a warning sign turns fast mode off,
       // and it stays off until the player turns it on again.
       if (steadyFastDrops(session.tour, session.settings.speed)) session.settings.speed = 'normal';

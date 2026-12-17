@@ -4,7 +4,8 @@
 // Next well). Main reads the slots (they're in IndexedDB, so it's async) and
 // calls show() with what it found.
 
-import { t, tDynamic } from '../data/strings';
+import { t } from '../data/strings';
+import { wellName } from '../game/wellname';
 import { SLOT_NUMBERS, type SlotNo, type SlotRecord } from '../game/save/slots';
 import { el, setAttr, setText } from './dom';
 import { formatter, type Units } from './format';
@@ -55,7 +56,7 @@ export function createSlotControls(onPick: (slot: SlotNo) => void): SlotControls
           const { tour } = record.save;
           const depth = `${fmt.depth.value(tour.holeDepthFt)} ${fmt.depth.unit}`;
           const where = t(tour.mode === 'done' ? 'slots.done' : 'slots.summary', {
-            well: tDynamic(`well.${tour.wellId}`),
+            well: wellName(record.save.well),
             depth,
           });
           text = `${where} · ${slot === active ? t('slots.playing') : agoText(now - record.savedAt)}`;

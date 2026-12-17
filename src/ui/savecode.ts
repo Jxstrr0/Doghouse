@@ -12,7 +12,9 @@
 // Codes and files are read here on the phone and never sent anywhere: a
 // player's save code is their own data (CLAUDE.md).
 
-import { t, tDynamic } from '../data/strings';
+import { t } from '../data/strings';
+import { wellName } from '../game/wellname';
+import { getWell } from '../sim/tour';
 import { decodeSaveCode, encodeSaveCode, SaveCodeError } from '../game/save/code';
 import type { SaveData } from '../game/save/migrations';
 import { backupAgeText, markBackedUp, readBackupFile, readBackupText, type FileResult } from '../game/save/safety';
@@ -202,7 +204,7 @@ export function createSaveControls(
           .map(({ slot, save }) =>
             t('backup.fileSlot', {
               n: slot,
-              well: tDynamic(`well.${save.tour.wellId}`),
+              well: wellName(save.well),
               depth: `${fmt.depth.value(save.tour.holeDepthFt)} ${fmt.depth.unit}`,
             }),
           )
@@ -238,7 +240,7 @@ export function createSaveControls(
     loaded(session) {
       const fmt = formatter(session.settings.units);
       const depth = `${fmt.depth.value(session.tour.holeDepthFt)} ${fmt.depth.unit}`;
-      say(t('pause.saveLoaded', { well: tDynamic(`well.${session.tour.wellId}`), depth }), 'ok');
+      say(t('pause.saveLoaded', { well: wellName(getWell(session.tour.wellId)), depth }), 'ok');
     },
   };
 }

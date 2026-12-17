@@ -1,10 +1,10 @@
-// The game's sound, made live with Web Audio: no sound files, nothing to
-// download, nothing to credit (plan v2: free synth sound in milestone 2, the
-// way Late Checkout does it). Recorded machinery and voices replace layers of
-// this at milestone 7.
+// The game's sound, made live with Web Audio (plan v2: free synth sound in
+// milestone 2, the way Late Checkout does it), plus the crew's recorded
+// voices on the radio (milestone 7). Recorded machinery replaces layers of
+// the hum later.
 //
 //   alarms     the danger horn, amber lamp chimes, the all-clear note
-//   radio      the click and static of someone keying the radio
+//   radio      the click and static of someone keying the radio, and the crew's voices
 //   machinery  the diesel, the mud pump's chuff, the rotary whine, the choke
 //
 // Each group has its own volume slider on the pause card. The cues come from
@@ -16,7 +16,9 @@
 
 import t from '../data/tuning/audio.json';
 import type { TourState } from '../sim/tour';
+import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, snapshot, type Cue, type SoundSnapshot } from './cues';
+import { VOICE_PACK, voiceFile } from './voice';
 
 export type Bus = 'alarms' | 'radio' | 'machinery';
 
@@ -67,6 +69,7 @@ export function createSound(): Sound {
   let lastHornAt = -Infinity;
   let lastRadioAt = -Infinity;
   let lastHumAt = -Infinity;
+  const voices = createVoices();
 
   // The first touch or key press lets the browser start sound; later ones
   // wake it up again if the phone put it to sleep.
@@ -98,9 +101,15 @@ export function createSound(): Sound {
         chime(e, now, t.chime.clearHz, t.chime.clearLevel);
         break;
       case 'radio':
-        if (now - lastRadioAt < t.radio.minGapSeconds) break;
-        lastRadioAt = now;
-        radioClick(e, now, cue.urgency);
+        if (now - lastRadioAt >= t.radio.minGapSeconds) {
+          lastRadioAt = now;
+          // A call with a recorded voice needs no beeps: the voice carries it.
+          radioClick(e, now, cue.urgency, cue.line === null);
+        }
+        if (cue.line) voices.say(e, cue.line, cue.urgency);
+        break;
+      case 'voice':
+        voices.say(e, cue.line, 'info');
         break;
       case 'bopClose':
         thump(e, now);
@@ -121,6 +130,7 @@ export function createSound(): Sound {
       if (paused) {
         // Nothing sounds under the pause cover, and the hum fades out. The
         // snapshot isn't kept, so whatever changed shows up on resume.
+        if (engine) voices.hush(engine);
         if (engine && engine.ctx.currentTime - lastHumAt >= 0.1) {
           lastHumAt = engine.ctx.currentTime;
           setHum(engine, null, 0);
@@ -149,6 +159,7 @@ export function createSound(): Sound {
     reset() {
       prev = null;
       lastHornAt = -Infinity;
+      if (engine) voices.hush(engine);
     },
     preview(bus, volumes) {
       wake();
@@ -156,7 +167,11 @@ export function createSound(): Sound {
       setVolumes(engine, volumes);
       const now = engine.ctx.currentTime;
       if (bus === 'alarms') chime(engine, now, t.chime.warnHz, t.chime.level);
-      else if (bus === 'radio') radioClick(engine, now, 'info');
+      else if (bus === 'radio') {
+        // The click, then a short line, so the slider sets the voices' level too.
+        radioClick(engine, now, 'info', false);
+        voices.say(engine, t.voice.previewLine, 'info');
+      }
       // The machinery is heard as soon as play resumes.
     },
   };
@@ -355,14 +370,14 @@ function chime(e: Engine, at: number, notes: number[], level: number): void {
   notes.forEach((hz, i) => tone(e, 'alarms', 'sine', hz, at + i * t.chime.noteSeconds, t.chime.noteSeconds * 1.6, level));
 }
 
-/** Keying the radio: a click, a burst of static, and beeps for warning or danger calls. */
-function radioClick(e: Engine, at: number, urgency: 'info' | 'warn' | 'danger'): void {
+/** Keying the radio: a click, a burst of static, and beeps for warning or danger calls that have no voice. */
+function radioClick(e: Engine, at: number, urgency: Urgency, beep: boolean): void {
   const r = t.radio;
   // The click: a few milliseconds of full noise.
   hiss(e, at, 'radio', 0.004, r.clickLevel, 'highpass', 400);
   // Static through the radio's narrow band.
   hiss(e, at + 0.005, 'radio', r.staticSeconds, r.staticLevel, 'bandpass', r.bandHz, r.bandQ);
-  if (urgency === 'info') return;
+  if (urgency === 'info' || !beep) return;
   const beeps = urgency === 'danger' ? 3 : 2;
   const hz = urgency === 'danger' ? r.dangerBeepHz : r.warnBeepHz;
   for (let i = 0; i < beeps; i++) {
@@ -407,4 +422,171 @@ function thump(e: Engine, at: number): void {
   osc.stop(at + b.thumpSeconds + 0.05);
   window.setTimeout(() => g.disconnect(), (b.thumpSeconds + 0.3) * 1000);
   hiss(e, at, 'alarms', 0.12, b.thumpLevel * 0.5, 'lowpass', 300);
+}
+
+// ------------------------------------------------------------- the voices
+
+const RANK: Record<Urgency, number> = { info: 0, warn: 1, danger: 2 };
+
+interface Voices {
+  /** Says a recorded line over the radio (loading it the first time). */
+  say(e: Engine, line: string, urgency: Urgency): void;
+  /** Stops the voice on air and forgets the one waiting (pause, new tour). */
+  hush(e: Engine): void;
+}
+
+/**
+ * The crew's recorded lines. Each file is fetched the first time its line is
+ * said and kept decoded after that; none of them load with the page (they're
+ * in the voice pack, not the first load). One voice is on air at a time: a
+ * more urgent call cuts in, anything else waits for the one before it, and a
+ * line that has waited too long is dropped, since the strip already shows it.
+ * If a file can't load (offline, say), the call just stays text and a click.
+ */
+function createVoices(): Voices {
+  const loaded = new Map<string, Promise<AudioBuffer | null>>();
+  let onAir: { stop: (at: number) => void; urgency: Urgency; endsAt: number } | null = null;
+  let waiting: { line: string; urgency: Urgency; since: number } | null = null;
+  /** Counts lines asked for, so a slow load can tell it was overtaken. */
+  let asked = 0;
+
+  function load(e: Engine, line: string): Promise<AudioBuffer | null> {
+    let p = loaded.get(line);
+    if (!p) {
+      const file = voiceFile(line);
+      p = file
+        ? fetch(`${VOICE_PACK}${file}`)
+            .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+            .then((bytes) => e.ctx.decodeAudioData(bytes))
+            .catch(() => {
+              loaded.delete(line); // try again next time it's said
+              return null;
+            })
+        : Promise.resolve(null);
+      loaded.set(line, p);
+    }
+    return p;
+  }
+
+  function start(e: Engine, line: string, urgency: Urgency): void {
+    const ticket = ++asked;
+    const askedAt = e.ctx.currentTime;
+    void load(e, line).then((buffer) => {
+      // Overtaken by a newer line, too late to be worth saying, or nothing to say.
+      if (!buffer || ticket !== asked || e.ctx.currentTime - askedAt > t.voice.staleSeconds) return;
+      const v = t.voice;
+      const at = Math.max(e.ctx.currentTime, askedAt + v.delaySeconds);
+      onAir?.stop(at);
+      onAir = { ...playThroughRadio(e, buffer, at), urgency };
+    });
+  }
+
+  return {
+    say(e, line, urgency) {
+      const now = e.ctx.currentTime;
+      const busy = onAir !== null && onAir.endsAt > now;
+      if (!busy || RANK[urgency] > RANK[onAir!.urgency]) {
+        waiting = null;
+        start(e, line, urgency);
+        return;
+      }
+      // Wait for the voice on air to finish; a newer waiting line replaces an older one.
+      waiting = { line, urgency, since: now };
+      const next = waiting;
+      window.setTimeout(
+        () => {
+          if (waiting !== next) return;
+          waiting = null;
+          if (e.ctx.currentTime - next.since <= t.voice.staleSeconds) start(e, next.line, next.urgency);
+        },
+        (onAir!.endsAt - now + 0.15) * 1000,
+      );
+    },
+    hush(e) {
+      waiting = null;
+      asked++;
+      onAir?.stop(e.ctx.currentTime);
+      onAir = null;
+    },
+  };
+}
+
+/**
+ * Plays a recorded line as if over a handheld: band-limited, a little
+ * driven, a faint static bed under it, and a burst of static when the mic is
+ * let go. Returns when it ends and how to cut it short.
+ */
+function playThroughRadio(e: Engine, buffer: AudioBuffer, at: number): { stop: (at: number) => void; endsAt: number } {
+  const v = t.voice;
+  const ctx = e.ctx;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const low = ctx.createBiquadFilter();
+  low.type = 'highpass';
+  low.frequency.value = v.lowHz;
+  const high = ctx.createBiquadFilter();
+  high.type = 'lowpass';
+  high.frequency.value = v.highHz;
+  // Soft clipping: a cheap radio's small speaker pushed a little hard.
+  const drive = ctx.createWaveShaper();
+  drive.curve = softClip(v.drive);
+  const level = ctx.createGain();
+  level.gain.value = v.level;
+  src.connect(low).connect(high).connect(drive).connect(level).connect(e.buses.radio);
+
+  const seconds = buffer.duration;
+  // Static under the voice while the mic is keyed.
+  const bed = ctx.createBufferSource();
+  bed.buffer = e.noise;
+  bed.loop = true;
+  const bedFilter = ctx.createBiquadFilter();
+  bedFilter.type = 'bandpass';
+  bedFilter.frequency.value = t.radio.bandHz;
+  bedFilter.Q.value = t.radio.bandQ;
+  const bedGain = ctx.createGain();
+  bedGain.gain.setValueAtTime(0, at);
+  bedGain.gain.linearRampToValueAtTime(v.staticLevel, at + 0.02);
+  bedGain.gain.setValueAtTime(v.staticLevel, at + seconds);
+  bedGain.gain.linearRampToValueAtTime(0, at + seconds + 0.03);
+  bed.connect(bedFilter).connect(bedGain).connect(e.buses.radio);
+
+  src.start(at);
+  bed.start(at, Math.random());
+  bed.stop(at + seconds + 0.05);
+
+  let cut = false;
+  src.onended = (): void => {
+    // Letting go of the mic: a short burst of static (not when cut off).
+    if (!cut) hiss(e, ctx.currentTime, 'radio', v.tailSeconds, v.tailLevel, 'bandpass', t.radio.bandHz, t.radio.bandQ);
+    window.setTimeout(() => {
+      for (const node of [src, low, high, drive, level, bed, bedFilter, bedGain]) node.disconnect();
+    }, 200);
+  };
+  return {
+    endsAt: at + seconds + v.tailSeconds,
+    stop(when) {
+      cut = true;
+      // A quick fade, so cutting in doesn't click.
+      level.gain.setTargetAtTime(0, when, 0.01);
+      bedGain.gain.setTargetAtTime(0, when, 0.01);
+      try {
+        src.stop(when + 0.06);
+        bed.stop(when + 0.06);
+      } catch {
+        // already stopped
+      }
+    },
+  };
+}
+
+/** A gentle tanh curve for the radio's drive (amount 1 is nearly clean). */
+function softClip(amount: number): Float32Array<ArrayBuffer> {
+  const n = 1024;
+  const curve = new Float32Array(new ArrayBuffer(n * 4));
+  const norm = Math.tanh(amount);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(amount * x) / norm;
+  }
+  return curve;
 }

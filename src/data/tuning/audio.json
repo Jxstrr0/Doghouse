@@ -29,7 +29,7 @@
     "clearLevel": 0.2
   },
   "radio": {
-    "about": "Keying the radio: a click and a burst of band-passed static, the band a handheld radio passes. Warning and danger calls add short beeps, standing in for voices until they arrive. Clicks closer than minGapSeconds merge into one.",
+    "about": "Keying the radio: a click and a burst of band-passed static, the band a handheld radio passes. A warning or danger call with no recorded voice adds short beeps instead. Clicks closer than minGapSeconds merge into one.",
     "bandHz": 1800,
     "bandQ": 1.2,
     "staticSeconds": 0.09,
@@ -40,6 +40,19 @@
     "beepSeconds": 0.07,
     "beepLevel": 0.22,
     "minGapSeconds": 0.25
+  },
+  "voice": {
+    "about": "Recorded crew lines (src/data/voice/esker.json) heard through the radio: the voice starts just after the click, through the narrow band a handheld passes (lowHz to highHz) with a little drive, over a faint bed of static, and ends with a short burst of static as the mic is let go. One voice at a time: a more urgent call cuts in, anything else waits its turn, and a line still waiting after staleSeconds is dropped (the strip already shows it). The radio slider sets the level.",
+    "lowHz": 320,
+    "highHz": 3200,
+    "drive": 2.2,
+    "level": 0.9,
+    "delaySeconds": 0.08,
+    "staticLevel": 0.035,
+    "tailSeconds": 0.1,
+    "tailLevel": 0.18,
+    "staleSeconds": 4,
+    "previewLine": "DOG-PUSH-0015"
   },
   "bop": {
     "about": "Shutting in: the BOP rams close with a heavy thump (a falling low note and a dull knock). Opening up: a soft hiss as the pressure bleeds off.",

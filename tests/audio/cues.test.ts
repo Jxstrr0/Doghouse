@@ -12,7 +12,7 @@ import { act, createTour, step, type Inputs } from '../../src/sim/tour';
 /** A quiet moment: every lamp dark, call 1 on the radio, drilling. */
 function quiet(): SoundSnapshot {
   const lamps = Object.fromEntries(LAMPS.map((id) => [id, 'off'])) as Record<LampId, LampLevel>;
-  return { lamps, radioId: 1, radioUrgency: 'info', mode: 'drilling' };
+  return { lamps, radioId: 1, radioUrgency: 'info', radioLine: null, mode: 'drilling' };
 }
 
 function withLamps(base: SoundSnapshot, set: Partial<Record<LampId, LampLevel>>): SoundSnapshot {
@@ -59,7 +59,7 @@ describe('sound cues', () => {
 
   it('key the radio for each new call, with its urgency, but not when a new tour restarts the count', () => {
     const a = quiet();
-    expect(cuesBetween(a, { ...a, radioId: 2, radioUrgency: 'danger' })).toEqual([{ kind: 'radio', urgency: 'danger' }]);
+    expect(cuesBetween(a, { ...a, radioId: 2, radioUrgency: 'danger' })).toEqual([{ kind: 'radio', urgency: 'danger', line: null }]);
     expect(cuesBetween({ ...a, radioId: 9 }, { ...a, radioId: 1 })).toEqual([]);
   });
 

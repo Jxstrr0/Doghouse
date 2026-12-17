@@ -1,0 +1,94 @@
+# Deploy: puts the game live on GitHub Pages at https://doghouse.longlight.games/
+#
+# Runs on every push to main (so merging a PR is the deploy), or by hand from
+# the Actions tab ("Run workflow"). Each run:
+#   1. runs the same steps as the PR check (type check, tests, build, size
+#      budget) and STOPS if any fails, so the live game keeps the last
+#      version that worked,
+#   2. publishes the built game (the dist folder) to Pages. If GitHub's
+#      publish step hiccups, it waits 30 seconds and tries once more before
+#      giving up.
+#
+# For this to work, Settings > Pages > Source must be "GitHub Actions", and the
+# custom domain there is doghouse.longlight.games (no CNAME file is needed for
+# an Actions deploy). The DNS line lives in Jxstrr0/longlight-assets.
+# Free: GitHub Pages and Actions cost nothing on a public repo.
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deploys at once, and never cancel one halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # The same four steps as `npm run check` and the PR check.
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: First-load size
+        run: npm run size
+
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+
+  deploy:
+    name: Publish to Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job may publish, and only it gets the Pages permissions.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+    steps:
+      # First try. A failure here doesn't stop the run: the two steps below
+      # wait and try once more. Only a second failure turns the run red.
+      - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Publish failed, waiting 30 seconds to try again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

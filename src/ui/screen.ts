@@ -29,6 +29,7 @@ import { cabView, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
+import { createReport } from './report';
 import { createSaveControls, type BackupState } from './savecode';
 import type { FileResult } from '../game/save/safety';
 import { createSlotControls } from './slots';
@@ -401,28 +402,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       ]),
     ],
   );
-  const doneList = el('dl', { class: 'summary' });
-  const doneTitle = el('h2', { id: 'done-title', class: 'overlay__title' }, [t('done.title')]);
-  const doneNote = el('p', { class: 'overlay__note', hidden: true });
-  // One line per kick: size, method, casing peak against MAASP, the grade.
-  const doneKicksTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('done.kicks')]);
-  const doneKicks = el('ul', { class: 'overlay__kicks', hidden: true });
-  const again = el('button', { class: 'big-button', type: 'button' }, [t('done.again')]);
-  again.addEventListener('click', () => hooks.onRestart());
-  const doneOverlay = el(
-    'div',
-    { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-title', hidden: true },
-    [
-      el('div', { class: 'overlay__card' }, [
-        doneTitle,
-        doneNote,
-        doneList,
-        doneKicksTitle,
-        doneKicks,
-        again,
-      ]),
-    ],
-  );
+  // The end-of-well report covers the cab once the well is handed over or lost.
+  const report = createReport({ onAgain: () => hooks.onRestart() });
 
   // The kill sheet opens over the top of the panel, under the cab window.
   const panel = el('div', { class: 'panel' }, [cab.sheet, lampRow, guideBox, radioBox, gaugesBox, faderRow, actionBar]);
@@ -441,7 +422,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     cab.root,
     panel,
     pauseOverlay,
-    doneOverlay,
+    report.root,
   ]);
 
   let lastRadioId = -1;
@@ -581,19 +562,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
       // Once the card is up it stays up, even if the 3D window starts the scene late.
       const done = holdDone && !doneShown ? null : view.done;
-      doneOverlay.hidden = !done;
-      if (done && !doneShown) {
-        setText(doneTitle, done.title);
-        doneNote.hidden = !done.note;
-        setText(doneNote, done.note ?? '');
-        doneList.replaceChildren(
-          ...done.rows.flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]),
-        );
-        doneKicksTitle.hidden = done.kicks.length === 0;
-        doneKicks.hidden = done.kicks.length === 0;
-        doneKicks.replaceChildren(...done.kicks.map((line) => el('li', {}, [line])));
-        again.focus();
-      }
+      report.root.hidden = !done;
+      if (done && !doneShown) report.show(done);
       doneShown = !!done;
     },
   };

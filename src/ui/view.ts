@@ -7,11 +7,12 @@ import alarmTuning from '../data/tuning/alarms.json';
 import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
 import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
-import { NO_MARGIN, budgetLeft, gasUnits, getWell, holePct, kickReport, spent, type TourState } from '../sim/tour';
-import { kickGrade, type KickRecord } from '../sim/kill';
+import { NO_MARGIN, budgetLeft, gasUnits, getWell, holePct, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
+import { buildReport } from '../game/report';
+import { reportView, type ReportView } from './report';
 
 export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit'] as const;
 
@@ -79,8 +80,8 @@ export interface CabView {
   helper: string;
   faders: Record<'wob' | 'rotary' | 'pumps' | 'mud' | 'choke', FaderView>;
   actions: Record<'flowCheck' | 'shutIn' | 'casing' | 'bitTrip', ActionView>;
-  /** The end-of-well card: handed over, or lost in a blowout, with a line per kick. */
-  done: null | { title: string; note: string | null; rows: [string, string][]; kicks: string[] };
+  /** The end-of-well report: handed over, or lost in a blowout (src/ui/report.ts). */
+  done: ReportView | null;
   /** Labels for the Hole view, in the player's units. */
   hole: { bit: string; ecd: string; shoe: string; casingPoint: string | null; pore: string; frac: string };
 }
@@ -192,7 +193,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     helper: helperLine(state, f, gauges, selected, pore, frac),
     faders: faderViews(state, f, faders),
     actions: actionViews(state, well.tdFt),
-    done: state.mode === 'done' || state.mode === 'lost' ? doneRows(state, f) : null,
+    done: state.mode === 'done' || state.mode === 'lost' ? reportView(buildReport(state), f) : null,
     hole: holeLabels(state, f),
   };
 }
@@ -393,26 +394,6 @@ function killSheetView(state: TourState, f: Formatter): KillSheetView {
   };
 }
 
-/** One kick in words for the report: size, method, casing against MAASP, how it ended, grade. */
-export function kickLine(kick: KickRecord, n: number, f: Formatter): string {
-  const ending =
-    kick.deadAt !== null
-      ? t('done.kick.dead', { hours: num((kick.deadAt - kick.shutInAt) / 3600, 1) })
-      : kick.openedLive
-        ? t('done.kick.openedLive')
-        : t('done.kick.notKilled');
-  const method = kick.method === null ? t('kill.method.none') : t(kick.method === 'waitWeight' ? 'kill.method.waitWeight' : 'kill.method.drillers');
-  return t('done.kick', {
-    n: num(n),
-    size: f.full(f.volume, kick.sizeBbl),
-    method,
-    casing: f.full(f.pressure, kick.maxCasingPsi),
-    maasp: f.full(f.pressure, kick.maaspPsi),
-    ending,
-    grade: tDynamic(`kill.grade.${kickGrade(kick)}`),
-  });
-}
-
 /**
  * How the hole pressure sits in the forecast window: the gauge colour and the
  * helper's verdict. Read against the forecast, as the player would; the
@@ -463,25 +444,6 @@ function actionViews(state: TourState, tdFt: number): CabView['actions'] {
       hold: false,
     },
     bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td' || m === 'casingPoint', hold: true },
-  };
-}
-
-function doneRows(state: TourState, f: Formatter): NonNullable<CabView['done']> {
-  const well = getWell(state.wellId);
-  const lost = state.lost;
-  return {
-    title: lost ? t('done.lostTitle') : t('done.title'),
-    note: lost ? tDynamic(`done.lost.${lost.reason}`) : null,
-    rows: [
-      [t('done.time'), t('done.hours', { hours: num(state.seconds / 3600, 1) })],
-      [t('done.spent'), f.money(spent(state))],
-      [t('done.left'), f.money(well.budget - spent(state))],
-      [t('done.maxGain'), f.full(f.volume, state.stats.maxGainBbl)],
-      [t('done.maxCasing'), f.full(f.pressure, state.stats.maxCasingPsi)],
-      [t('done.shutIns'), num(state.stats.shutIns)],
-      [t('done.bits'), num(state.bit.count)],
-    ],
-    kicks: kickReport(state).map((r, i) => kickLine(r.kick, i + 1, f)),
   };
 }
 

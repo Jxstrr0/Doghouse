@@ -1,0 +1,144 @@
+// Adapted from Lombard src/game/save/migrations.ts (17 Dec 2026)
+//
+// What a save holds, and how older saves are brought up to date.
+//
+// A save is one tour: the sim's whole state, the fader positions, the guided
+// tour's progress and the well itself. Storing the well (not only its id and
+// seed) means a later change to a well file, or to the well generator, never
+// changes a well in progress (plan v2, "Saves").
+//
+// RULE: every change to the shape of TourState (or WellSpec) bumps
+// TOUR_STATE_VERSION in src/sim/tour.ts, adds a step to MIGRATIONS below,
+// and adds a frozen fixture for the new version in tests/fixtures/saves/.
+// Saves and save codes from every version since FIRST_KEPT_VERSION must keep
+// loading. Steps work on plain data (`Raw`), never on TourState, because the
+// old shape no longer exists in the code.
+
+import { getWell, TOUR_STATE_VERSION, type TourState } from '../../sim/tour';
+import type { WellSpec } from '../../sim/data';
+import type { GuideState } from '../guide';
+
+/** The save version is the tour state's version. */
+export const CURRENT_VERSION = TOUR_STATE_VERSION;
+
+/**
+ * The oldest version still loaded: the 0.2.0.0 release, the first with saves
+ * meant to last. Tours from 0.1.x were test builds and started over then.
+ */
+export const FIRST_KEPT_VERSION = 5;
+
+/** Fader positions, 0 (bottom) to 1 (top). */
+export interface SavedFaders {
+  wob: number;
+  rotary: number;
+  pumps: number;
+  mud: number;
+  choke: number;
+}
+
+export interface SaveData {
+  version: number;
+  tour: TourState;
+  faders: SavedFaders;
+  guide: GuideState | null;
+  well: WellSpec;
+}
+
+/** Thrown for anything that isn't a loadable save. `kind` tells the screen why. */
+export class SaveFormatError extends Error {
+  readonly kind: 'invalid' | 'future';
+  constructor(message: string, kind: 'invalid' | 'future' = 'invalid') {
+    super(message);
+    this.name = 'SaveFormatError';
+    this.kind = kind;
+  }
+}
+
+export type Raw = Record<string, unknown>;
+
+export interface Migration {
+  from: number;
+  to: number;
+  up(raw: Raw): Raw;
+}
+
+const isRecord = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** One step per version change, in order. None yet: version 5 is the first kept. */
+export const MIGRATIONS: readonly Migration[] = [];
+
+/**
+ * The tour as 0.2.0.0 kept it in localStorage (`doghouse.tour.v1`):
+ * { tour, faders, guide? }, with no version of its own and no well. The well
+ * is taken from the well file it was started on.
+ */
+export function fromLocalRecord(raw: unknown): Raw {
+  if (!isRecord(raw) || !isRecord(raw.tour)) throw new SaveFormatError('not a tour record');
+  const wellId = raw.tour.wellId;
+  if (typeof wellId !== 'string') throw new SaveFormatError('no well');
+  let well: WellSpec;
+  try {
+    well = getWell(wellId);
+  } catch {
+    throw new SaveFormatError(`unknown well ${wellId}`);
+  }
+  return { version: raw.tour.version, tour: raw.tour, faders: raw.faders, guide: raw.guide ?? null, well };
+}
+
+/** Brings any kept save up to the current version and checks its shape. Throws SaveFormatError. */
+export function migrate(input: unknown): SaveData {
+  if (!isRecord(input)) throw new SaveFormatError('not an object');
+  let raw: Raw = input;
+  const stated = raw.version;
+  if (!isNumber(stated) || !Number.isInteger(stated)) throw new SaveFormatError('no version');
+  let version: number = stated;
+  if (version > CURRENT_VERSION) throw new SaveFormatError(`version ${version} is newer than this game`, 'future');
+  if (version < FIRST_KEPT_VERSION) throw new SaveFormatError(`version ${version} is too old`);
+  while (version < CURRENT_VERSION) {
+    const step = MIGRATIONS.find((m) => m.from === version);
+    if (!step) throw new SaveFormatError(`no migration from version ${version}`);
+    raw = { ...step.up(raw), version: step.to };
+    version = step.to;
+  }
+  return check(raw);
+}
+
+/**
+ * The shape checks a save must pass before the sim gets it. Not every field:
+ * enough that a bent or hand-edited save is refused rather than crashing the
+ * game a minute later.
+ */
+function check(raw: Raw): SaveData {
+  const { tour, faders, guide, well } = raw;
+  if (!isRecord(tour) || tour.version !== CURRENT_VERSION) throw new SaveFormatError('tour version');
+  if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string' || typeof tour.mode !== 'string') {
+    throw new SaveFormatError('tour basics');
+  }
+  for (const key of ['seconds', 'holeDepthFt'] as const) {
+    if (!isNumber(tour[key]) || (tour[key] as number) < 0) throw new SaveFormatError(`tour ${key}`);
+  }
+  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe'] as const) {
+    if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
+  }
+  if (!isRecord(well) || well.id !== tour.wellId || !Array.isArray(well.layers) || well.layers.length === 0) {
+    throw new SaveFormatError('well');
+  }
+  if (!isRecord(faders)) throw new SaveFormatError('faders');
+  const kept: SavedFaders = { wob: 0, rotary: 0, pumps: 0, mud: 0, choke: 0 };
+  for (const key of Object.keys(kept) as (keyof SavedFaders)[]) {
+    const v = faders[key];
+    if (!isNumber(v)) throw new SaveFormatError(`fader ${key}`);
+    kept[key] = Math.min(1, Math.max(0, v));
+  }
+  if (guide !== null && guide !== undefined) {
+    if (!isRecord(guide) || !Array.isArray(guide.seen)) throw new SaveFormatError('guide');
+  }
+  return {
+    version: CURRENT_VERSION,
+    tour: tour as unknown as TourState,
+    faders: kept,
+    guide: (guide ?? null) as GuideState | null,
+    well: well as unknown as WellSpec,
+  };
+}

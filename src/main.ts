@@ -19,7 +19,8 @@
 import '@fontsource-variable/sofia-sans-condensed/wght.css';
 import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance } from './sim/clock';
-import { inputsFrom, loadSession, loadSettings, newTour, saveSession, type Session } from './game/session';
+import { inputsFrom, loadSession, loadSettings, newTour, saveSession, sessionFromSave, type Session } from './game/session';
+import type { SaveData } from './game/save/migrations';
 import { sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { dueGuide, showGuide } from './game/guide';
@@ -108,6 +109,18 @@ function boot(): void {
       if (!session.guide?.showing) return;
       session.guide.showing = null;
       saveSession(session);
+    },
+    onLoadSave(save: SaveData): void {
+      // A loaded code replaces the tour, like starting a new one, but stays
+      // paused so the player can look before carrying on. A test scene stays
+      // a scene, so it still never writes the player's save.
+      session = { ...sessionFromSave(save, session.settings), ...(session.scene ? { scene: session.scene } : {}) };
+      sound.reset();
+      paused = true;
+      finishNoted = session.tour.mode === 'done';
+      saveSession(session);
+      mount();
+      screen.saveLoaded(session);
     },
   };
   let screen = createScreen(() => session, hooks);

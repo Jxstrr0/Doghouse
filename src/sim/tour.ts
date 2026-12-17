@@ -26,7 +26,7 @@ import wellTuning from '../data/tuning/well.json';
 import {
   REGIONS,
   RIGS,
-  WELLS,
+  wellById,
   layerAt,
   toPressureLayer,
   type BitType,
@@ -722,7 +722,7 @@ export function dragPct(state: TourState): number {
 }
 
 export function getWell(id: string): WellSpec {
-  const well = WELLS[id];
+  const well = wellById(id);
   if (!well) throw new Error(`Unknown well ${id}`);
   return well;
 }

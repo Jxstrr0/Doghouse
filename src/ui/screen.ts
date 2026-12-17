@@ -29,6 +29,8 @@ import { cabView, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
+import { createSaveControls } from './savecode';
+import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
 
 export interface ScreenHooks {
@@ -42,11 +44,15 @@ export interface ScreenHooks {
   onSoundPreview: (bus: Bus) => void;
   /** The guided tour's card was answered (Carry on, or the control it pointed at). */
   onGuideDone: () => void;
+  /** A pasted save code was loaded: replace the tour with it. */
+  onLoadSave: (save: SaveData) => void;
 }
 
 export interface Screen {
   root: HTMLElement;
   render(session: Session, paused: boolean): void;
+  /** Says on the pause card which tour a save code just loaded. */
+  saveLoaded(session: Session): void;
 }
 
 const FADERS: { id: FaderId; label: StringKey; long: StringKey }[] = [
@@ -315,6 +321,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const restart = actionButton('restart', () => hooks.onRestart());
   restart.dataset.hold = 'true';
   setText(restart.querySelector('.action__label') as HTMLElement, t('pause.restartConfirm'));
+  const saveCode = createSaveControls(getSession, hooks.onLoadSave, actionButton);
   const pauseWell = el('p', { class: 'overlay__note' });
   const pauseClock = el('p', { class: 'overlay__clock' });
   const pauseOverlay = el(
@@ -345,6 +352,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           ...wellChoices,
         ]),
         restart,
+        saveCode.root,
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
           t('game.copyright', { year: 2026 }),
@@ -402,6 +410,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
   return {
     root,
+    saveLoaded: (session) => saveCode.loaded(session),
     render(session, paused) {
       const { tour, settings } = session;
       const inputs = inputsFrom(session);

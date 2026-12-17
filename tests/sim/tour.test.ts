@@ -1,0 +1,289 @@
+import { describe, expect, it } from 'vitest';
+import { lamps } from '../../src/sim/alarms';
+import { advance, crewClock, timeScale, wallClock } from '../../src/sim/clock';
+import { ecdPpg } from '../../src/sim/well';
+import {
+  act,
+  budgetLeft,
+  createTour,
+  pitGain,
+  step,
+  type Inputs,
+  type TourState,
+} from '../../src/sim/tour';
+
+/** Sensible drilling settings for the practice well. */
+const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
+
+function run(state: TourState, inputs: Inputs, seconds: number): void {
+  for (let i = 0; i < seconds; i++) step(state, inputs, 1);
+}
+
+/** Puts the bit at a depth (tests only), with the next connection a stand away. */
+function placeAt(state: TourState, depthFt: number, mudPpg: number): void {
+  state.holeDepthFt = depthFt;
+  state.nextConnectionFt = depthFt + 31;
+  state.mud.ppg = mudPpg;
+  state.mud.targetPpg = mudPpg;
+}
+
+describe('a tour', () => {
+  it('starts at the casing shoe with a briefing on the radio', () => {
+    const s = createTour('practice', 'test');
+    expect(s.holeDepthFt).toBe(450);
+    expect(s.mode).toBe('drilling');
+    expect(s.radio.calls[0]?.key).toBe('radio.briefing');
+    expect(s.radio.calls[0]?.params).toEqual({ depthFt: 4600, ppg: 11.5 });
+  });
+
+  it('drills ahead at a believable rate and stops for connections', () => {
+    const s = createTour('practice', 'rate');
+    run(s, GOOD, 60);
+    expect(s.live.ropFtHr).toBeGreaterThan(400); // shale, new PDC
+    expect(s.live.ropFtHr).toBeLessThan(1200);
+    expect(s.holeDepthFt).toBeGreaterThan(450);
+    // Drill to the first connection: a single rig connects every joint, 31 ft.
+    for (let i = 0; i < 3600 && s.mode === 'drilling'; i++) step(s, GOOD, 1);
+    expect(s.mode).toBe('connection');
+    expect(s.holeDepthFt).toBe(481);
+    step(s, GOOD, 1);
+    expect(s.live.gpm).toBe(0); // pumps off on a connection
+    expect(s.live.ecdPpg).toBeCloseTo(s.mud.ppg, 10);
+    run(s, GOOD, 4 * 60);
+    expect(s.mode).toBe('drilling');
+  });
+
+  it('shows the same ECD as the pressure model', () => {
+    const s = createTour('practice', 'ecd');
+    run(s, GOOD, 30);
+    // Read at the start of the step, before the bit moved a fraction of a foot.
+    expect(s.live.ecdPpg).toBeCloseTo(ecdPpg(s.mud.ppg, 850, s.holeDepthFt, s.holeDepthFt), 3);
+    expect(s.live.sppPsi).toBeGreaterThan(1500);
+    expect(s.live.sppPsi).toBeLessThan(3500);
+  });
+
+  it('weights the mud up slowly, only while circulating', () => {
+    const s = createTour('practice', 'mud');
+    const start = s.mud.ppg;
+    run(s, { ...GOOD, wobKlb: 0, mudTargetPpg: 12 }, 600); // 10 minutes off bottom
+    expect(s.mud.ppg - start).toBeCloseTo(0.1, 2);
+    const held = s.mud.ppg;
+    run(s, { ...GOOD, wobKlb: 0, gpm: 0, mudTargetPpg: 12 }, 600);
+    expect(s.mud.ppg).toBe(held);
+  });
+
+  it('is repeatable: same seed and inputs give the same tour', () => {
+    const a = createTour('practice', 'same');
+    const b = createTour('practice', 'same');
+    run(a, GOOD, 3000);
+    run(b, GOOD, 3000);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
+  it('survives a save and load mid-tour', () => {
+    const a = createTour('practice', 'save');
+    run(a, GOOD, 1500);
+    const b = JSON.parse(JSON.stringify(a)) as TourState;
+    run(a, GOOD, 1500);
+    run(b, GOOD, 1500);
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+  });
+});
+
+describe('kicks', () => {
+  it('takes a kick in the pay sand with light mud, and the pit shows it late', () => {
+    const s = createTour('practice', 'kick');
+    placeAt(s, 4650, 10.9);
+    run(s, { ...GOOD, mudTargetPpg: 10.9 }, 10);
+    expect(s.live.influxBblMin).toBeGreaterThan(0);
+    // The gauge only reads every 30 s.
+    const early = s.pit.shownBbl;
+    expect(pitGain(s)).toBeGreaterThan(early);
+    run(s, { ...GOOD, mudTargetPpg: 10.9 }, 30);
+    expect(s.pit.shownBbl).toBeGreaterThan(0);
+  });
+
+  it('holds the pay sand with mud above its pore pressure', () => {
+    const s = createTour('practice', 'held');
+    placeAt(s, 4650, 11.5);
+    run(s, { ...GOOD, mudTargetPpg: 11.5 }, 120);
+    expect(pitGain(s)).toBe(0);
+  });
+
+  it('kicks on a connection with mud that only holds while pumping', () => {
+    const s = createTour('practice', 'conn');
+    // 11.1 ppg: ECD about 11.35 holds 11.3 pore pressure while pumping...
+    placeAt(s, 4650, 11.1);
+    s.nextConnectionFt = 4660; // a few feet to drill before the connection
+    const hold: Inputs = { ...GOOD, mudTargetPpg: 11.1 };
+    run(s, hold, 5);
+    expect(s.live.influxBblMin).toBe(0);
+    // ...but not with the pumps off.
+    for (let i = 0; i < 600 && s.mode !== 'connection'; i++) step(s, hold, 1);
+    step(s, hold, 1);
+    expect(s.mode).toBe('connection');
+    expect(s.live.influxBblMin).toBeGreaterThan(0);
+  });
+
+  it('lights the KICK lamp as the gain grows', () => {
+    const s = createTour('practice', 'lamp');
+    placeAt(s, 4800 - 5, 9.6);
+    s.mode = 'td'; // at TD with the pumps off, nobody watching
+    run(s, { ...GOOD, mudTargetPpg: 9.6 }, 3600);
+    expect(pitGain(s)).toBeGreaterThan(20);
+    expect(lamps(s).kick).toBe('danger');
+  });
+
+  it('a flow check finds the flow', () => {
+    const s = createTour('practice', 'flow');
+    placeAt(s, 4650, 10.9);
+    expect(act(s, 'flowCheck')).toBe(true);
+    run(s, GOOD, 5 * 60 + 1);
+    expect(s.mode).toBe('drilling');
+    expect(s.radio.calls.some((c) => c.key === 'radio.flowCheckFlowing')).toBe(true);
+  });
+
+  it('the mud logger warns before a sand the mud won\'t hold', () => {
+    const s = createTour('practice', 'ahead');
+    placeAt(s, 2950, 10.2);
+    run(s, { ...GOOD, mudTargetPpg: 10.2 }, 60);
+    const call = s.radio.calls.find((c) => c.key === 'radio.lookahead');
+    expect(call?.params).toEqual({ rock: 'sandstone', depthFt: 3050, ppg: 10.6 });
+  });
+
+  it('a flow check on a dead well says so', () => {
+    const s = createTour('practice', 'static');
+    placeAt(s, 1000, 10.6);
+    act(s, 'flowCheck');
+    run(s, GOOD, 5 * 60 + 1);
+    expect(s.radio.calls.some((c) => c.key === 'radio.flowCheckStatic')).toBe(true);
+  });
+
+  it('shutting in stops the kick and reads the pressures', () => {
+    const s = createTour('practice', 'shut');
+    placeAt(s, 4650, 10.9);
+    run(s, { ...GOOD, mudTargetPpg: 10.9 }, 60);
+    expect(act(s, 'shutIn')).toBe(true);
+    const stopped: Inputs = { ...GOOD, gpm: 0, mudTargetPpg: 10.9 };
+    run(s, stopped, 5 * 60);
+    expect(s.live.shutInSettled).toBe(true);
+    expect(s.live.influxBblMin).toBeLessThan(0.01);
+    // SIDPP = (11.3 - 10.9) x 0.052 x the pay sand's deepest open point
+    expect(s.live.sidppPsi).toBeCloseTo((11.3 - s.mud.ppg) * 0.052 * s.holeDepthFt, -1);
+    expect(s.live.sicpPsi).toBeGreaterThan(s.live.sidppPsi);
+    expect(s.live.killMudPpg).toBeCloseTo(11.3, 1);
+    expect(s.radio.calls.some((c) => c.key === 'radio.shutInRead')).toBe(true);
+  });
+
+  it('opening the choke lets the kick flow again', () => {
+    const s = createTour('practice', 'choke');
+    placeAt(s, 4650, 10.9);
+    act(s, 'shutIn');
+    run(s, { ...GOOD, gpm: 0, mudTargetPpg: 10.9 }, 300);
+    run(s, { ...GOOD, gpm: 0, mudTargetPpg: 10.9, chokeOpen: 1 }, 300);
+    expect(s.live.influxBblMin).toBeGreaterThan(0.01);
+  });
+
+  it('weighting up through the choke kills the well', () => {
+    const s = createTour('practice', 'kill');
+    placeAt(s, 4650, 10.9);
+    run(s, { ...GOOD, mudTargetPpg: 10.9 }, 60);
+    act(s, 'shutIn');
+    // Circulate kill weight with the choke cracked open.
+    run(s, { ...GOOD, gpm: 400, mudTargetPpg: 11.6, chokeOpen: 0.2 }, 3 * 3600);
+    expect(s.mud.ppg).toBeGreaterThan(11.3);
+    expect(s.kicks.length).toBe(0);
+    expect(s.live.sidppPsi).toBeLessThan(5);
+    expect(act(s, 'openUp')).toBe(true);
+    expect(s.radio.calls.at(-1)?.key).toBe('radio.openUpDead');
+  });
+});
+
+describe('losses, bits and TD', () => {
+  it('loses mud and lights LOSS and CSG with mud too heavy for the shoe', () => {
+    const s = createTour('practice', 'loss');
+    placeAt(s, 1000, 12.4);
+    run(s, { ...GOOD, gpm: 1100, mudTargetPpg: 12.4 }, 120);
+    expect(s.live.lossBblMin).toBeGreaterThan(0);
+    expect(lamps(s).loss).toBe('danger');
+    expect(lamps(s).csg).toBe('danger');
+  });
+
+  it('a bit trip takes about an hour per 1,000 ft and brings a new bit', () => {
+    const s = createTour('practice', 'trip');
+    placeAt(s, 2000, 11.4);
+    s.bit.lifePct = 12;
+    const before = budgetLeft(s);
+    expect(act(s, 'bitTrip')).toBe(true);
+    run(s, GOOD, 2 * 3600 - 10);
+    expect(s.mode).toBe('trip');
+    run(s, GOOD, 20);
+    expect(s.mode).toBe('drilling');
+    expect(s.bit.count).toBe(2);
+    expect(s.bit.lifePct).toBeGreaterThan(99.9); // a few seconds back on bottom
+    expect(before - budgetLeft(s)).toBeGreaterThan(18000);
+  });
+
+  it('reaches TD, runs casing and hands the well over', () => {
+    const s = createTour('practice', 'td');
+    placeAt(s, 4795, 11.5);
+    run(s, GOOD, 120);
+    expect(s.mode).toBe('td');
+    expect(s.holeDepthFt).toBe(4800);
+    expect(act(s, 'runCasing')).toBe(true);
+    expect(s.mode).toBe('done');
+  });
+
+  it('drills the whole practice well in a 10 to 20 minute tour at normal speed', () => {
+    const s = createTour('practice', 'whole');
+    let real = 0;
+    while (s.mode !== 'td' && real < 3600) {
+      advance(s, GOOD, 0.1, 'normal');
+      real += 0.1;
+    }
+    expect(s.mode).toBe('td');
+    expect(real / 60).toBeGreaterThan(3);
+    expect(real / 60).toBeLessThan(20);
+    expect(budgetLeft(s)).toBeGreaterThan(0);
+  });
+});
+
+describe('game clock', () => {
+  it('runs a game minute per real second, 4x on fast, slower shut in', () => {
+    const s = createTour('practice', 'clock');
+    expect(timeScale(s, 'normal')).toBe(60);
+    expect(timeScale(s, 'fast')).toBe(240);
+    act(s, 'shutIn');
+    expect(timeScale(s, 'fast')).toBe(10);
+  });
+
+  it('runs routine connections on the crew clock, played ones on a warning sign', () => {
+    const s = createTour('practice', 'crew');
+    s.mode = 'connection';
+    s.modeSecondsLeft = 240;
+    expect(timeScale(s, 'normal')).toBe(900);
+    expect(crewClock(s)).toBe(true);
+    s.pit.shownBbl = 6; // a pit gain shows
+    expect(timeScale(s, 'normal')).toBe(60);
+    expect(crewClock(s)).toBe(false);
+  });
+
+  it('drops fast back to normal when a lamp lights', () => {
+    const s = createTour('practice', 'slow');
+    s.bit.lifePct = 5;
+    expect(timeScale(s, 'fast')).toBe(60);
+  });
+
+  it('advances by real time', () => {
+    const s = createTour('practice', 'adv');
+    expect(advance(s, GOOD, 1, 'normal')).toBeCloseTo(60, 6);
+    expect(s.seconds).toBeCloseTo(60, 6);
+  });
+
+  it('shows the wall clock from the well start', () => {
+    const s = createTour('practice', 'wall');
+    expect(wallClock(s)).toEqual({ month: 11, day: 2, hour: 6, minute: 0 });
+    run(s, { ...GOOD, wobKlb: 0 }, 19 * 3600);
+    expect(wallClock(s)).toEqual({ month: 11, day: 3, hour: 1, minute: 0 });
+  });
+});

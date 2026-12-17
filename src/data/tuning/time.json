@@ -1,0 +1,11 @@
+{
+  "about": "Game seconds per real second, by what the rig is doing. Normal play is 1 game minute per real second. Routine connections and trips are made by the crew on a fast clock, and drop to the played clock the moment a warning sign shows (connection gas, a pit gain, flow with pumps off, any lamp) (Kelbo, 17 Dec 2026). The fast button multiplies the played clock by fastMultiplier, and any lit lamp drops it back. Shut in, the clock slows so the pressures can be read.",
+  "played": 60,
+  "crew": {
+    "connection": 900,
+    "trip": 900
+  },
+  "shutIn": 10,
+  "fastMultiplier": 4,
+  "maxStepSeconds": 1
+}

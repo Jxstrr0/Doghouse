@@ -1,0 +1,4 @@
+{
+  "about": "Regions. Only Esker Plains exists so far. tempGradientPer100Ft is the bottom-hole temperature rise in °F per 100 ft.",
+  "esker": { "tempGradientPer100Ft": 1.2 }
+}

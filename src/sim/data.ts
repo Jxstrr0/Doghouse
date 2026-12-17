@@ -1,0 +1,96 @@
+// Typed access to the sim's data files (src/data/). The JSON stays the single
+// place for every number; these types just say what shape it has.
+
+import regionsJson from '../data/regions.json';
+import rigsJson from '../data/rigs.json';
+import practiceWell from '../data/wells/practice.json';
+import rockJson from '../data/tuning/rock.json';
+import type { Layer } from './well';
+
+export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
+export type BitType = 'pdc' | 'tricone';
+export type RigId = 'single';
+
+export interface RockSpec {
+  /** ft/hr for a new PDC at 40 klb and 180 rpm. */
+  rPdc: number;
+  triconeFactor: number;
+  /** Bit life lost per 100 ft, in percent. */
+  wearPer100Ft: number;
+  permeable: boolean;
+}
+
+export const ROCKS = rockJson.types as Record<RockType, RockSpec>;
+
+export interface RigSpec {
+  maxDepthFt: number;
+  hookLoadKlb: number;
+  pumps: number;
+  wobKlb: [number, number];
+  rpm: [number, number];
+  gpm: [number, number];
+  mudPpg: [number, number];
+  dayRate: number;
+  /** Feet added per connection: one joint on a single, two on a double, three on a triple. */
+  standFt: number;
+  connectionMinutes: number;
+}
+
+export const RIGS = rigsJson as unknown as Record<RigId, RigSpec>;
+
+export interface RegionSpec {
+  tempGradientPer100Ft: number;
+}
+
+export const REGIONS = regionsJson as unknown as Record<string, RegionSpec>;
+
+/** A rock layer in a well file. Permeability comes from the rock type. */
+export interface WellLayer {
+  rock: RockType;
+  topFt: number;
+  baseFt: number;
+  porePpg: number;
+  fracPpg: number;
+  cPerm: number;
+}
+
+export interface WellSpec {
+  id: string;
+  region: string;
+  rig: RigId;
+  bit: BitType;
+  tdFt: number;
+  shoeFt: number;
+  startDepthFt: number;
+  startMudPpg: number;
+  budget: number;
+  start: { month: number; day: number; minute: number };
+  layers: WellLayer[];
+}
+
+export const WELLS: Record<string, WellSpec> = {
+  practice: practiceWell as WellSpec,
+};
+
+/** A well layer as the pressure model reads it. */
+export function toPressureLayer(layer: WellLayer): Layer {
+  const permeable = ROCKS[layer.rock].permeable && layer.cPerm > 0;
+  return {
+    topFt: layer.topFt,
+    baseFt: layer.baseFt,
+    porePpg: layer.porePpg,
+    fracPpg: layer.fracPpg,
+    permeable,
+    cPerm: permeable ? layer.cPerm : 0,
+  };
+}
+
+/** The layer at a depth (the deepest one if the depth is past the last). */
+export function layerAt(well: WellSpec, depthFt: number): WellLayer {
+  for (const layer of well.layers) {
+    if (depthFt < layer.baseFt) return layer;
+  }
+  const last = well.layers[well.layers.length - 1];
+  if (!last) throw new Error(`Well ${well.id} has no layers`);
+  return last;
+}

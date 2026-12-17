@@ -1,0 +1,11 @@
+{
+  "about": "When each annunciator lamp lights: warn is amber, danger is red and flashing. Gains and losses are the pit gauge's reading in bbl.",
+  "kick":  { "warnGainBbl": 10, "dangerGainBbl": 20 },
+  "gas":   { "warnUnits": 100, "dangerUnits": 300 },
+  "h2s":   { "warnPpm": 10, "dangerPpm": 15 },
+  "loss":  { "warnLossBbl": 10, "dangerLossBbl": 25 },
+  "bit":   { "warnPct": 30, "dangerPct": 10 },
+  "hole":  { "warnPct": 60, "dangerPct": 40 },
+  "drag":  { "warnPct": 20, "dangerPct": 30 },
+  "csg":   { "warnMarginPpg": 0.2, "dangerMarginPpg": 0 }
+}

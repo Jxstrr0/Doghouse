@@ -76,6 +76,8 @@ export interface ScreenHooks {
   onReloadSave: () => void;
   /** Spud: start the tour on the plan screen's choices. */
   onSpud: (choices: PlanChoices) => void;
+  /** Studio groups for the pause card, after Backups (cloud backup): built with the card's hold button. */
+  pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => HTMLElement[];
 }
 
 export interface Screen {
@@ -413,6 +415,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         slots.root,
         saveCode.root,
         saveCode.backupRoot,
+        ...(hooks.pauseExtras?.(actionButton) ?? []),
         el('p', { class: 'overlay__fine' }, [t('game.made'), mapleLeaf()]),
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,

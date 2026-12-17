@@ -68,7 +68,7 @@ body {
   background: var(--cab-0);
   color: var(--text);
   font-family: var(--font);
-  font-size: 16px;
+  font-size: 100%; /* the player's own text size setting, so 200% text works */
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }

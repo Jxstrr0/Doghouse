@@ -1,0 +1,138 @@
+// 3D window check: opens the built game on a 360 x 560 phone and makes sure
+// the 3D cab window works and stays within the phone budget (plan v2,
+// "Speed on phones" and "Size budget"):
+//
+//   - the 3D window draws (the cab says data-gfx="3d") with no page errors;
+//   - triangles and draw calls stay under the budget for each tier;
+//   - when the graphics are taken away (as iOS does in the background), the
+//     flat drawing shows at once, and the 3D window comes back by itself;
+//   - the Flat choice (?gfx=flat) draws no 3D at all;
+//   - nothing draws while the Hole view covers the window.
+//
+//   npm run render-check     after `npm run build`; part of `npm run check`
+//   RENDER_SHOTS=1 npm run render-check   also saves pictures in layout-shots/
+//
+// The browser is Playwright's Chromium, drawing WebGL in software
+// (SwiftShader), so frame rates here say nothing about a phone; the
+// triangle and draw-call counts do. LAYOUT_CHROMIUM works as in layout.mjs.
+
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const PORT = 4175;
+const URL = `http://localhost:${PORT}/`;
+const SHOTS = process.env.RENDER_SHOTS === '1';
+
+/** Plan v2's budget: triangles on screen per tier, and draw calls (a phone's real limit). */
+const BUDGET = {
+  full: { tris: 400_000, calls: 150 },
+  lite: { tris: 150_000, calls: 150 },
+};
+
+const problems = [];
+const fail = (msg) => problems.push(msg);
+
+async function open(browser, query = '') {
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 560 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript(() => localStorage.setItem('doghouse.analytics', 'off'));
+  await page.goto(URL + query);
+  return { context, page, errors };
+}
+
+const gfx = (page) => page.locator('.cab').getAttribute('data-gfx');
+
+async function waitForGfx(page, want, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if ((await gfx(page)) === want) return true;
+    await page.waitForTimeout(100);
+  }
+  return false;
+}
+
+/** Reads the ?perf=1 readout: tier, draw calls and triangles. */
+async function readout(page) {
+  const text = (await page.locator('.perf-readout').textContent()) ?? '';
+  const tier = text.split(' ')[0];
+  const calls = Number(/calls (\d+)/.exec(text)?.[1] ?? NaN);
+  const tris = Number(/tris ([\d.]+)k/.exec(text)?.[1] ?? NaN) * 1000;
+  return { tier, calls, tris, text };
+}
+
+async function main() {
+  const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'silent' });
+  const launch = process.env.LAYOUT_CHROMIUM ? { executablePath: process.env.LAYOUT_CHROMIUM } : {};
+  const browser = await chromium.launch(launch);
+  if (SHOTS) mkdirSync('layout-shots', { recursive: true });
+  try {
+    for (const tier of ['full', 'lite']) {
+      const { context, page, errors } = await open(browser, `?perf=1&gfx=${tier}`);
+      if (!(await waitForGfx(page, '3d', 20_000))) fail(`${tier}: the 3D window never drew`);
+      await page.waitForTimeout(1500);
+      const r = await readout(page);
+      if (r.tier !== tier) fail(`${tier}: the readout says tier "${r.tier}"`);
+      if (!(r.tris <= BUDGET[tier].tris)) fail(`${tier}: ${r.tris} triangles, over ${BUDGET[tier].tris}`);
+      if (!(r.calls <= BUDGET[tier].calls)) fail(`${tier}: ${r.calls} draw calls, over ${BUDGET[tier].calls}`);
+      console.log(`${tier}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      if (SHOTS) await page.locator('.cab').screenshot({ path: `layout-shots/3d-${tier}.png` });
+
+      if (tier === 'full') {
+        // Graphics loss and recovery, the way iOS does it to a background page.
+        await page.evaluate(() => {
+          const c = document.querySelector('.cab__3d');
+          const gl = c && (c.getContext('webgl2') || c.getContext('webgl'));
+          window.__lose = gl?.getExtension('WEBGL_lose_context') ?? null;
+          window.__lose?.loseContext();
+        });
+        if (!(await waitForGfx(page, 'flat', 3000))) fail('graphics loss: the flat drawing did not take over');
+        await page.evaluate(() => window.__lose?.restoreContext());
+        if (!(await waitForGfx(page, '3d', 10_000))) fail('graphics loss: the 3D window did not come back');
+        else console.log('graphics loss: flat at once, 3D back after');
+
+        // The Hole view covers the window: nothing should draw.
+        await page.locator('.cab__tabs .tab').nth(1).click();
+        await page.waitForTimeout(300);
+        const before = await readout(page);
+        await page.waitForTimeout(800);
+        const after = await readout(page);
+        // The readout only changes when a frame is drawn; frozen means not drawing.
+        if (before.text !== after.text) fail('the 3D window kept drawing under the Hole view');
+        const hidden = await page.locator('.cab__3d').evaluate((c) => getComputedStyle(c).visibility);
+        if (hidden !== 'hidden') fail('the 3D canvas shows over the Hole view');
+      }
+      for (const e of errors) fail(`${tier}: page error: ${e}`);
+      await context.close();
+    }
+
+    const { context, page, errors } = await open(browser, '?gfx=flat');
+    await page.waitForTimeout(2500);
+    if ((await gfx(page)) !== 'flat') fail('?gfx=flat still draws 3D');
+    if ((await page.locator('.cab__3d').count()) > 0) fail('?gfx=flat made a 3D canvas');
+    if (!(await page.locator('.cab__rig').isVisible())) fail('?gfx=flat: the flat drawing is not showing');
+    for (const e of errors) fail(`flat: page error: ${e}`);
+    await context.close();
+  } finally {
+    await browser.close();
+    server.httpServer.close();
+  }
+
+  if (problems.length) {
+    console.error(`3D window check failed:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    process.exit(1);
+  }
+  console.log('3D window check passed: draws, stays in budget, survives graphics loss, flat works');
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

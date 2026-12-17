@@ -308,6 +308,17 @@ export const en = {
   'sound.machinery': 'Machinery',
   'sound.off': 'Off',
   'sound.level': '{pct}%',
+
+  // Graphics, on the pause card
+  'graphics.title': 'Graphics',
+  'graphics.auto': 'Auto',
+  'graphics.full': 'Full',
+  'graphics.lite': 'Lite',
+  'graphics.flat': 'Flat (no 3D)',
+  'graphics.note': 'Auto starts on Full and steps down if the phone struggles. Flat draws the rig without 3D, for older phones.',
+  'graphics.fps': 'Frame rate',
+  'graphics.fps60': '60 a second',
+  'graphics.fps30': '30 (saves battery)',
 } as const;
 
 export type StringKey = keyof typeof en;

@@ -10,6 +10,7 @@ import { TOUR_STATE_VERSION, createTour, getWell, type Inputs, type TourState } 
 import type { Speed } from '../sim/clock';
 import type { Units } from '../ui/format';
 import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
+import { DEFAULT_GRAPHICS, cleanGraphics, type Graphics } from '../render/tiers';
 import type { GaugeId } from '../ui/view';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
@@ -25,6 +26,8 @@ export interface Settings {
   gauge: GaugeId;
   /** Volume sliders on the pause card: alarms, radio, machinery (0 off to 1 full). */
   sound: Volumes;
+  /** How the cab window draws the rig, and how often (pause card). */
+  graphics: Graphics;
 }
 
 export interface Session {
@@ -43,6 +46,7 @@ const DEFAULT_SETTINGS: Settings = {
   view: 'rig',
   gauge: 'ecd',
   sound: { ...DEFAULT_VOLUMES },
+  graphics: { ...DEFAULT_GRAPHICS },
 };
 
 /** Kick's usual drilling settings, as fader positions on the starter rig. */
@@ -120,7 +124,9 @@ function loadSettings(): Settings {
     const v = saved.sound?.[bus];
     if (typeof v === 'number' && v >= 0 && v <= 1) sound[bus] = v;
   }
-  return { ...DEFAULT_SETTINGS, ...saved, sound };
+  // Graphics the same way, field by field (src/render/tiers.ts).
+  const graphics = cleanGraphics(saved.graphics);
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

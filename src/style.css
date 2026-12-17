@@ -1346,3 +1346,52 @@ button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* --- 3D cab window (src/render/stage.ts) -------------------------------------- */
+/* The canvas sits under the chips and tabs. The flat drawing shows until the
+   3D window has drawn, and again whenever it can't (data-gfx="flat"). */
+.cab__3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cab:not([data-view='rig']) .cab__3d,
+.cab[data-gfx='flat'] .cab__3d {
+  visibility: hidden;
+}
+
+.cab[data-gfx='3d'] .cab__rig {
+  display: none;
+}
+
+/* ?perf=1: tier, frame rate, draw calls and triangles over the window. */
+.perf-readout {
+  position: absolute;
+  left: 4px;
+  bottom: 52px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--cab-0);
+  color: var(--text);
+  font: 11px/1.3 ui-monospace, monospace;
+  white-space: pre;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* Choices laid out in a grid of two where they fit (one column at big text). */
+.choices--grid {
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+}
+
+.choices--grid .choices__label {
+  grid-column: 1 / -1;
+}
+
+.graphics {
+  display: grid;
+  gap: 6px;
+}

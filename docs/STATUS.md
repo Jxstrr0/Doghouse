@@ -19,9 +19,10 @@ Kelbo can test on his phone.
 - [ ] Line the sim up with plan v2: standpipe pressure formula (2,705 psi
       test), clock speeds per rig state, the eleven-lamp table, pipe and
       annulus volumes, and the kill sheet and MAASP maths as tested formulas
-- [ ] GitHub Pages deploy and a phone test link
-- [ ] Early studio wire-up: DNS line, Pages domain, release workflow,
-      catalogue entry
+- [x] GitHub Pages deploy and a phone test link: https://doghouse.longlight.games/
+      (every merge into `main` redeploys it)
+- [x] Early studio wire-up: DNS line, Pages domain, release workflow,
+      catalogue entry (the rest of the wire-up waits for milestone 7)
 
 ## Next milestones (plan v2)
 

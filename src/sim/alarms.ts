@@ -11,6 +11,7 @@
 // Pure: reads the tour state, changes nothing.
 
 import t from '../data/tuning/alarms.json';
+import { hasKit } from './kit';
 import { budgetLeft, dragPct, holePct, type TourState } from './tour';
 
 /** The nine lamps on the main panel, in their fixed places. */
@@ -48,7 +49,7 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
   const shoeShare = live.maaspPsi > 0 ? live.casingPsi / live.maaspPsi : live.casingPsi > 0 ? Infinity : 0;
   return {
     kick,
-    gas: high(state.gas.arrivedUnits, t.gas.warnOverBackground, t.gas.dangerOverBackground),
+    gas: high(gasOverBackground(state), t.gas.warnOverBackground, t.gas.dangerOverBackground),
     h2s: 'off', // no sour zones in Esker Plains
     loss: high(live.lossBblMin * 60, t.loss.warnBblPerHour, t.loss.dangerBblPerHour),
     shoe: high(shoeShare, t.shoe.warnShareOfMaasp, t.shoe.dangerShareOfMaasp),
@@ -78,4 +79,13 @@ export function slowsClock(state: TourState): boolean {
   const all = lamps(state);
   const lit = (id: LampId): boolean => all[id] === 'warn' || all[id] === 'danger';
   return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || lit('crew') || all.drag === 'danger';
+}
+
+/**
+ * Gas over the background, units: live with a gas detector; without one,
+ * the mud hand's last reading less the background (plan v2.1, Rig upgrades).
+ */
+function gasOverBackground(state: TourState): number {
+  if (hasKit(state.kit, 'gasDetector')) return state.gas.arrivedUnits;
+  return Math.max(0, state.gas.shownUnits - state.gas.backgroundUnits - state.gas.creepUnits);
 }

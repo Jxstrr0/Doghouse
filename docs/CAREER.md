@@ -66,3 +66,21 @@ A well from a single's template drilled on the double uses the double
 | Extra mud pump | $250k | rig | pump range top ×1.5 |
 | Better shakers | $80k | rig | mud creeps 0.03 ppg per 1,000 ft, not 0.08 |
 | Autodriller | $150k | rig | bit bounce chips half as fast |
+
+## In the session (`src/game/session.ts`)
+
+- `startCareer(session, seed)` starts a career; `session.career` is null in
+  free play (the guided, practice and tutorial wells).
+- `takeOffer(session, offer)` makes the offer's well on Sundog's rig with the
+  kit Sundog owns and opens the plan screen. Kit bought during a well goes on
+  the rig for the next one.
+- `payCareerWell(session)` pays a finished (handed over or lost) well into
+  the career once and returns what changed.
+- `buyKitFor` and `buyRigFor` run the shop on the session's career.
+- The assists live in the settings (`settings.assists`); `setAssists` copies
+  them onto the tour when it is made or loaded and on every change.
+
+Free play runs on the free-play rig: pit sensors and a gas detector, so the
+gauges read live as they always have. A new career's rig has neither: the
+derrickhand calls the pit every 15 game minutes, rounded to 5 bbl, and the
+mud hand reads the gas as often, until Sundog buys the kit.

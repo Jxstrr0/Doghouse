@@ -3,7 +3,8 @@
 // What a save holds, and how older saves are brought up to date.
 //
 // A save is one tour: the sim's whole state, the fader positions, the guided
-// tour's progress and the well itself. Storing the well (not only its id and
+// tour's progress and the well itself, plus the career it belongs to (from
+// version 8; null for free play). Storing the well (not only its id and
 // seed) means a later change to a well file, or to the well generator, never
 // changes a well in progress (plan v2, "Saves").
 //
@@ -18,6 +19,11 @@ import { getWell, TOUR_STATE_VERSION, type TourState } from '../../sim/tour';
 import type { BitType, WellSpec } from '../../sim/data';
 import { defaultChoices, makePlan } from '../../sim/plan';
 import type { GuideState } from '../guide';
+import type { Career } from '../career';
+import { NO_ASSISTS } from '../../sim/assists';
+import { KIT } from '../../sim/kit';
+
+const KIT_IDS: readonly string[] = KIT;
 
 /** The save version is the tour state's version. */
 export const CURRENT_VERSION = TOUR_STATE_VERSION;
@@ -43,6 +49,8 @@ export interface SaveData {
   faders: SavedFaders;
   guide: GuideState | null;
   well: WellSpec;
+  /** The career this tour belongs to, or null for free play (the guided, practice and tutorial wells). */
+  career: Career | null;
 }
 
 /** Thrown for anything that isn't a loadable save. `kind` tells the screen why. */
@@ -103,6 +111,37 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 7, log: { seconds: [], depthFt: [] } } };
     },
   },
+  {
+    // 0.6.0.0: the rig carries kit, the tour carries assists, the gas readout
+    // can lag the gas, and the crew can flow check before a connection. Every
+    // tour before this was free play on the free-play rig (pit sensors and a
+    // gas detector), so it plays on exactly as it did, with no assists and
+    // no career.
+    from: 7,
+    to: 8,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.gas) || !isRecord(tour.flowCheck)) throw new SaveFormatError('v7 tour');
+      const g = tour.gas;
+      const shown = [g.backgroundUnits, g.creepUnits, g.arrivedUnits].reduce<number>((sum, v) => sum + (isNumber(v) ? v : 0), 0);
+      return {
+        ...raw,
+        career: null,
+        tour: {
+          ...tour,
+          version: 8,
+          kit: [
+            { id: 'pvt', secondHand: false },
+            { id: 'gasDetector', secondHand: false },
+          ],
+          assists: { ...NO_ASSISTS },
+          assistedEver: false,
+          gas: { ...g, shownUnits: shown, nextReadAt: isNumber(tour.seconds) ? tour.seconds : 0 },
+          flowCheck: { ...tour.flowCheck, thenConnection: false },
+        },
+      };
+    },
+  },
 ];
 
 /**
@@ -147,7 +186,7 @@ export function migrate(input: unknown): SaveData {
  * game a minute later.
  */
 function check(raw: Raw): SaveData {
-  const { tour, faders, guide, well } = raw;
+  const { tour, faders, guide, well, career } = raw;
   if (!isRecord(tour) || tour.version !== CURRENT_VERSION) throw new SaveFormatError('tour version');
   if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string' || typeof tour.mode !== 'string') {
     throw new SaveFormatError('tour basics');
@@ -155,8 +194,14 @@ function check(raw: Raw): SaveData {
   for (const key of ['seconds', 'holeDepthFt'] as const) {
     if (!isNumber(tour[key]) || (tour[key] as number) < 0) throw new SaveFormatError(`tour ${key}`);
   }
-  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan'] as const) {
+  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan', 'assists', 'gas', 'flowCheck'] as const) {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
+  }
+  if (!Array.isArray(tour.kit) || !tour.kit.every((k) => isRecord(k) && KIT_IDS.includes(k.id as string))) throw new SaveFormatError('tour kit');
+  if (career !== null && career !== undefined) {
+    if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {
+      throw new SaveFormatError('career');
+    }
   }
   const log = tour.log;
   if (
@@ -188,5 +233,6 @@ function check(raw: Raw): SaveData {
     faders: kept,
     guide: (guide ?? null) as GuideState | null,
     well: well as unknown as WellSpec,
+    career: (career ?? null) as Career | null,
   };
 }

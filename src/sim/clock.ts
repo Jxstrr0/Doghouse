@@ -14,7 +14,8 @@
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
 import { lamps, slowsClock } from './alarms';
-import { gasUnits, getWell, step, type Inputs, type TourState } from './tour';
+import { callThresholds } from './assists';
+import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
 
 export type Speed = 'normal' | 'fast';
 
@@ -23,13 +24,13 @@ export type Speed = 'normal' | 'fast';
  * gain, gas coming up, or the well flowing with the pumps off.
  */
 export function warningSign(state: TourState): boolean {
-  const c = calls.calls;
-  const gas = gasUnits(state);
+  const gas = shownGasUnits(state);
+  const at = callThresholds(state.assists);
   const pumpsOff = state.live.gpm <= 0;
   return (
     slowsClock(state) ||
-    state.pit.shownBbl >= c.pitGainBbl ||
-    gas >= c.gasUnits ||
+    state.pit.shownBbl >= at.pitGainBbl ||
+    gas >= at.gasUnits ||
     (pumpsOff && state.live.flowOutBblMin > calls.flowCheck.flowingBblPerMin)
   );
 }
@@ -38,6 +39,14 @@ export function warningSign(state: TourState): boolean {
 export function recentCrewCall(state: TourState): boolean {
   const since = state.seconds - time.fastCallSeconds;
   return state.radio.calls.some((c) => c.urgency !== 'info' && c.atSeconds >= since);
+}
+
+/**
+ * Steady fast mode (an assist): true when a warning sign should turn the
+ * fast button off for good, so it stays off until the player turns it on.
+ */
+export function steadyFastDrops(state: TourState, speed: Speed): boolean {
+  return speed === 'fast' && state.assists.steadyFast && (warningSign(state) || recentCrewCall(state));
 }
 
 /** Game seconds per real second right now. */
@@ -50,6 +59,9 @@ export function timeScale(state: TourState, speed: Speed): number {
       if (state.live.shutInSettled && lamps(state).shoe === 'off') return time.shutInWaiting;
       return time.shutIn;
     case 'flowCheck':
+      // The Auto flow check assist's check before a connection runs at the
+      // crew's pace unless it finds something.
+      if (state.flowCheck.thenConnection && !warningSign(state)) return time.crew.connection;
       return time.flowCheck;
     case 'connection':
       return warningSign(state) ? time.playedConnection : time.crew.connection;

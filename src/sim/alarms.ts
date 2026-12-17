@@ -1,14 +1,25 @@
-// The annunciator: which lamps are lit, and how brightly.
-// Lamps stay dark until something is wrong. Amber is a warning, red is danger
-// (and the screen flashes red lamps, so colour is never the only signal).
+// The annunciator: which lamps are lit, and how brightly (plan v2's table,
+// thresholds in src/data/tuning/alarms.json).
+//
+// Kick's fifteen alarms became eleven lamps: FLOW folds into KICK, FRAC into
+// LOSS, CSG into SHOE, and AIR is gone. Eight sit on the main panel; TEMP,
+// COST and BOP are on the second lamp page. Lamps stay dark until something
+// is wrong. Amber is a warning, red is danger (the screen also gives each a
+// shape and flashes red, so colour is never the only signal). BOP lights
+// white while the BOP is closed: a status, not an alarm.
 // Pure: reads the tour state, changes nothing.
 
 import t from '../data/tuning/alarms.json';
-import { dragPct, holePct, type TourState } from './tour';
+import { budgetLeft, dragPct, getWell, holePct, type TourState } from './tour';
 
-export const LAMPS = ['kick', 'gas', 'h2s', 'loss', 'bit', 'hole', 'drag', 'csg'] as const;
+/** The eight lamps on the main panel, in their fixed places. */
+export const MAIN_LAMPS = ['kick', 'gas', 'h2s', 'loss', 'shoe', 'drag', 'hole', 'bit'] as const;
+/** The lamps on the second page. */
+export const MORE_LAMPS = ['temp', 'cost', 'bop'] as const;
+export const LAMPS = [...MAIN_LAMPS, ...MORE_LAMPS] as const;
 export type LampId = (typeof LAMPS)[number];
-export type LampLevel = 'off' | 'warn' | 'danger';
+/** off: dark. on: a white status light. warn: amber. danger: red. */
+export type LampLevel = 'off' | 'on' | 'warn' | 'danger';
 
 /** Level for a reading that is bad when high. */
 function high(value: number, warn: number, danger: number): LampLevel {
@@ -26,28 +37,41 @@ function low(value: number, warn: number, danger: number): LampLevel {
 
 export function lamps(state: TourState): Record<LampId, LampLevel> {
   const live = state.live;
-  const shown = state.pit.shownBbl;
-  const gas = state.gas.backgroundUnits + state.gas.arrivedUnits;
-  // A flow check that finds flow lights KICK at once, whatever the pit says.
+  const gain = state.pit.shownBbl;
+  // A flow check that finds flow lights KICK amber at once, whatever the pit says.
   const flowing = state.mode === 'flowCheck' && state.flowCheck.sawFlow;
-  const kick = flowing ? 'danger' : high(shown, t.kick.warnGainBbl, t.kick.dangerGainBbl);
-  // CSG: the hole pressure against the weakest point, usually under the shoe.
-  // Only matters while pumping or shut in; pumps-off mud weight is checked too.
-  const csg = live.lossBblMin > 0 ? 'danger' : low(live.fracMarginPpg, t.csg.warnMarginPpg, t.csg.dangerMarginPpg);
+  const kickByGain = high(gain, t.kick.warnGainBbl, t.kick.dangerGainBbl);
+  const kick = flowing && kickByGain === 'off' ? 'warn' : kickByGain;
+  const budget = getWell(state.wellId).budget;
+  const spentShare = budget > 0 ? (budget - budgetLeft(state)) / budget : 0;
+  const shoeShare = live.maaspPsi > 0 ? live.casingPsi / live.maaspPsi : live.casingPsi > 0 ? Infinity : 0;
   return {
     kick,
-    gas: high(gas, t.gas.warnUnits, t.gas.dangerUnits),
+    gas: high(state.gas.arrivedUnits, t.gas.warnOverBackground, t.gas.dangerOverBackground),
     h2s: 'off', // no sour zones in Esker Plains
-    loss: live.lossBblMin > 0 ? 'danger' : high(-shown, t.loss.warnLossBbl, t.loss.dangerLossBbl),
-    bit: low(state.bit.lifePct, t.bit.warnPct, t.bit.dangerPct),
-    hole: low(holePct(state), t.hole.warnPct, t.hole.dangerPct),
+    loss: high(live.lossBblMin * 60, t.loss.warnBblPerHour, t.loss.dangerBblPerHour),
+    shoe: high(shoeShare, t.shoe.warnShareOfMaasp, t.shoe.dangerShareOfMaasp),
     drag: high(dragPct(state), t.drag.warnPct, t.drag.dangerPct),
-    csg,
+    hole: low(holePct(state), t.hole.warnPct, t.hole.dangerPct),
+    bit: low(state.bit.lifePct, t.bit.warnPct, t.bit.dangerPct),
+    temp: high(live.temperatureF, t.temp.warnF, t.temp.dangerF),
+    cost: high(spentShare, t.cost.warnShareOfBudget, t.cost.dangerShareOfBudget),
+    bop: state.mode === 'shutIn' ? 'on' : 'off',
   };
 }
 
-/** True if any lamp is lit. */
+/** True if any warning or danger lamp is lit (BOP's white status doesn't count). */
 export function anyLampLit(state: TourState): boolean {
   const all = lamps(state);
-  return LAMPS.some((id) => all[id] !== 'off');
+  return LAMPS.some((id) => all[id] === 'warn' || all[id] === 'danger');
+}
+
+/**
+ * True if a lamp that slows the clock is lit: KICK, GAS, H2S, LOSS or SHOE
+ * at any level, or DRAG at red. HOLE, BIT, TEMP and COST never slow it.
+ */
+export function slowsClock(state: TourState): boolean {
+  const all = lamps(state);
+  const lit = (id: LampId): boolean => all[id] === 'warn' || all[id] === 'danger';
+  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || all.drag === 'danger';
 }

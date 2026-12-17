@@ -4,7 +4,8 @@
 
 import tuning from '../data/tuning/drilling.json';
 import { ROCKS, type BitType, type RockType } from './data';
-import { annularLossPsi } from './well';
+import wellTuning from '../data/tuning/well.json';
+import { annulusCapacityBblPerFt, standpipePsi } from './well';
 
 /**
  * Drilling rate in ft/hr (the plan's simplified model, tuned so Kick's
@@ -76,32 +77,34 @@ export function isBitBouncing(p: { rock: RockType; bit: BitType; wobKlb: number;
   return p.bit === 'pdc' && p.rock === b.bounceRock && p.rpm > b.bounceRpm && p.wobKlb < b.bounceWobKlb;
 }
 
+/** The hole and pipe sizes a reading needs (from the rig). */
+export interface HoleGeometry {
+  holeIn: number;
+  pipeOdIn: number;
+}
+
 /**
- * Standpipe pressure, psi: friction through the string and bit plus the
- * annulus. Light kick fluid in the annulus lowers it a little, one of the
- * slower kick signs. The plan has no formula; these are starting values.
+ * Standpipe pressure, psi: string + bit + annulus friction (plan v2, see
+ * standpipePsi). Light kick fluid in the annulus lowers it a little, one of
+ * the slower kick signs.
  */
 export function sppPsi(p: { mudPpg: number; gpm: number; mdFt: number; kickBblInHole: number }): number {
   if (p.gpm <= 0) return 0;
-  const s = tuning.spp;
-  const q = Math.pow(p.gpm / 1000, 1.8);
-  const string = (s.stringPsiPer1000Ft * p.mdFt) / 1000 + s.bitPsi;
-  const spp = string * (p.mudPpg / 10) * q + annularLossPsi(p.mudPpg, p.gpm, p.mdFt);
-  return Math.max(0, spp - s.kickPsiPerBbl * p.kickBblInHole);
+  const spp = standpipePsi(p.mudPpg, p.gpm, p.mdFt);
+  return Math.max(0, spp - wellTuning.standpipe.kickPsiPerBbl * p.kickBblInHole);
 }
 
 /**
  * Annular velocity, ft/min: how fast mud rises past the pipe.
  *   AV = 24.5 x Q / (Dhole^2 - Dpipe^2)
  */
-export function annularVelocityFtMin(gpm: number): number {
-  const h = tuning.hole;
-  return (h.annularVelocityFactor * gpm) / (h.holeDiameterIn ** 2 - h.pipeDiameterIn ** 2);
+export function annularVelocityFtMin(gpm: number, g: HoleGeometry): number {
+  return (tuning.hole.annularVelocityFactor * gpm) / (g.holeIn ** 2 - g.pipeOdIn ** 2);
 }
 
 /** Mud volume in the annulus from bit to surface, bbl. */
-export function annulusBbl(depthFt: number): number {
-  return tuning.hole.annulusBblPerFt * depthFt;
+export function annulusBbl(depthFt: number, g: HoleGeometry): number {
+  return annulusCapacityBblPerFt(g.holeIn, g.pipeOdIn) * depthFt;
 }
 
 /** Bottom-hole temperature, °F, from the region's gradient (°F per 100 ft). */

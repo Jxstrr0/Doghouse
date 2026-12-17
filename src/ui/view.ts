@@ -4,7 +4,7 @@
 
 import { t, tDynamic, type StringKey } from '../data/strings';
 import alarmTuning from '../data/tuning/alarms.json';
-import { LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
+import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
 import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { NO_MARGIN, budgetLeft, getWell, holePct, spent, type TourState } from '../sim/tour';
@@ -21,12 +21,15 @@ export const GAUGE_PAGES: readonly (readonly GaugeId[])[] = [
 ];
 export type GaugeId = (typeof GAUGES)[number];
 
+/** A gauge's colour: clear, amber or red. */
+export type GaugeLevel = 'off' | 'warn' | 'danger';
+
 export interface GaugeView {
   /** Number the arc shows (oilfield units; the arc only cares about position). */
   value: number;
   text: string;
   unit: string;
-  level: LampLevel;
+  level: GaugeLevel;
   spoken: string;
 }
 
@@ -60,6 +63,8 @@ export interface CabView {
   mode: string;
   crewClock: boolean;
   lamps: Record<LampId, { level: LampLevel; spoken: string }>;
+  /** The marker for the second lamp page: the worst lamp lit over there. */
+  moreLamps: { level: LampLevel; spoken: string };
   radio: RadioView | null;
   radioLog: RadioView[];
   gauges: Record<GaugeId, GaugeView>;
@@ -115,6 +120,16 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     lampViews[id] = { level, spoken: t('lamp.state', { lamp: t(`lamp.${id}`), level: t(`lamp.${level}`) }) };
   }
 
+  // The second lamp page's marker. BOP's white status shows as white.
+  const litMore = MORE_LAMPS.filter((id) => lampLevels[id] !== 'off');
+  const moreLevel = litMore.reduce<LampLevel>((w, id) => (rank(lampLevels[id]) > rank(w) || w === 'off' ? lampLevels[id] : w), 'off');
+  const moreLamps = {
+    level: moreLevel,
+    spoken: litMore.length
+      ? t('lamp.moreLit', { lamps: litMore.map((id) => lampViews[id].spoken).join(', ') })
+      : t('lamp.state', { lamp: t('lamp.more'), level: t('lamp.off') }),
+  };
+
   // Gauges.
   const gauges = gaugeViews(state, f, lampLevels);
 
@@ -135,6 +150,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     mode: t(modeKey(state)),
     crewClock: crewClock(state),
     lamps: lampViews,
+    moreLamps,
     radio: radioLog[0] ?? null,
     radioLog,
     gauges,
@@ -176,25 +192,26 @@ function gaugeViews(state: TourState, f: Formatter, lampLevels: Record<LampId, L
   const gas = state.gas.backgroundUnits + state.gas.arrivedUnits;
   const pit = state.pit.shownBbl;
   const pitLevel = worst(lampLevels.kick, lampLevels.loss);
-  const ecdLevel: LampLevel =
+  const thin = alarmTuning.ecdGauge.thinMarginPpg;
+  const ecdLevel: GaugeLevel =
     live.poreMarginPpg < 0 || live.fracMarginPpg < 0
       ? 'danger'
-      : live.poreMarginPpg < alarmTuning.csg.warnMarginPpg
+      : Math.min(live.poreMarginPpg, live.fracMarginPpg) < thin
         ? 'warn'
-        : lampLevels.csg;
+        : 'off';
   const g = (
     label: StringKey,
     value: number,
     text: string,
     unit: string,
-    level: LampLevel,
+    level: GaugeLevel,
   ): GaugeView => ({ value, text, unit, level, spoken: `${t(label)} ${text} ${unit}` });
 
   return {
     pit: g('gauge.pit', pit, f.gain.value(pit), f.gain.unit, pitLevel),
     spp: g('gauge.spp', live.sppPsi, f.pressure.value(live.sppPsi), f.pressure.unit, 'off'),
     ecd: g('gauge.ecd', live.ecdPpg, f.density.value(live.ecdPpg), f.density.unit, ecdLevel),
-    gas: g('gauge.gas', gas, num(gas), t('unit.gasUnits'), lampLevels.gas),
+    gas: g('gauge.gas', gas, num(gas), t('unit.gasUnits'), toGauge(lampLevels.gas)),
     mud: g('gauge.mud', state.mud.ppg, f.density.value(state.mud.ppg), f.density.unit, 'off'),
     returns: g(
       'gauge.returns',
@@ -211,9 +228,9 @@ function gaugeViews(state: TourState, f: Formatter, lampLevels: Record<LampId, L
       'off',
     ),
     temp: g('gauge.temp', live.temperatureF, f.temperature.value(live.temperatureF), f.temperature.unit, 'off'),
-    drag: g('gauge.drag', live.dragPct, num(live.dragPct), t('unit.pct'), lampLevels.drag),
-    hole: g('gauge.hole', holePct(state), num(holePct(state)), t('unit.pct'), lampLevels.hole),
-    bit: g('gauge.bit', state.bit.lifePct, num(state.bit.lifePct), t('unit.pct'), lampLevels.bit),
+    drag: g('gauge.drag', live.dragPct, num(live.dragPct), t('unit.pct'), toGauge(lampLevels.drag)),
+    hole: g('gauge.hole', holePct(state), num(holePct(state)), t('unit.pct'), toGauge(lampLevels.hole)),
+    bit: g('gauge.bit', state.bit.lifePct, num(state.bit.lifePct), t('unit.pct'), toGauge(lampLevels.bit)),
   };
 }
 
@@ -244,7 +261,7 @@ function helperLine(
           ? 'help.verdict.under'
           : live.fracMarginPpg < 0
             ? 'help.verdict.over'
-            : Math.min(live.poreMarginPpg, live.fracMarginPpg) < alarmTuning.csg.warnMarginPpg
+            : Math.min(live.poreMarginPpg, live.fracMarginPpg) < alarmTuning.ecdGauge.thinMarginPpg
               ? 'help.verdict.thin'
               : 'help.verdict.safe';
       const ecd = f.density.value(live.ecdPpg);
@@ -321,9 +338,17 @@ function doneRows(state: TourState, f: Formatter): { rows: [string, string][] } 
   };
 }
 
-function worst(a: LampLevel, b: LampLevel): LampLevel {
-  const rank = { off: 0, warn: 1, danger: 2 };
-  return rank[a] >= rank[b] ? a : b;
+/** The worse of two lamp levels, as a gauge level (a white status counts as clear). */
+function worst(a: LampLevel, b: LampLevel): GaugeLevel {
+  return toGauge(rank(a) >= rank(b) ? a : b);
+}
+
+function rank(level: LampLevel): number {
+  return { off: 0, on: 0, warn: 1, danger: 2 }[level];
+}
+
+function toGauge(level: LampLevel): GaugeLevel {
+  return level === 'on' ? 'off' : level;
 }
 
 function capitalise(text: string): string {

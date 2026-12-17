@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   annularLossPsi,
+  annulusCapacityBblPerFt,
+  bitLossPsi,
   differentialStickingRisk,
+  fcpPsi,
+  icpPsi,
+  maaspPsi,
+  mixedKillMudPpg,
+  pipeCapacityBblPerFt,
+  standpipePsi,
+  stringLossPsi,
+  strokesFor,
   ecdPpg,
   hydrostaticPsi,
   influxBblPerMin,
@@ -125,5 +135,61 @@ describe('reading the open hole', () => {
 
     const tight = readOpenHole([{ ...depleted[0]!, permeable: false, cPerm: 0 }], 2000, 5000, 12);
     expect(differentialStickingRisk(tight, 3)).toBe(false);
+  });
+});
+
+describe('standpipe pressure (plan v2)', () => {
+  it("is string loss + bit loss + annular loss: 2,705 psi at 11.3 ppg, 850 gpm, 4,500 ft", () => {
+    expect(stringLossPsi(11.3, 850, 4500)).toBeCloseTo(759.1, 0);
+    expect(bitLossPsi(11.3, 850)).toBeCloseTo(1885.0, 0);
+    expect(annularLossPsi(11.3, 850, 4500)).toBeCloseTo(60.7, 0);
+    const spp = standpipePsi(11.3, 850, 4500);
+    expect(Math.round(spp)).toBe(2705);
+    // Inside the range Kick showed while drilling.
+    expect(spp).toBeGreaterThan(2188);
+    expect(spp).toBeLessThan(3211);
+  });
+
+  it('is zero with the pumps off', () => {
+    expect(standpipePsi(11.3, 0, 4500)).toBe(0);
+  });
+
+  it('rises with mud weight and pump rate', () => {
+    expect(standpipePsi(12, 850, 4500)).toBeGreaterThan(standpipePsi(11.3, 850, 4500));
+    expect(standpipePsi(11.3, 900, 4500)).toBeGreaterThan(standpipePsi(11.3, 850, 4500));
+  });
+});
+
+describe('pipe and hole volumes', () => {
+  it('match the plan v2 worked example at 8,000 ft', () => {
+    // 5 in drill pipe, 4.276 in inside: 142 bbl, or 1,421 strokes at 0.1 bbl a stroke.
+    const stringBbl = pipeCapacityBblPerFt(4.276) * 8000;
+    expect(stringBbl).toBeCloseTo(142.1, 1);
+    expect(Math.round(strokesFor(stringBbl))).toBe(1421);
+    // 8.75 in hole around 5 in pipe: 401 bbl.
+    const annulusBbl = annulusCapacityBblPerFt(8.75, 5) * 8000;
+    expect(Math.round(annulusBbl)).toBe(401);
+    // A full circulation at 3 bbl a minute: 181 game minutes.
+    expect(Math.round((stringBbl + annulusBbl) / 3)).toBe(181);
+  });
+});
+
+describe('the kill sheet (plan v2 worked example)', () => {
+  // 8,000 ft TVD, 10.5 ppg mud, SIDPP 300 psi, slow rate pressure 600 psi.
+  it('gives kill mud 11.22 ppg, mixed as 11.3', () => {
+    const kmw = killMudPpg(10.5, 300, 8000);
+    expect(kmw).toBeCloseTo(11.22, 2);
+    expect(mixedKillMudPpg(kmw)).toBeCloseTo(11.3, 9);
+    expect(mixedKillMudPpg(11.3)).toBeCloseTo(11.3, 9); // already a mixable step
+  });
+
+  it('gives ICP 900 psi and FCP 646 psi', () => {
+    expect(icpPsi(300, 600)).toBe(900);
+    expect(Math.round(fcpPsi(600, 11.3, 10.5))).toBe(646);
+  });
+
+  it('gives MAASP 546 psi for a 13.5 ppg leak-off at a 3,500 ft shoe with 10.5 ppg mud', () => {
+    expect(Math.round(maaspPsi(13.5, 10.5, 3500))).toBe(546);
+    expect(maaspPsi(10, 10.5, 3500)).toBe(0); // mud already past the leak-off
   });
 });

@@ -1,44 +1,58 @@
 // How fast game time runs, and the game's wall clock.
 //
-// Played time is 1 game minute per real second. Routine connections and
-// trips are done by the crew on a fast clock, but drop to played time the
-// moment a warning sign shows, so the player never misses a kick at speed.
-// The fast button speeds up played time unless a lamp is lit. Shut in, the
-// clock slows so the pressures can be read.
+// The speed is set by what the rig is doing (plan v2, time.json): played
+// drilling at 60x, routine connections and trips by the crew at 240x, played
+// connections and flow checks at 15x, shut-in at 10x. Any warning sign drops
+// the crew clock, and the fast button, back to played time, so the player
+// never misses a kick at speed.
 //
 // Pausing is the screen's job: a paused game just isn't stepped.
 // Pure: the screen tells it how much real time passed.
 
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
-import { anyLampLit } from './alarms';
+import { slowsClock } from './alarms';
 import { getWell, step, type Inputs, type TourState } from './tour';
 
 export type Speed = 'normal' | 'fast';
 
 /**
- * A warning sign the crew would stop for: any lit lamp, a pit gain, gas
- * coming up, or the well flowing with the pumps off.
+ * A warning sign the crew would stop for: a lamp that slows the clock, a pit
+ * gain, gas coming up, or the well flowing with the pumps off.
  */
 export function warningSign(state: TourState): boolean {
   const c = calls.calls;
   const gas = state.gas.backgroundUnits + state.gas.arrivedUnits;
   const pumpsOff = state.live.gpm <= 0;
   return (
-    anyLampLit(state) ||
+    slowsClock(state) ||
     state.pit.shownBbl >= c.pitGainBbl ||
     gas >= c.gasUnits ||
     (pumpsOff && state.live.influxBblMin > calls.flowCheck.flowingBblPerMin)
   );
 }
 
+/** True if the crew called a warning or danger on the radio in the last few game minutes. */
+export function recentCrewCall(state: TourState): boolean {
+  const since = state.seconds - time.fastCallSeconds;
+  return state.radio.calls.some((c) => c.urgency !== 'info' && c.atSeconds >= since);
+}
+
 /** Game seconds per real second right now. */
 export function timeScale(state: TourState, speed: Speed): number {
-  if (state.mode === 'shutIn') return time.shutIn;
-  const sign = warningSign(state);
-  if ((state.mode === 'connection' || state.mode === 'trip') && !sign) return time.crew[state.mode];
-  if (speed === 'fast' && !anyLampLit(state)) return time.played * time.fastMultiplier;
-  return time.played;
+  switch (state.mode) {
+    case 'shutIn':
+      return time.shutIn;
+    case 'flowCheck':
+      return time.flowCheck;
+    case 'connection':
+      return warningSign(state) ? time.playedConnection : time.crew.connection;
+    case 'trip':
+      return warningSign(state) ? time.played : time.crew.trip;
+    default:
+      if (speed === 'fast' && !warningSign(state) && !recentCrewCall(state)) return time.fast;
+      return time.played;
+  }
 }
 
 /** True while the crew is running the clock fast (for the screen to say so). */

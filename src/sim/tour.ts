@@ -38,7 +38,15 @@ import {
 } from './drilling';
 import { createRadio, say, type RadioLog } from './radio';
 import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
-import { differentialStickingRisk, ecdPpg, killMudPpg, readOpenHole, type Layer } from './well';
+import {
+  annulusCapacityBblPerFt,
+  differentialStickingRisk,
+  ecdPpg,
+  killMudPpg,
+  maaspPsi,
+  readOpenHole,
+  type Layer,
+} from './well';
 
 /**
  * A margin reading when there's nothing to measure against (no open
@@ -48,7 +56,7 @@ import { differentialStickingRisk, ecdPpg, killMudPpg, readOpenHole, type Layer 
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 1;
+export const TOUR_STATE_VERSION = 2; // 2: live casing pressure and MAASP (plan v2 lamps)
 
 /** What the rig is doing. */
 export type Mode =
@@ -118,6 +126,10 @@ export interface Live {
   /** Shut-in pressures have settled and can be read. */
   shutInSettled: boolean;
   killMudPpg: number;
+  /** Pressure on the casing at surface, psi (the shut-in casing pressure; 0 when open). */
+  casingPsi: number;
+  /** The most casing pressure the shoe can take with this mud, psi. */
+  maaspPsi: number;
 }
 
 export interface TourState {
@@ -334,6 +346,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     sicpPsi: shutInfo.sicp,
     shutInSettled: shutInfo.settled,
     killMudPpg: shutInfo.settled ? killMudPpg(state.mud.ppg, shutInfo.sidpp, depth) : state.mud.ppg,
+    casingPsi: Math.max(0, shutInfo.sicp),
+    maaspPsi: shoeMaaspPsi(well, state.mud.ppg),
   };
 
   // 12. Timed modes run out.
@@ -465,13 +479,13 @@ function updateShutIn(
   // Casing pressure is higher than drillpipe pressure because the kick fluid
   // in the annulus is lighter than mud (gas weighs about 0.1 psi/ft).
   const kickBbl = state.kicks.reduce((s, k) => s + k.bbl, 0);
-  const kickHeightFt = Math.min(depth, kickBbl / drill.hole.annulusBblPerFt);
+  const kickHeightFt = Math.min(depth, kickBbl / annulusCapacityBblPerFt(RIGS[well.rig].holeIn, RIGS[well.rig].pipeOdIn));
   const sicp = backPsi + kickHeightFt * (wellTuning.psiPerFtPerPpg * state.mud.ppg - drill.gasGradientPsiPerFt);
   return { backPsi, backPpg: backPsi / (wellTuning.psiPerFtPerPpg * depth), sidpp: backPsi, sicp, settled };
 }
 
 function addKick(state: TourState, bbl: number, depthFt: number): void {
-  const outAt = state.circulatedBbl + annulusBbl(depthFt);
+  const outAt = state.circulatedBbl + annulusBbl(depthFt, RIGS[getWell(state.wellId).rig]);
   const last = state.kicks[state.kicks.length - 1];
   // Merge with the parcel that came in this same minute of circulation.
   if (last && Math.abs(last.outAtBbl - outAt) < 0.5) last.bbl += bbl;
@@ -512,7 +526,7 @@ function drillAhead(
   // Drilled solids creep the mud weight up.
   state.mud.ppg += (drill.mud.driftPpgPer1000Ft * ft) / 1000;
   // Too little flow leaves a cuttings bed behind.
-  if (annularVelocityFtMin(c.gpm) < drill.hole.minAnnularVelocityFtMin) {
+  if (annularVelocityFtMin(c.gpm, RIGS[well.rig]) < drill.hole.minAnnularVelocityFtMin) {
     state.hole.cuttingsPct += (drill.hole.cuttingsDragPctPer100Ft * ft) / 100;
   }
 
@@ -584,7 +598,7 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
   );
   if (shaleOpen && state.mode !== 'done') state.hole.swellPct += (h.shaleSwellPctPerHour * minutes) / 60;
   // Circulating fast enough, with the pipe turning, lifts the cuttings bed out.
-  if (gpm > 0 && rpm > 0 && annularVelocityFtMin(gpm) >= h.minAnnularVelocityFtMin) {
+  if (gpm > 0 && rpm > 0 && annularVelocityFtMin(gpm, RIGS[getWell(state.wellId).rig]) >= h.minAnnularVelocityFtMin) {
     state.hole.cuttingsPct = Math.max(0, state.hole.cuttingsPct - (h.cleanPctPerHour * minutes) / 60);
   }
 }
@@ -620,7 +634,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
       if (margin < g.connectionGasMarginPpg) {
         const thin = 1 - clamp(margin / g.connectionGasMarginPpg, 0, 1);
         const units = g.connectionMin + (g.connectionMax - g.connectionMin) * thin * streams.gas.range(0.7, 1);
-        state.gas.parcels.push({ units, outAtBbl: state.circulatedBbl + annulusBbl(state.holeDepthFt) });
+        state.gas.parcels.push({ units, outAtBbl: state.circulatedBbl + annulusBbl(state.holeDepthFt, RIGS[getWell(state.wellId).rig]) });
       }
       break;
     }
@@ -711,7 +725,17 @@ function emptyLive(well: WellSpec): Live {
     sicpPsi: 0,
     shutInSettled: false,
     killMudPpg: well.startMudPpg,
+    casingPsi: 0,
+    maaspPsi: shoeMaaspPsi(well, well.startMudPpg),
   };
+}
+
+/**
+ * MAASP at the casing shoe. Until leak-off tests arrive (milestone 2) the
+ * leak-off result is the fracture pressure of the rock just below the shoe.
+ */
+function shoeMaaspPsi(well: WellSpec, mudPpg: number): number {
+  return maaspPsi(layerAt(well, well.shoeFt + 1).fracPpg, mudPpg, well.shoeFt);
 }
 
 function margin(x: number): number {

@@ -1,11 +1,14 @@
 {
-  "about": "When each annunciator lamp lights: warn is amber, danger is red and flashing. Gains and losses are the pit gauge's reading in bbl.",
-  "kick":  { "warnGainBbl": 10, "dangerGainBbl": 20 },
-  "gas":   { "warnUnits": 100, "dangerUnits": 300 },
-  "h2s":   { "warnPpm": 10, "dangerPpm": 15 },
-  "loss":  { "warnLossBbl": 10, "dangerLossBbl": 25 },
-  "bit":   { "warnPct": 30, "dangerPct": 10 },
-  "hole":  { "warnPct": 60, "dangerPct": 40 },
-  "drag":  { "warnPct": 20, "dangerPct": 30 },
-  "csg":   { "warnMarginPpg": 0.2, "dangerMarginPpg": 0 }
+  "about": "Plan v2's lamp table: when each lamp lights. warn is amber (a circle), danger is red (a triangle, flashing). KICK: pit gain in bbl, or amber at once when a flow check finds flow. GAS: units over background. LOSS: mud lost to the rock, bbl per hour. SHOE: casing pressure as a share of MAASP. COST: share of the budget spent. BOP lights white while the BOP is closed (a status, not an alarm). ecdGauge.thinMarginPpg turns the ECD gauge amber when the hole pressure is that close to the edge of the mud window.",
+  "kick": { "warnGainBbl": 5, "dangerGainBbl": 10 },
+  "gas": { "warnOverBackground": 50, "dangerOverBackground": 200 },
+  "h2s": { "warnPpm": 10, "dangerPpm": 15 },
+  "loss": { "warnBblPerHour": 5, "dangerBblPerHour": 20 },
+  "shoe": { "warnShareOfMaasp": 0.8, "dangerShareOfMaasp": 0.95 },
+  "drag": { "warnPct": 20, "dangerPct": 30 },
+  "hole": { "warnPct": 60, "dangerPct": 40 },
+  "bit": { "warnPct": 25, "dangerPct": 10 },
+  "temp": { "warnF": 275, "dangerF": 300 },
+  "cost": { "warnShareOfBudget": 0.9, "dangerShareOfBudget": 1 },
+  "ecdGauge": { "thinMarginPpg": 0.2 }
 }

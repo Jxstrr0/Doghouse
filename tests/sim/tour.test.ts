@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { lamps } from '../../src/sim/alarms';
-import { advance, crewClock, timeScale, wallClock } from '../../src/sim/clock';
+import { lamps, slowsClock } from '../../src/sim/alarms';
+import { advance, crewClock, recentCrewCall, timeScale, wallClock } from '../../src/sim/clock';
 import { ecdPpg } from '../../src/sim/well';
 import {
   act,
   budgetLeft,
   createTour,
+  spent,
   pitGain,
   step,
   type Inputs,
@@ -58,8 +59,9 @@ describe('a tour', () => {
     run(s, GOOD, 30);
     // Read at the start of the step, before the bit moved a fraction of a foot.
     expect(s.live.ecdPpg).toBeCloseTo(ecdPpg(s.mud.ppg, 850, s.holeDepthFt, s.holeDepthFt), 3);
+    // Plan v2's standpipe formula, on the single rig: inside Kick's drilling range.
     expect(s.live.sppPsi).toBeGreaterThan(1500);
-    expect(s.live.sppPsi).toBeLessThan(3500);
+    expect(s.live.sppPsi).toBeLessThan(3211);
   });
 
   it('weights the mud up slowly, only while circulating', () => {
@@ -200,13 +202,32 @@ describe('kicks', () => {
 });
 
 describe('losses, bits and TD', () => {
-  it('loses mud and lights LOSS and CSG with mud too heavy for the shoe', () => {
+  it('loses mud and lights LOSS with mud too heavy for the shoe', () => {
     const s = createTour('practice', 'loss');
-    placeAt(s, 1000, 12.4);
-    run(s, { ...GOOD, gpm: 1100, mudTargetPpg: 12.4 }, 120);
-    expect(s.live.lossBblMin).toBeGreaterThan(0);
-    expect(lamps(s).loss).toBe('danger');
-    expect(lamps(s).csg).toBe('danger');
+    placeAt(s, 1000, 14);
+    run(s, { ...GOOD, gpm: 1100, mudTargetPpg: 14 }, 120);
+    // About 10 bbl an hour: over the 5 bbl/hr amber line, under the 20 bbl/hr red.
+    expect(s.live.lossBblMin * 60).toBeGreaterThan(5);
+    expect(lamps(s).loss).toBe('warn');
+    // SHOE reads casing pressure, which is zero with the well open.
+    expect(lamps(s).shoe).toBe('off');
+  });
+
+  it('lights SHOE when a shut-in pushes casing pressure towards MAASP, and BOP while closed', () => {
+    const s = createTour('practice', 'shoe');
+    placeAt(s, 4700, 10.6); // pay sand at 11.3 ppg: a kick
+    run(s, { ...GOOD, mudTargetPpg: 10.6 }, 120);
+    act(s, 'shutIn');
+    run(s, { ...GOOD, mudTargetPpg: 10.6 }, 300);
+    // The surface shoe at 450 ft with 12.4 ppg rock under it takes only
+    // (12.4 - 10.6) x 0.052 x 450 = 42 psi.
+    expect(s.live.maaspPsi).toBeCloseTo(42.1, 0);
+    expect(s.live.casingPsi).toBeGreaterThan(s.live.maaspPsi);
+    expect(lamps(s).shoe).toBe('danger');
+    expect(lamps(s).bop).toBe('on');
+    act(s, 'openUp');
+    step(s, GOOD, 1);
+    expect(lamps(s).bop).toBe('off');
   });
 
   it('a bit trip takes about an hour per 1,000 ft and brings a new bit', () => {
@@ -248,8 +269,50 @@ describe('losses, bits and TD', () => {
   });
 });
 
-describe('game clock', () => {
-  it('runs a game minute per real second, 4x on fast, slower shut in', () => {
+describe('the lamp table (plan v2)', () => {
+  it('lights KICK amber at a 5 bbl gain and red at 10', () => {
+    const s = createTour('practice', 'kicklamp');
+    s.pit.shownBbl = 4.9;
+    expect(lamps(s).kick).toBe('off');
+    s.pit.shownBbl = 5;
+    expect(lamps(s).kick).toBe('warn');
+    s.pit.shownBbl = 10;
+    expect(lamps(s).kick).toBe('danger');
+  });
+
+  it('reads GAS over background, LOSS per hour, TEMP, and COST against the budget', () => {
+    const s = createTour('practice', 'lamps');
+    s.gas.backgroundUnits = 300; // a high background alone lights nothing
+    expect(lamps(s).gas).toBe('off');
+    s.gas.arrivedUnits = 60;
+    expect(lamps(s).gas).toBe('warn');
+    s.gas.arrivedUnits = 200;
+    expect(lamps(s).gas).toBe('danger');
+    s.live.lossBblMin = 6 / 60;
+    expect(lamps(s).loss).toBe('warn');
+    s.live.temperatureF = 300;
+    expect(lamps(s).temp).toBe('danger');
+    expect(lamps(s).cost).toBe('off');
+    s.money.rig += 0.95 * 60000 - spent(s); // 95% of the budget spent
+    expect(lamps(s).cost).toBe('warn');
+  });
+
+  it('slows the clock only for KICK, GAS, H2S, LOSS, SHOE, and DRAG at red', () => {
+    const s = createTour('practice', 'slows');
+    s.bit.lifePct = 5; // BIT red: never slows the clock
+    s.live.temperatureF = 290;
+    expect(slowsClock(s)).toBe(false);
+    s.hole.cuttingsPct = 20; // drag over 20%: amber, still doesn't slow
+    expect(lamps(s).drag).toBe('warn');
+    expect(slowsClock(s)).toBe(false);
+    s.hole.cuttingsPct = 30;
+    expect(lamps(s).drag).toBe('danger');
+    expect(slowsClock(s)).toBe(true);
+  });
+});
+
+describe('game clock (plan v2 speeds)', () => {
+  it('runs a game minute per real second, 240x on fast, 10x shut in', () => {
     const s = createTour('practice', 'clock');
     expect(timeScale(s, 'normal')).toBe(60);
     expect(timeScale(s, 'fast')).toBe(240);
@@ -257,20 +320,37 @@ describe('game clock', () => {
     expect(timeScale(s, 'fast')).toBe(10);
   });
 
-  it('runs routine connections on the crew clock, played ones on a warning sign', () => {
+  it('runs routine connections at 240x, played ones at 15x on a warning sign', () => {
     const s = createTour('practice', 'crew');
     s.mode = 'connection';
     s.modeSecondsLeft = 240;
-    expect(timeScale(s, 'normal')).toBe(900);
+    expect(timeScale(s, 'normal')).toBe(240);
     expect(crewClock(s)).toBe(true);
     s.pit.shownBbl = 6; // a pit gain shows
-    expect(timeScale(s, 'normal')).toBe(60);
+    expect(timeScale(s, 'normal')).toBe(15);
     expect(crewClock(s)).toBe(false);
   });
 
-  it('drops fast back to normal when a lamp lights', () => {
+  it('plays a flow check at 15x and drops a trip to played time on a warning sign', () => {
+    const s = createTour('practice', 'modes');
+    act(s, 'flowCheck');
+    expect(timeScale(s, 'fast')).toBe(15);
+    s.mode = 'trip';
+    expect(timeScale(s, 'normal')).toBe(240);
+    s.gas.arrivedUnits = 120;
+    expect(timeScale(s, 'normal')).toBe(60);
+  });
+
+  it('drops fast back to played time on an early sign or a crew call', () => {
     const s = createTour('practice', 'slow');
-    s.bit.lifePct = 5;
+    s.bit.lifePct = 5; // BIT doesn't slow the clock
+    expect(timeScale(s, 'fast')).toBe(240);
+    s.radio.calls.push({ id: 99, atSeconds: s.seconds, speaker: 'mudLogger', key: 'radio.gas', params: {}, urgency: 'warn' });
+    expect(recentCrewCall(s)).toBe(true);
+    expect(timeScale(s, 'fast')).toBe(60);
+    s.seconds += 301;
+    expect(timeScale(s, 'fast')).toBe(240);
+    s.pit.shownBbl = 5; // KICK amber
     expect(timeScale(s, 'fast')).toBe(60);
   });
 

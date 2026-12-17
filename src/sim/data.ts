@@ -107,6 +107,27 @@ export const WELLS: Record<string, WellSpec> = {
   practice: practiceWell as WellSpec,
 };
 
+// A loaded save brings its own copy of the well (plan v2: a later change to
+// a well file never changes a well in progress). While that tour runs, its
+// copy wins over the well file of the same id.
+const savedWells = new Map<string, WellSpec>();
+
+/** Plays a loaded save's tour on its own copy of the well. */
+export function useSavedWell(well: WellSpec): void {
+  savedWells.clear();
+  savedWells.set(well.id, well);
+}
+
+/** Back to the well files (a new tour starts). */
+export function forgetSavedWells(): void {
+  savedWells.clear();
+}
+
+/** The well a tour runs on: a loaded save's copy, else the well file. */
+export function wellById(id: string): WellSpec | undefined {
+  return savedWells.get(id) ?? WELLS[id];
+}
+
 /** A well layer as the pressure model reads it. */
 export function toPressureLayer(layer: WellLayer): Layer {
   const permeable = ROCKS[layer.rock].permeable && layer.cPerm > 0;

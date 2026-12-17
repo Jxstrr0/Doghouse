@@ -5,8 +5,9 @@
 // A tour resumes where it stopped, with no rewinding (Kelbo, 17 Dec 2026):
 // it autosaves as it runs, so reloading can't undo a bad call.
 
-import { RIGS } from '../sim/data';
-import { TOUR_STATE_VERSION, createTour, getWell, type Inputs, type TourState } from '../sim/tour';
+import { forgetSavedWells, RIGS, useSavedWell } from '../sim/data';
+import { createTour, getWell, type Inputs, type TourState } from '../sim/tour';
+import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
 import type { Speed } from '../sim/clock';
 import type { Units } from '../ui/format';
 import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
@@ -121,6 +122,7 @@ function newSeed(): string {
 }
 
 export function newTour(settings: Settings = loadSettings()): Session {
+  forgetSavedWells(); // a new tour runs on today's well files
   const tour = createTour(settings.well, newSeed());
   return { tour, faders: startingFaders(tour), settings, guide: createGuide(tour) };
 }
@@ -128,16 +130,39 @@ export function newTour(settings: Settings = loadSettings()): Session {
 /** The saved session if there is one that still fits this version, or a new one. */
 export function loadSession(): Session {
   const settings = loadSettings();
-  const saved = read<{ tour: TourState; faders: FaderPositions; guide?: GuideState | null }>(TOUR_KEY);
-  if (saved && saved.tour?.version === TOUR_STATE_VERSION && saved.faders) {
-    return { tour: saved.tour, faders: saved.faders, settings, guide: saved.guide ?? createGuide(saved.tour) };
+  const saved = read<unknown>(TOUR_KEY);
+  if (saved !== null) {
+    try {
+      // 0.2.0.0 kept { tour, faders, guide } with no version or well of its own.
+      const raw = typeof saved === 'object' && 'version' in saved ? saved : fromLocalRecord(saved);
+      return sessionFromSave(migrate(raw), settings);
+    } catch (err) {
+      console.warn('Doghouse: the saved tour could not be read; starting a new one', err);
+    }
   }
   return newTour(settings);
 }
 
+/** What a save keeps of a session: the tour, faders, guide and the well itself. */
+export function toSave(session: Session): SaveData {
+  return {
+    version: CURRENT_VERSION,
+    tour: session.tour,
+    faders: session.faders,
+    guide: session.guide,
+    well: getWell(session.tour.wellId),
+  };
+}
+
+/** A session from a loaded save: the tour runs on the save's own copy of its well. */
+export function sessionFromSave(save: SaveData, settings: Settings): Session {
+  useSavedWell(save.well);
+  return { tour: save.tour, faders: save.faders, settings, guide: save.guide ?? createGuide(save.tour) };
+}
+
 export function saveSession(session: Session): void {
   if (session.scene) return; // a test scene never touches the player's save
-  write(TOUR_KEY, { tour: session.tour, faders: session.faders, guide: session.guide });
+  write(TOUR_KEY, toSave(session));
   write(SETTINGS_KEY, session.settings);
 }
 

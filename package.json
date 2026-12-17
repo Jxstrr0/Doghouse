@@ -11,9 +11,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "size": "node scripts/check-first-load.mjs",
-    "check": "npm run typecheck && npm run test && npm run build && npm run size && npm run layout",
+    "check": "npm run typecheck && npm run test && npm run build && npm run size && npm run layout && npm run render-check",
     "credits": "node scripts/credits.mjs",
-    "layout": "node scripts/layout.mjs"
+    "layout": "node scripts/layout.mjs",
+    "render-check": "node scripts/render-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/sofia-sans-condensed": "^5.3.1",

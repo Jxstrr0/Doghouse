@@ -14,7 +14,7 @@ You need Node 22 or newer.
 ```sh
 npm install      # once
 npm run dev      # play it locally (open the address it prints)
-npm run check    # type check, tests, build, size budget and layout check, like the PR check
+npm run check    # type check, tests, build, size budget, layout and 3D checks, like the PR check
 ```
 
 The layout check (`npm run layout`, `scripts/layout.mjs`) opens every screen on a
@@ -22,6 +22,17 @@ The layout check (`npm run layout`, `scripts/layout.mjs`) opens every screen on 
 needs Playwright's Chromium once: `npx playwright install chromium`. Run
 `LAYOUT_SHOTS=1 npm run layout` to save a picture of each screen in
 `layout-shots/`.
+
+The 3D window check (`npm run render-check`, `scripts/render-check.mjs`)
+makes sure the 3D cab window draws, stays under the phone's triangle and
+draw-call budget, comes back after the phone takes the graphics away, and
+that the Flat choice draws no 3D. `RENDER_SHOTS=1` saves pictures too.
+
+Testing the 3D window on a phone: add `?perf=1` to the address to see the
+quality tier, frame rate, draw calls and triangles over the window, and
+`?gfx=full`, `?gfx=lite` or `?gfx=flat` to force a tier for that visit.
+Players choose on the pause card under Graphics (Auto, Full, Lite, Flat)
+and Frame rate (60, or 30 to save battery).
 
 `CLAUDE.md` holds the rules the code keeps; `docs/STATUS.md` says where the
 build stands.

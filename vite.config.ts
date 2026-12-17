@@ -50,6 +50,9 @@ export default defineConfig({
     // Keep the inline-asset limit at 0 so every file is a real file the
     // security policy and the size check can see.
     assetsInlineLimit: 0,
+    // three.js is one big file (about 560 kB, 140 kB gzipped). It loads after
+    // the first frame (src/render/stage.ts), so it doesn't slow the start.
+    chunkSizeWarningLimit: 700,
   },
   test: {
     include: ['tests/**/*.test.ts'],

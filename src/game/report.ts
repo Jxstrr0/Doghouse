@@ -116,8 +116,8 @@ export function verdictOf(tour: TourState, grades: Record<KickGrade, number>, vs
 }
 
 /** The share card's file name: no player details, just the game, the well and the player's local date. */
-export function shareFileName(report: WellReport, today: Date): string {
+export function shareFileName(wellId: string, today: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0');
   const d = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
-  return `doghouse-${report.wellId.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${d}.png`;
+  return `doghouse-${wellId.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${d}.png`;
 }

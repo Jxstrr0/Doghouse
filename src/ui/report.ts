@@ -7,8 +7,8 @@
 
 import { t, tDynamic } from '../data/strings';
 import type { Settlement } from '../game/economy';
-import type { WellReport } from '../game/report';
 import type { KickGrade, KickRecord } from '../sim/kill';
+import { shareFileName, type WellReport } from '../game/report';
 import { el, setData, setText } from './dom';
 import { num, type Formatter } from './format';
 
@@ -16,6 +16,8 @@ import { num, type Formatter } from './format';
 export type ReportLevel = 'ok' | 'warn' | 'danger';
 
 export interface ReportView {
+  /** For the share card's file name. */
+  wellId: string;
   /** Well · region · rig. */
   kicker: string;
   title: string;
@@ -30,6 +32,8 @@ export interface ReportView {
   /** Hours on the well, and against par when there is one. */
   heroNote: string;
   rows: [string, string][];
+  /** Four short numbers for the share card's tiles: depth, rig time, kicks, biggest gain. */
+  tiles: [string, string][];
   /** The money settled under the contract: what Sundog was paid, what it paid, the profit. */
   money: { title: string; rows: [string, string][]; total: [string, string] };
   /** Reputation gained or lost, with the reasons. */
@@ -66,6 +70,7 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
   const lost = report.verdict === 'lost';
   const s = report.settlement;
   return {
+    wellId: report.wellId,
     kicker: t('report.kicker', {
       well: tDynamic(`well.${report.wellId}`),
       region: tDynamic(`region.${report.region}`),
@@ -78,6 +83,12 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
     hero: hero(report, f),
     heroNote: heroNote(report),
     rows: rows(report, f),
+    tiles: [
+      [t('report.depth'), f.full(f.depth, report.depthFt)],
+      [t('done.time'), t('done.hours', { hours: num(report.hours, 1) })],
+      [t('report.kicksShutIn'), num(report.kicks.length)],
+      [t('done.maxGain'), f.full(f.volume, report.maxGainBbl)],
+    ],
     money: moneyView(s, f),
     reputation: {
       title: t('report.reputation', { change: signedNum(s.reputation.change) }),
@@ -193,6 +204,24 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
   const kicks = el('ul', { class: 'report__kicks', hidden: true });
   const again = el('button', { class: 'big-button', type: 'button' }, [t('done.again')]);
   again.addEventListener('click', () => hooks.onAgain());
+  // Share: the report as a picture (src/ui/shareCard.ts), loaded only when asked for.
+  const share = el('button', { class: 'choice report__share', type: 'button' }, [t('share.button')]);
+  const shareNote = el('p', { class: 'overlay__fine', 'aria-live': 'polite' });
+  let shown: ReportView | null = null;
+  share.addEventListener('click', async () => {
+    if (!shown || share.disabled) return;
+    share.disabled = true;
+    setText(shareNote, t('share.making'));
+    try {
+      const { shareReport } = await import('./shareCard');
+      const result = await shareReport(shown, shareFileName(shown.wellId, new Date()));
+      setText(shareNote, result === 'failed' ? t('share.failed') : result === 'downloaded' ? t('share.saved') : '');
+    } catch {
+      setText(shareNote, t('share.failed'));
+    } finally {
+      share.disabled = false;
+    }
+  });
 
   const root = el(
     'div',
@@ -210,7 +239,8 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
         repList,
         kicksTitle,
         kicks,
-        again,
+        el('div', { class: 'report__actions' }, [share, again]),
+        shareNote,
       ]),
     ],
   );
@@ -220,6 +250,8 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
   return {
     root,
     show(view) {
+      shown = view;
+      setText(shareNote, '');
       setText(kicker, view.kicker);
       assisted.hidden = !view.assisted;
       setText(assisted, view.assisted ?? '');

@@ -1325,6 +1325,17 @@ button {
   gap: 8px;
 }
 
+/* Share sits above Drill another, which stays the big button. */
+.report__actions {
+  display: grid;
+  gap: 8px;
+}
+
+.report__share {
+  text-align: center;
+  font-weight: 700;
+}
+
 /* A kick's grade: the word says it, the colour backs it up. */
 .report__grade {
   flex: none;

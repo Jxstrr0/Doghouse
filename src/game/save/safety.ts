@@ -151,9 +151,18 @@ export type FileResult = 'shared' | 'downloaded' | 'cancelled' | 'failed';
  * Hands the player a text file: the share sheet first (on iPhone it offers
  * "Save to Files" and works in a Home Screen app), else a download.
  */
-export async function saveBackupFile(text: string, name: string): Promise<FileResult> {
+export function saveBackupFile(text: string, name: string): Promise<FileResult> {
+  return handOverFile(new Blob([text], { type: 'text/plain' }), name);
+}
+
+/**
+ * Hands the player any file (a backup, the well report's picture): the share
+ * sheet first, else a download. Nothing leaves the phone unless the player
+ * picks somewhere to send it.
+ */
+export async function handOverFile(blob: Blob, name: string): Promise<FileResult> {
   try {
-    const file = new File([text], name, { type: 'text/plain' });
+    const file = new File([blob], name, { type: blob.type });
     if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
@@ -168,7 +177,7 @@ export async function saveBackupFile(text: string, name: string): Promise<FileRe
     // No File or share support: try a download.
   }
   try {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = name;

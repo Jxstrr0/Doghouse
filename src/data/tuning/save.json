@@ -1,0 +1,6 @@
+{
+  "about": "Save codes and save safety (src/game/save/, src/game/safety.ts). maxCodeChars: longest pasted text read as a code (a tour's code is about 5,000). maxInflatedBytes: most a code may unpack to, so a hostile code can't eat the phone's memory. backupReminderDays: the quiet reminder shows this long after the last backup (plan v2: 14).",
+  "maxCodeChars": 200000,
+  "maxInflatedBytes": 2000000,
+  "backupReminderDays": 14
+}

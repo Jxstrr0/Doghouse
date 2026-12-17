@@ -11,7 +11,7 @@
 // Pure: reads the tour state, changes nothing.
 
 import t from '../data/tuning/alarms.json';
-import { budgetLeft, dragPct, getWell, holePct, type TourState } from './tour';
+import { budgetLeft, dragPct, holePct, type TourState } from './tour';
 
 /** The nine lamps on the main panel, in their fixed places. */
 export const MAIN_LAMPS = ['kick', 'gas', 'h2s', 'loss', 'shoe', 'drag', 'hole', 'bit', 'crew'] as const;
@@ -43,7 +43,7 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
   const flowing = state.mode === 'flowCheck' && state.flowCheck.sawFlow;
   const kickByGain = high(gain, t.kick.warnGainBbl, t.kick.dangerGainBbl);
   const kick = flowing && kickByGain === 'off' ? 'warn' : kickByGain;
-  const budget = getWell(state.wellId).budget;
+  const budget = state.plan.budget;
   const spentShare = budget > 0 ? (budget - budgetLeft(state)) / budget : 0;
   const shoeShare = live.maaspPsi > 0 ? live.casingPsi / live.maaspPsi : live.casingPsi > 0 ? Infinity : 0;
   return {

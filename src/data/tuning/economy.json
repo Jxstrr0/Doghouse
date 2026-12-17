@@ -1,0 +1,48 @@
+{
+  "about": "The economy sheet (plan v2, Money and reputation): every money and reputation number in one place, for the balance bot to tune against its targets. Read by src/sim/plan.ts (par, prices, budgets) and src/game/economy.ts (what a finished well pays).",
+  "rigTime": {
+    "about": "Rig time is charged per game hour: the rig's day rate (rigs.json) divided by 24, times scale. Game hours are short (a whole well fits in a tour or two), so the scale lifts rig time to about half of a par well's cost, plan v2's target (tests/sim/plan.test.ts checks it on the practice well).",
+    "scale": 9
+  },
+  "par": {
+    "about": "Par is the rig time an expert crew would need for the plan (plan v2). The expert drills at wobKlb and rpm (never so light a PDC bounces), keeps planned mud (the section's highest forecast pore plus mudOverbalancePpg, never under the well's starting mud), trips for a new bit once it is down to bitChangeAtPct, and loses no time to trouble. stepFt is how finely the hole is walked.",
+    "wobKlb": 40,
+    "rpm": 180,
+    "mudOverbalancePpg": 0.3,
+    "bitChangeAtPct": 10,
+    "stepFt": 10
+  },
+  "contracts": {
+    "about": "What Sundog is paid (plan v2, Contracts). Daywork: the operator pays rig time at the rig rate, which is Sundog's own rig cost marked up by dayworkMarkup, and pays the consumables against a budget of par cost plus dayworkBudgetSlack; the bonus is bonusShare of the fee when the well reaches TD under budget with no lost-time incident. Footage: a price per foot set so a par well earns footageMargin of the fee; Sundog pays everything. Turnkey: par cost plus turnkeyMarkup for the finished well, paid only at handover; Sundog pays everything. A lost well pays nothing on footage or turnkey; on daywork the hours are still paid, without the bonus.",
+    "dayworkMarkup": 0.25,
+    "dayworkBudgetSlack": 0.2,
+    "bonusShare": 0.1,
+    "footageMargin": 0.25,
+    "turnkeyMarkup": 0.3
+  },
+  "kickTolerance": {
+    "about": "Kick tolerance (plan v2, Well control): the largest gas kick that can be shut in and circulated out without passing MAASP, per section, worked from the forecast. The kick comes from the section's worst pore pressure (forecast plus the region's offset) or, if the planned mud already covers that, from minIntensityPpg over the mud. Under warnBbl the plan screen shows it amber; at zero the section can't take a kick at all (red).",
+    "minIntensityPpg": 0.5,
+    "warnBbl": 10
+  },
+  "casingMarker": {
+    "about": "Where the plan screen's casing-point marker may go: at least clearFt below the shoe and above TD, in steps of stepFt.",
+    "clearFt": 200,
+    "stepFt": 10
+  },
+  "reputation": {
+    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100). Recordables, spills, H2S and lost-time incidents join in milestone 6 with the incidents. A clean well reaches TD with no kick written up.",
+    "start": 20,
+    "cleanWell": 4,
+    "underPar": 2,
+    "kickKilledCleanly": 3,
+    "bigKick": -5,
+    "bigKickBbl": 25,
+    "blowout": -30
+  },
+  "money": {
+    "about": "Plan v2's starting money and bank line, for the career (milestone 6).",
+    "startingDollars": 250000,
+    "bankLineDollars": -500000
+  }
+}

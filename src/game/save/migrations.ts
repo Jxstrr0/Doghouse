@@ -15,7 +15,8 @@
 // old shape no longer exists in the code.
 
 import { getWell, TOUR_STATE_VERSION, type TourState } from '../../sim/tour';
-import type { WellSpec } from '../../sim/data';
+import type { BitType, WellSpec } from '../../sim/data';
+import { defaultChoices, makePlan } from '../../sim/plan';
 import type { GuideState } from '../guide';
 
 /** The save version is the tour state's version. */
@@ -65,8 +66,32 @@ export interface Migration {
 const isRecord = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** One step per version change, in order. None yet: version 5 is the first kept. */
-export const MIGRATIONS: readonly Migration[] = [];
+/** One step per version change, in order. */
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    // 0.5.0.0: the tour carries its plan (contract, bit, casing points, par,
+    // pay and budget). A tour from before plans is priced as the well file's
+    // own plan, on the bit it was spudded with, at today's economy sheet.
+    from: 5,
+    to: 6,
+    up(raw) {
+      const { tour, well } = raw;
+      if (!isRecord(tour) || !isRecord(well) || !Array.isArray(well.layers)) throw new SaveFormatError('v5 tour');
+      const spec = well as unknown as WellSpec;
+      const bit = isRecord(tour.bit) && (tour.bit.type === 'pdc' || tour.bit.type === 'tricone') ? (tour.bit.type as BitType) : spec.bit;
+      let plan;
+      try {
+        plan = makePlan(spec, { ...defaultChoices(spec), bit });
+      } catch {
+        throw new SaveFormatError('v5 well');
+      }
+      // Wells before version 6 carried their own budget. A tour already
+      // under way keeps it, so the COST lamp doesn't change mid-well.
+      if (typeof well.budget === 'number' && well.budget > 0) plan = { ...plan, budget: well.budget };
+      return { ...raw, tour: { ...tour, version: 6, plan } };
+    },
+  },
+];
 
 /**
  * The tour as 0.2.0.0 kept it in localStorage (`doghouse.tour.v1`):
@@ -118,7 +143,7 @@ function check(raw: Raw): SaveData {
   for (const key of ['seconds', 'holeDepthFt'] as const) {
     if (!isNumber(tour[key]) || (tour[key] as number) < 0) throw new SaveFormatError(`tour ${key}`);
   }
-  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe'] as const) {
+  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan'] as const) {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
   }
   if (!isRecord(well) || well.id !== tour.wellId || !Array.isArray(well.layers) || well.layers.length === 0) {

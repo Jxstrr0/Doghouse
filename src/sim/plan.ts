@@ -1,0 +1,308 @@
+// The well plan (plan v2, "Plan screen" and "Money and reputation"): the
+// choices made before spudding (contract, bit, casing points) and what they
+// work out to: par time, the par well's cost, what Sundog is paid, the
+// budget, the mud each section wants and its kick tolerance.
+//
+// Everything here reads the forecast (the well file), never the truth: it is
+// what the operator and the plan screen know before the bit turns.
+//
+// Pure: no DOM, no clock, no Math.random. Every number is in
+// src/data/tuning/economy.json or the other tuning files.
+
+import casingTuning from '../data/tuning/casing.json';
+import drill from '../data/tuning/drilling.json';
+import economy from '../data/tuning/economy.json';
+import { REGIONS, RIGS, ROCKS, layerAt, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
+import { bitWearPct, ropFtPerHr } from './drilling';
+import { annulusCapacityBblPerFt, hydrostaticPsi, maaspPsi } from './well';
+
+export const CONTRACTS = ['daywork', 'footage', 'turnkey'] as const;
+export type ContractType = (typeof CONTRACTS)[number];
+
+/** What the player picks on the plan screen. */
+export interface PlanChoices {
+  contract: ContractType;
+  bit: BitType;
+  /** Intermediate casing points, ft, shallowest first (production casing at TD isn't one). */
+  casingPoints: number[];
+}
+
+/** A plan as the tour carries it: the choices and what they were priced at. */
+export interface TourPlan extends PlanChoices {
+  /** Rig time an expert crew would need for this plan, game hours. */
+  parHours: number;
+  /** A par well's cost: rig time at Sundog's rig cost plus bits, mud and casing, dollars. */
+  parCost: number;
+  /**
+   * What Sundog is paid: daywork, dollars per game hour of rig time; footage,
+   * dollars per foot drilled; turnkey, dollars for the finished well.
+   */
+  rate: number;
+  /**
+   * The budget in the top strip, dollars. Daywork: the operator's budget for
+   * the well (over it, the bonus goes). Footage and turnkey: the fee at TD,
+   * so spending past it loses money.
+   */
+  budget: number;
+}
+
+/** A point on the par drilling curve: where an expert crew would be, and when. */
+export interface ParPoint {
+  hours: number;
+  depthFt: number;
+}
+
+export interface Par {
+  hours: number;
+  /** Bits used, the first included. */
+  bits: number;
+  bitDollars: number;
+  mudDollars: number;
+  casingDollars: number;
+  rigDollars: number;
+  /** Depth against time for the report's drilling curve (actual against par). */
+  curve: ParPoint[];
+}
+
+/** One open-hole section: from a shoe down to the next casing point or TD. */
+export interface Section {
+  shoeFt: number;
+  baseFt: number;
+  /** The mud the plan carries here: the section's highest forecast pore plus the margin, ppg. */
+  mudPpg: number;
+  /** The forecast fracture pressure at the shoe, ppg (what MAASP is worked from). */
+  shoeFracPpg: number;
+  /** Kick tolerance, bbl (0: can't take a kick at all; Infinity: no permeable rock here). */
+  kickBbl: number;
+  level: 'ok' | 'warn' | 'danger';
+  /** The planned mud is heavier than the weakest rock below the shoe: losses are certain. */
+  mudOverFrac: boolean;
+}
+
+/** Rig time, dollars per game hour (Sundog's own cost of running the rig). */
+export function rigHourDollars(rig: RigSpec): number {
+  return (rig.dayRate / 24) * economy.rigTime.scale;
+}
+
+/** The plan the well file suggests: its first contract, its bit and its casing points. */
+export function defaultChoices(well: WellSpec): PlanChoices {
+  return { contract: offeredContracts(well)[0] ?? 'daywork', bit: well.bit, casingPoints: [...well.casingPoints] };
+}
+
+/** The contracts this well is offered on. */
+export function offeredContracts(well: WellSpec): ContractType[] {
+  return well.contracts && well.contracts.length > 0 ? [...well.contracts] : ['daywork'];
+}
+
+/** Where the casing-point marker may go, ft: clear of the shoe and TD. */
+export function casingRange(well: WellSpec): { minFt: number; maxFt: number; stepFt: number } {
+  const m = economy.casingMarker;
+  return { minFt: well.shoeFt + m.clearFt, maxFt: well.tdFt - m.clearFt, stepFt: m.stepFt };
+}
+
+/** Casing points tidied: inside the marker's range, on its steps, in order, no repeats. */
+export function tidyCasingPoints(well: WellSpec, points: readonly number[]): number[] {
+  const { minFt, maxFt, stepFt } = casingRange(well);
+  const tidy = points
+    .filter((ft) => Number.isFinite(ft))
+    .map((ft) => Math.min(maxFt, Math.max(minFt, Math.round(ft / stepFt) * stepFt)));
+  return [...new Set(tidy)].sort((a, b) => a - b);
+}
+
+function permeable(layer: WellLayer): boolean {
+  return ROCKS[layer.rock].permeable && layer.cPerm > 0;
+}
+
+/** The layers that reach into an interval of hole. */
+function layersIn(well: WellSpec, topFt: number, baseFt: number): WellLayer[] {
+  return well.layers.filter((l) => l.baseFt > topFt && l.topFt < baseFt);
+}
+
+/**
+ * The mud the plan carries between two depths: the highest forecast pore of
+ * any permeable rock there plus the overbalance margin, and never lighter
+ * than the well's starting mud.
+ */
+export function plannedMudPpg(well: WellSpec, topFt: number, baseFt: number): number {
+  const pores = layersIn(well, topFt, baseFt).filter(permeable).map((l) => l.porePpg);
+  const need = pores.length > 0 ? Math.max(...pores) + economy.par.mudOverbalancePpg : 0;
+  return Math.round(Math.max(well.startMudPpg, need) * 10) / 10;
+}
+
+/** The open-hole sections for a set of casing points: surface shoe to the first point, and so on to TD. */
+export function sectionsOf(well: WellSpec, casingPoints: readonly number[]): Section[] {
+  const shoes = [well.shoeFt, ...tidyCasingPoints(well, casingPoints)];
+  return shoes.map((shoeFt, i) => {
+    const baseFt = shoes[i + 1] ?? well.tdFt;
+    const mudPpg = plannedMudPpg(well, shoeFt, baseFt);
+    const shoeFracPpg = layerAt(well, shoeFt).fracPpg;
+    const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseFt).map((l) => l.fracPpg));
+    const kickBbl = kickToleranceBbl(well, RIGS[well.rig], { shoeFt, baseFt, mudPpg, shoeFracPpg });
+    const level = kickBbl <= 0 ? 'danger' : kickBbl < economy.kickTolerance.warnBbl ? 'warn' : 'ok';
+    return { shoeFt, baseFt, mudPpg, shoeFracPpg, kickBbl, level, mudOverFrac: mudPpg >= weakest };
+  });
+}
+
+/**
+ * Kick tolerance, bbl: the largest gas kick that can be shut in and
+ * circulated out of a section without the casing pressure passing MAASP.
+ * The standard well-control working:
+ *
+ *   MAASP = (FG_shoe - MW) x 0.052 x D_shoe
+ *   P_kick = (MW + KI) x 0.052 x D_kick       (KI: kick intensity, ppg)
+ *   h_max = (MAASP - KI x 0.052 x D_kick) / (0.052 x MW - G_gas)   ft of gas
+ *   V = h_max x annular capacity x min(1, P_frac,shoe / P_kick)
+ *
+ * The last factor is Boyle's law: a bubble that just fits at the shoe was
+ * smaller down at the kick's pressure. Kick intensity is the section's worst
+ * pore pressure (forecast plus the region's offset) over the planned mud, or
+ * the tuning's minimum if the mud already covers it. Only permeable rock can
+ * kick; a section without any has no limit (Infinity). The annulus is the
+ * sim's: drill pipe in the main hole.
+ */
+export function kickToleranceBbl(
+  well: WellSpec,
+  rig: RigSpec,
+  s: { shoeFt: number; baseFt: number; mudPpg: number; shoeFracPpg: number },
+): number {
+  const offset = REGIONS[well.region]?.offsetPpg ?? 0;
+  const kickers = layersIn(well, s.shoeFt, s.baseFt).filter(permeable);
+  if (kickers.length === 0) return Infinity;
+  const t = economy.kickTolerance;
+  // The worst kick: the highest pore over the mud, taken at the bottom of its
+  // layer in the section; at the minimum intensity, from the deepest permeable rock.
+  let intensity = t.minIntensityPpg;
+  let depthFt = Math.min(Math.max(...kickers.map((l) => l.baseFt)), s.baseFt);
+  for (const l of kickers) {
+    const ki = l.porePpg + offset - s.mudPpg;
+    if (ki > intensity) {
+      intensity = ki;
+      depthFt = Math.min(l.baseFt, s.baseFt);
+    }
+  }
+  const maasp = maaspPsi(s.shoeFracPpg, s.mudPpg, s.shoeFt);
+  const underPsi = hydrostaticPsi(intensity, depthFt);
+  const gradient = hydrostaticPsi(s.mudPpg, 1) - drill.gasGradientPsiPerFt;
+  const heightFt = (maasp - underPsi) / gradient;
+  if (heightFt <= 0) return 0;
+  const kickPsi = hydrostaticPsi(s.mudPpg + intensity, depthFt);
+  const shoeFracPsi = hydrostaticPsi(s.shoeFracPpg, s.shoeFt);
+  return heightFt * annulusCapacityBblPerFt(rig.holeIn, rig.pipeOdIn) * Math.min(1, shoeFracPsi / kickPsi);
+}
+
+/**
+ * Par: the well drilled by an expert crew on this plan, with no trouble.
+ * Walks the hole in small steps: drilling time from the sim's own ROP
+ * formula at the expert's weight and speed, a connection every stand, a trip
+ * whenever the bit is worn down, casing run and cemented at each point and
+ * the leak-off test after it. Mud weight-ups are costed as the plan carries
+ * heavier mud section by section.
+ */
+export function parFor(well: WellSpec, choices: PlanChoices): Par {
+  const p = economy.par;
+  const rig = RIGS[well.rig];
+  const sections = sectionsOf(well, choices.casingPoints);
+  let hours = 0;
+  let depth = well.startDepthFt;
+  let life = 100;
+  let bits = 1;
+  let mudDollars = 0;
+  let casingDollars = 0;
+  let mud = well.startMudPpg;
+  let sinceStand = 0;
+  const curve: ParPoint[] = [{ hours: 0, depthFt: depth }];
+  const mark = (): void => {
+    curve.push({ hours: Math.round(hours * 1000) / 1000, depthFt: Math.round(depth) });
+  };
+  for (const [i, s] of sections.entries()) {
+    if (i > 0) {
+      // Casing at the top of this section: trip out, run it, cement, trip in; then the leak-off test.
+      const c = casingTuning;
+      hours += (s.shoeFt / 1000) * (drill.bit.tripHoursPer1000Ft + c.runHoursPer1000Ft) + c.cementHours;
+      hours += c.leakOffMinutes / 60;
+      casingDollars += s.shoeFt * c.dollarsPerFt + c.cementJobDollars;
+      mark();
+    }
+    if (s.mudPpg > mud) {
+      mudDollars += (s.mudPpg - mud) * drill.mud.activeSystemBbl * drill.mud.weightUpDollarsPerPpgBbl;
+      mud = s.mudPpg;
+    }
+    while (depth < s.baseFt - 1e-6) {
+      const ft = Math.min(p.stepFt, s.baseFt - depth);
+      const layer = layerAt(well, depth + ft / 2);
+      const overbalancePsi = Math.max(0, hydrostaticPsi(mud - layer.porePpg, depth + ft));
+      const rop = ropFtPerHr({
+        rock: layer.rock,
+        bit: choices.bit,
+        wobKlb: p.wobKlb,
+        rpm: p.rpm,
+        bitLifePct: life,
+        overbalancePsi,
+        holePct: 100,
+      });
+      hours += ft / rop;
+      depth += ft;
+      life -= bitWearPct({ rock: layer.rock, bit: choices.bit, wobKlb: p.wobKlb, rpm: p.rpm, feet: ft });
+      sinceStand += ft;
+      if (sinceStand >= rig.standFt - 1e-6 && depth < well.tdFt - 1e-6) {
+        sinceStand -= rig.standFt;
+        hours += rig.connectionMinutes / 60;
+      }
+      if (life <= p.bitChangeAtPct && depth < well.tdFt - 1e-6) {
+        hours += (depth / 1000) * drill.bit.tripHoursPer1000Ft;
+        life = 100;
+        bits += 1;
+        mark();
+      }
+      if (Math.round(depth) % 100 === 0) mark();
+    }
+  }
+  mark();
+  const rigDollars = hours * rigHourDollars(rig);
+  return { hours, bits, bitDollars: bits * drill.bit.price[choices.bit], mudDollars, casingDollars, rigDollars, curve };
+}
+
+/** A par well's cost: rig time plus bits, mud and casing, dollars. */
+export function parCost(par: Par): number {
+  return par.rigDollars + par.bitDollars + par.mudDollars + par.casingDollars;
+}
+
+/** The plan priced: par, what Sundog is paid and the budget. */
+export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
+  const c = economy.contracts;
+  const tidy: PlanChoices = { ...choices, casingPoints: tidyCasingPoints(well, choices.casingPoints) };
+  const par = parFor(well, tidy);
+  const cost = parCost(par);
+  const footageFt = Math.max(1, well.tdFt - well.startDepthFt);
+  let rate: number;
+  let budget: number;
+  switch (tidy.contract) {
+    case 'daywork':
+      rate = rigHourDollars(RIGS[well.rig]) * (1 + c.dayworkMarkup);
+      budget = cost * (1 + (well.budgetSlack ?? c.dayworkBudgetSlack));
+      break;
+    case 'footage':
+      budget = cost / (1 - c.footageMargin);
+      rate = budget / footageFt;
+      break;
+    case 'turnkey':
+      rate = cost * (1 + c.turnkeyMarkup);
+      budget = rate;
+      break;
+  }
+  return { ...tidy, parHours: par.hours, parCost: cost, rate, budget: Math.round(budget) };
+}
+
+/**
+ * What Sundog would make on a par well with this plan, dollars: the
+ * estimated profit on the plan screen. Daywork: the markup on par rig time
+ * plus the bonus. Footage and turnkey: the fee less the par cost.
+ */
+export function parProfit(well: WellSpec, plan: TourPlan): number {
+  if (plan.contract === 'daywork') {
+    const fee = plan.parHours * plan.rate;
+    const rig = plan.parHours * rigHourDollars(RIGS[well.rig]);
+    return fee - rig + fee * economy.contracts.bonusShare;
+  }
+  return plan.budget - plan.parCost;
+}

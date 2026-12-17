@@ -1296,11 +1296,17 @@ button {
   color: var(--danger);
 }
 
-.report__total {
+.summary .report__total {
   padding-top: 6px;
   border-top: 1px solid var(--cab-line);
   color: var(--text);
   font-weight: 800;
+}
+
+/* The total's line runs unbroken across the column gap. */
+.summary dd.report__total {
+  margin-left: -12px;
+  padding-left: 12px;
 }
 
 .report__kicks {

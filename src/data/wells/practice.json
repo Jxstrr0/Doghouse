@@ -1,5 +1,5 @@
 {
-  "about": "Milestone 1's practice well: an Esker Plains vertical well of about one tour, built to teach the mud window. A water sand, a gas sand that wants more mud than the start, hard anhydrite and dolomite for the bit, and an overpressured light-oil pay sand at the bottom. fluid says what a permeable layer gives if it kicks. cPerm sits ten times above plan v2's starting range (0.0005 to 0.004) so a kick grows to 10 bbl in about a minute and a half of play, plan v2's tuning target; the balance bot will settle it. Depths are true vertical ft; pore and frac are ppg equivalents. Surface casing is already set to shoeFt and tested; the plan sets intermediate casing at 2,950 ft, above the gas sand, so a deep shut-in no longer breaks down the shallow shoe. The offset wells flag a possible transition zone between 3,300 and 3,700 ft. The budget covers the intermediate casing and cement job.",
+  "about": "Milestone 1's practice well: an Esker Plains vertical well of about one tour, built to teach the mud window. A water sand, a gas sand that wants more mud than the start, hard anhydrite and dolomite for the bit, and an overpressured light-oil pay sand at the bottom. fluid says what a permeable layer gives if it kicks. cPerm sits ten times above plan v2's starting range (0.0005 to 0.004) so a kick grows to 10 bbl in about a minute and a half of play, plan v2's tuning target; the balance bot will settle it. Depths are true vertical ft; pore and frac are ppg equivalents. Surface casing is already set to shoeFt and tested; the plan sets intermediate casing at 2,950 ft, above the gas sand, so a deep shut-in no longer breaks down the shallow shoe. The offset wells flag a possible transition zone between 3,300 and 3,700 ft. The budget and par come from the plan (src/sim/plan.ts). The operator offers all three contracts here until ranks gate them (milestone 6).",
   "id": "practice",
   "region": "esker",
   "rig": "single",
@@ -7,10 +7,10 @@
   "tdFt": 4800,
   "shoeFt": 450,
   "casingPoints": [2950],
+  "contracts": ["daywork", "footage", "turnkey"],
   "possibleTransition": { "topFt": 3300, "baseFt": 3700 },
   "startDepthFt": 450,
   "startMudPpg": 10.2,
-  "budget": 200000,
   "start": { "month": 11, "day": 2, "minute": 360 },
   "layers": [
     { "rock": "shale",     "topFt": 0,    "baseFt": 1200, "porePpg": 8.6,  "fracPpg": 12.4, "cPerm": 0 },

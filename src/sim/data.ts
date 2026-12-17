@@ -7,6 +7,7 @@ import firstWell from '../data/wells/first.json';
 import practiceWell from '../data/wells/practice.json';
 import rockJson from '../data/tuning/rock.json';
 import type { Layer } from './well';
+import type { ContractType } from './plan';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
@@ -97,7 +98,10 @@ export interface WellSpec {
   guide?: { flowCheckFt: number };
   startDepthFt: number;
   startMudPpg: number;
-  budget: number;
+  /** The contracts the operator offers on this well, the plan screen's default first (daywork if not set). */
+  contracts?: ContractType[];
+  /** The operator's daywork budget over par cost, if not economy.json's dayworkBudgetSlack (a share: 0.2 is 20%). */
+  budgetSlack?: number;
   start: { month: number; day: number; minute: number };
   layers: WellLayer[];
 }

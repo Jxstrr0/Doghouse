@@ -12,6 +12,7 @@ import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
 import { buildReport } from '../game/report';
+import { settle } from '../game/economy';
 import { reportView, type ReportView } from './report';
 
 export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit'] as const;
@@ -193,7 +194,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     helper: helperLine(state, f, gauges, selected, pore, frac),
     faders: faderViews(state, f, faders),
     actions: actionViews(state, well.tdFt),
-    done: state.mode === 'done' || state.mode === 'lost' ? reportView(buildReport(state), f) : null,
+    done: state.mode === 'done' || state.mode === 'lost' ? reportView(buildReport(state, settle(state)), f) : null,
     hole: holeLabels(state, f),
   };
 }
@@ -468,7 +469,7 @@ function capitalise(text: string): string {
 function holeLabels(state: TourState, f: Formatter): CabView['hole'] {
   const well = getWell(state.wellId);
   const layer = layerAt(well, state.holeDepthFt);
-  const planFt = well.casingPoints[state.casing.next];
+  const planFt = state.plan.casingPoints[state.casing.next];
   return {
     bit: t('window.bit', { depth: f.full(f.depth, state.holeDepthFt) }),
     ecd: t('window.ecd', { value: f.density.value(state.live.wellborePpg) }),

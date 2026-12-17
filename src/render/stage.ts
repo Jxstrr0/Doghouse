@@ -120,7 +120,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     c.addEventListener('webglcontextlost', onLost);
     c.addEventListener('webglcontextrestored', onRestored);
     host.prepend(c);
-    if (!rig) rig = createRigScene();
+    // Phones and Lite get the 1k lightmaps, the rest the 2k ones (plan v2).
+    if (!rig) rig = createRigScene(renderer, next === 'lite' || window.matchMedia('(pointer: coarse)').matches);
     sizeTo(width, height);
   }
 
@@ -209,7 +210,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     frame(input, nowMs) {
       applyChoice(input.graphics);
       const visible = document.visibilityState === 'visible';
-      const drawing = renderer !== null && rig !== null && !lost && input.view === 'rig' && !input.paused && visible;
+      const drawing = renderer !== null && rig !== null && rig.ready && !lost && input.view === 'rig' && !input.paused && visible;
       if (!drawing) {
         // Measuring starts over when drawing resumes (the first frames back are slow).
         if (lastDrawMs !== null) governor?.reset();
@@ -237,7 +238,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
         const fps = governor?.lastFps;
         overlay.textContent =
           `${tier} · px ${r.getPixelRatio().toFixed(2)} · cap ${input.graphics.fps}` +
-          `${fps ? ` · ${Math.round(fps)} fps` : ''}\ncalls ${info.calls} · tris ${(info.triangles / 1000).toFixed(1)}k`;
+          `${fps ? ` · ${Math.round(fps)} fps` : ''}\ncalls ${info.calls} · tris ${(info.triangles / 1000).toFixed(1)}k · rig ${rig?.rigKind ?? '-'}`;
       }
     },
     dispose() {

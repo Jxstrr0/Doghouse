@@ -90,7 +90,7 @@
     ]
   },
   "rig": {
-    "about": "The starter single rig, built in code for now (the baked Blender rig replaces the static parts). The well centre is at x 0, z 0, on the rig floor (y 0).",
+    "about": "The starter single rig. tools/blender/rig.py builds the static parts from these numbers (rebake after changing them, see docs/RIG.md); the game builds the moving parts from them every frame. The well centre is at x 0, z 0, on the rig floor (y 0).",
     "floorHalf": 5,
     "floorHeight": 4.2,
     "mastHeight": 26,
@@ -115,7 +115,7 @@
     "vfovMaxDeg": 62
   },
   "colours": {
-    "about": "Paint. derrick is the safety yellow of the flat drawing.",
+    "about": "Paint of the parts the game builds (the moving parts and the stand-in rig). The baked rig's paint is in src/data/rig/materials.json. derrick is the safety yellow of the flat drawing.",
     "derrick": "#f2c230",
     "steel": "#59626c",
     "floor": "#3b4148",

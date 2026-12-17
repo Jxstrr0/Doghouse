@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "quality": "full",
+  "lightmapSize": 2048,
+  "dayScale": 1.5,
+  "nightScale": 3.5,
+  "samples": 384,
+  "blender": "4.5.15 LTS",
+  "inputHash": "ea7befdbd4d9a50f",
+  "baked": true,
+  "triangles": 4214,
+  "commit": null,
+  "files": {
+    "glb": "rig.glb",
+    "lightmaps": {
+      "day": {
+        "2k": "day-2k.jpg",
+        "1k": "day-1k.jpg"
+      },
+      "night": {
+        "2k": "night-2k.jpg",
+        "1k": "night-1k.jpg"
+      }
+    },
+    "textures": {
+      "floor": "floor.jpg",
+      "pad": "pad.jpg",
+      "paint": "paint.jpg"
+    }
+  }
+}

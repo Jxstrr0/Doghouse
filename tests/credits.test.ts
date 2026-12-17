@@ -79,6 +79,8 @@ describe('attribution ledger', () => {
         expect(deps.dependencies ?? {}, `${row.id}: ${file} in dependencies`).toHaveProperty(
           file.slice(4),
         );
+      } else if (file.startsWith('tools/')) {
+        expect(existsSync(join(root, file)), `${row.id}: ${file} exists`).toBe(true);
       } else {
         expect(existsSync(join(publicDir, file)), `${row.id}: public/${file} exists`).toBe(true);
       }
@@ -89,6 +91,22 @@ describe('attribution ledger', () => {
     const credited = new Set(ledger.rows.map((r) => r.file));
     const missing = filesUnder(join(publicDir, 'assets')).filter((f) => !credited.has(f));
     expect(missing, 'files with no ledger row').toEqual([]);
+  });
+
+  it('has a row for every Blender texture, and packs only copy them unchanged', () => {
+    const credited = new Set(ledger.rows.map((r) => r.file));
+    const textures = join(root, 'tools', 'blender', 'textures');
+    const names = existsSync(textures) ? readdirSync(textures) : [];
+    const missing = names.map((n) => `tools/blender/textures/${n}`).filter((f) => !credited.has(f));
+    expect(missing, 'Blender textures with no ledger row').toEqual([]);
+    // Every picture in a rig pack is either a baked lightmap (ours) or a
+    // byte-for-byte copy of a credited texture.
+    for (const file of filesUnder(join(publicDir, 'packs'))) {
+      const name = file.split('/').pop() ?? '';
+      if (!/\.(jpe?g|png|webp|ktx2)$/i.test(name) || /^(day|night)-\d+k\./.test(name)) continue;
+      expect(names, `${file} is a copy of a tools/blender/textures file`).toContain(name);
+      expect(readFileSync(join(publicDir, file)).equals(readFileSync(join(textures, name))), `${file} matches its source`).toBe(true);
+    }
   });
 
   it('matches CREDITS.md (run `npm run credits` if this fails)', () => {

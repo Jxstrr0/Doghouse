@@ -14,7 +14,9 @@
     "check": "npm run typecheck && npm run test && npm run build && npm run size && npm run layout && npm run render-check",
     "credits": "node scripts/credits.mjs",
     "layout": "node scripts/layout.mjs",
-    "render-check": "node scripts/render-check.mjs"
+    "render-check": "node scripts/render-check.mjs",
+    "rig:bake": "blender --background --factory-startup --python tools/blender/rig.py --",
+    "rig:pack": "node scripts/rig-pack.mjs"
   },
   "dependencies": {
     "@fontsource-variable/sofia-sans-condensed": "^5.3.1",
@@ -23,10 +25,15 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "fake-indexeddb": "^6.2.9",
+    "jpeg-js": "0.4.4",
     "playwright": "1.66.0",
+    "pngjs": "7.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

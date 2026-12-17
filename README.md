@@ -34,6 +34,9 @@ quality tier, frame rate, draw calls and triangles over the window, and
 Players choose on the pause card under Graphics (Auto, Full, Lite, Flat)
 and Frame rate (60, or 30 to save battery).
 
+The rig in the 3D window is built and lit by a Blender script; to change
+it and rebake, see `docs/RIG.md` (or run **Rig bake** under Actions).
+
 `CLAUDE.md` holds the rules the code keeps; `docs/STATUS.md` says where the
 build stands.
 

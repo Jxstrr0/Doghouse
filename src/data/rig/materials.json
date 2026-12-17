@@ -1,0 +1,19 @@
+{
+  "about": "Paint and surfaces of the Blender-built rig (tools/blender/rig.py), read by both the Blender script and the game (src/render/bakedRig.ts), so they always match. colour is the surface's average colour (sRGB hex). texture names a grey detail map in tools/blender/textures/ (it averages to textureGrey, and the colour is divided by that so the surface still averages to colour); tile is how many metres one copy of the texture covers. kind: baked takes the baked light, lamp glows when the floodlights are on. snow is how much snow settles on its upward faces in snowy weather (0 to 1).",
+  "textureGrey": 0.75,
+  "materials": {
+    "derrick": { "colour": "#f2c230", "kind": "baked", "texture": "paint", "tile": 2.5, "snow": 0.6 },
+    "steel": { "colour": "#5b636d", "kind": "baked", "texture": "paint", "tile": 2.5, "snow": 0.5 },
+    "floor": { "colour": "#4f555c", "kind": "baked", "texture": "floor", "tile": 1.2, "snow": 0.15 },
+    "pad": { "colour": "#6e6a62", "kind": "baked", "texture": "pad", "tile": 3.0, "snow": 1 },
+    "tank": { "colour": "#8d949b", "kind": "baked", "texture": "paint", "tile": 3.0, "snow": 0.8 },
+    "blue": { "colour": "#2f5d8a", "kind": "baked", "texture": "paint", "tile": 2.0, "snow": 0.6 },
+    "red": { "colour": "#a8382e", "kind": "baked", "texture": "paint", "tile": 2.0, "snow": 0.6 },
+    "shack": { "colour": "#cfc8b6", "kind": "baked", "texture": "paint", "tile": 3.0, "snow": 0.9 },
+    "dark": { "colour": "#23272c", "kind": "baked", "snow": 0.3 },
+    "pipe": { "colour": "#7f858d", "kind": "baked", "snow": 0.5 },
+    "berm": { "colour": "#57513f", "kind": "baked", "texture": "pad", "tile": 4.0, "snow": 1 },
+    "lamp": { "colour": "#ffd9a8", "kind": "lamp", "snow": 0 },
+    "window": { "colour": "#ffcf8a", "kind": "lamp", "snow": 0 }
+  }
+}

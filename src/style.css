@@ -1994,3 +1994,15 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+
+/* ------------------------------------------------------------ Longlight group */
+/* The pause card's Longlight group (src/ui/studio.ts): the Support link
+   looks like the other choices. */
+a.studio__link {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+.studio__thanks {
+  color: var(--derrick);
+}

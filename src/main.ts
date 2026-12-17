@@ -70,6 +70,9 @@ import { startCounts, track } from './game/analytics';
 import { registerServiceWorker } from './pwa/register';
 import { CLOUD_LIVE, Cloud, cloudCopy } from './game/save/cloud';
 import { createCloudControls, type CloudControls } from './ui/cloud';
+import { createStudioControls } from './ui/studio';
+import { keepStamp } from './game/passport';
+import { startSupporter } from './game/supporter';
 import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createScreen } from './ui/screen';
@@ -198,6 +201,8 @@ async function boot(): Promise<void> {
   }
   function pause(): void {
     paused = true;
+    // The Longlight Passport's stamp (src/game/passport.ts), from the career.
+    if (!session.scene) keepStamp(session.career);
     saveSession(session);
     storeSlot();
     void refreshSlots();
@@ -289,9 +294,14 @@ async function boot(): Promise<void> {
       location.reload();
     },
     pauseExtras(holdButton: (id: string, onFire: () => void) => HTMLButtonElement): HTMLElement[] {
-      if (session.scene || !CLOUD_LIVE) return [];
-      cloudControls = createCloudControls(cloud, () => session, (saves) => void hooks.onRestore(saves), holdButton);
-      return [cloudControls.root];
+      if (session.scene) return [];
+      const groups: HTMLElement[] = [];
+      if (CLOUD_LIVE) {
+        cloudControls = createCloudControls(cloud, () => session, (saves) => void hooks.onRestore(saves), holdButton);
+        groups.push(cloudControls.root);
+      }
+      groups.push(createStudioControls(() => session).root);
+      return groups;
     },
     onSpud(choices: PlanChoices): void {
       spud(session, choices);
@@ -319,6 +329,8 @@ async function boot(): Promise<void> {
   count('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
   // Offline play and the New version bar (src/pwa/), on the built game only.
   registerServiceWorker();
+  // Longlight Supporter: a yes or no from the account service (src/game/supporter.ts).
+  if (!scene) startSupporter();
   if (!paused && !session.planning) noteStarted('new');
 
   // Pause the moment the page is hidden, and save.

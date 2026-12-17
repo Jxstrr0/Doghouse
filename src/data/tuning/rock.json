@@ -1,0 +1,12 @@
+{
+  "about": "Rock types. rPdc is the drilling rate in ft/hr for a new PDC bit at 40 klb and 180 rpm; triconeFactor scales it for a tricone bit; wearPer100Ft is bit life lost per 100 ft drilled. Starting values from the plan, for balance runs.",
+  "types": {
+    "shale":     { "rPdc": 900,  "triconeFactor": 0.6, "wearPer100Ft": 0.8, "permeable": false },
+    "sandstone": { "rPdc": 1100, "triconeFactor": 0.7, "wearPer100Ft": 2.0, "permeable": true },
+    "limestone": { "rPdc": 600,  "triconeFactor": 0.8, "wearPer100Ft": 1.2, "permeable": true },
+    "dolomite":  { "rPdc": 450,  "triconeFactor": 1.0, "wearPer100Ft": 1.8, "permeable": true },
+    "salt":      { "rPdc": 800,  "triconeFactor": 0.8, "wearPer100Ft": 0.3, "permeable": false },
+    "anhydrite": { "rPdc": 300,  "triconeFactor": 1.1, "wearPer100Ft": 1.0, "permeable": false },
+    "coal":      { "rPdc": 1200, "triconeFactor": 0.8, "wearPer100Ft": 0.3, "permeable": false }
+  }
+}

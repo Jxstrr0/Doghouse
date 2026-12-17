@@ -1,0 +1,109 @@
+{
+  "about": "Drilling, hole, mud and money numbers. Starting values for balance runs; matched to Kick where Kick showed a number.",
+  "rop": {
+    "about": "ROP = rRock x (WOB / refWobKlb)^wobExponent x (RPM / refRpm)^rpmExponent x bit x wear x e^(-overbalanceDecay x overbalance psi) x clean",
+    "refWobKlb": 40,
+    "wobExponent": 1.0,
+    "refRpm": 180,
+    "rpmExponent": 0.6,
+    "overbalanceDecay": 0.0003,
+    "wornBitFactor": 0.4,
+    "cleanHoleAbovePct": 70,
+    "dirtyHoleFactor": 0.6,
+    "minGpmToDrill": 200
+  },
+  "bit": {
+    "about": "Bit bounce: a PDC in dolomite above bounceRpm with less than bounceWobKlb loses an extra bouncePctPer10Ft of life every 10 ft.",
+    "bounceRock": "dolomite",
+    "bounceRpm": 160,
+    "bounceWobKlb": 25,
+    "bouncePctPer10Ft": 1,
+    "tripHoursPer1000Ft": 1,
+    "price": {
+      "pdc": 18000,
+      "tricone": 8000
+    }
+  },
+  "flowCheck": {
+    "minutes": 5,
+    "flowingBblPerMin": 0.01
+  },
+  "shutIn": {
+    "about": "After the BOP closes, the shut-in pressures build to their final value over settleMinutes. Opening the choke bleeds them: back-pressure = settled x (1 - open)^chokeCurve.",
+    "settleMinutes": 2,
+    "chokeCurve": 2,
+    "settledWithinPsi": 5
+  },
+  "hole": {
+    "about": "8.75 in hole with 5 in drill pipe. Capacities in bbl per ft: hole = 8.75^2 / 1029.4; annulus = (8.75^2 - 5^2) / 1029.4.",
+    "holeBblPerFt": 0.07438,
+    "annulusBblPerFt": 0.05009,
+    "annularVelocityFactor": 24.5,
+    "holeDiameterIn": 8.75,
+    "pipeDiameterIn": 5,
+    "minAnnularVelocityFtMin": 120,
+    "cuttingsDragPctPer100Ft": 1,
+    "shaleSwellPctPerHour": 1,
+    "baseDragPct": 6,
+    "cleanPctPerHour": 6,
+    "dragPerSwellPct": 0.5
+  },
+  "mud": {
+    "about": "Mixing weight up or down runs about mixPpgPer10Min per pump. Drilled solids push the weight up driftPpgPer1000Ft. Weighting up costs weightUpDollarsPerPpgBbl.",
+    "mixPpgPer10Min": 0.1,
+    "driftPpgPer1000Ft": 0.3,
+    "dollarsPerBbl": 45,
+    "weightUpDollarsPerPpgBbl": 12,
+    "activeSystemBbl": 450
+  },
+  "spp": {
+    "about": "Standpipe pressure = annular loss + (stringPsiPer1000Ft x MD / 1000 + bitPsi) x MW/10 x (Q / 1000)^1.8, minus kickPsiPerBbl for each bbl of light kick fluid in the annulus. Not in the plan: starting values that land in Kick's 2,188 to 3,211 psi drilling range.",
+    "stringPsiPer1000Ft": 350,
+    "bitPsi": 2300,
+    "kickPsiPerBbl": 4
+  },
+  "gas": {
+    "about": "Gas units at the shakers. Background wanders between backgroundMin and backgroundMax. A connection with a thin overbalance brings a spike of connectionMin to connectionMax a bottoms-up later. Kick gas adds unitsPerKickBbl for each bbl of influx, also a bottoms-up later, and fades over decayMinutes.",
+    "backgroundMin": 5,
+    "backgroundMax": 20,
+    "connectionGasMarginPpg": 0.3,
+    "connectionMin": 50,
+    "connectionMax": 200,
+    "unitsPerKickBbl": 60,
+    "decayMinutes": 6,
+    "backgroundStep": 1.5
+  },
+  "pit": {
+    "about": "Without electronic sensors the pit gauge reads every readEverySeconds.",
+    "readEverySeconds": 30,
+    "flowCheckFlowPct": 1
+  },
+  "temperature": {
+    "surfaceF": 48
+  },
+  "money": {
+    "about": "Rig day rate by rig, in dollars per day.",
+    "dayRate": {
+      "single": 12000
+    }
+  },
+  "radio": {
+    "about": "Game seconds before the same radio call can repeat.",
+    "cooldownSeconds": 1800,
+    "connectionCallEverySeconds": 7200
+  },
+  "ropAverageMinutes": 10,
+  "drillingBreakRatio": 1.5,
+  "gasGradientPsiPerFt": 0.1,
+  "calls": {
+    "about": "When the crew speaks up on the radio.",
+    "pitGainBbl": 5,
+    "pitLossBbl": 10,
+    "gasUnits": 100,
+    "bitPct": 25,
+    "fracMarginPpg": 0.25,
+    "lowFlowGpm": 300,
+    "lookaheadFt": 150,
+    "lookaheadMarginPpg": 0.2
+  }
+}

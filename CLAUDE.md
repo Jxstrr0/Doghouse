@@ -90,10 +90,17 @@ Pages on this public repo are free.
 - Game code for audio and line ids: `DOG` (for example `DOG-PUSH-0001`).
 - Version: four numbers in `VERSION` (Major.Minor.Patch.Build), starting
   `0.1.0.0`. `package.json` keeps a three-number version players never see.
-- Fictional names for people, companies, places and brands. The contractor is
-  Sundog Drilling Ltd.; operators are Gullwing Petroleum, Red Coulee
-  Resources, Copperline Gas, Halvard Offshore and Tessal National Oil. Check
-  the catalogue's taken list before adding a name.
+- Fictional names for people, companies, places and brands, kept in the
+  string table and data files, never in code. The contractor is Sundog
+  Drilling Ltd.; operators include Gullwing Petroleum, Red Coulee Resources
+  and Copperline Gas. The career starts in an invented province, not a real
+  one (Kelbo, 17 Dec 2026). The plan's Tessal, Halvard and Hollin names are
+  being replaced (too close to names in other Longlight games). Check the
+  catalogue's taken list before adding a name.
+- **Units:** the sim works in oilfield units only (ft, ppg, psi, bbl, gpm,
+  klb, °F). A metric switch in settings (m, kg/m³, kPa, m³) is display only:
+  all conversion and number formatting lives in one module, never in the sim
+  or scattered through screens (Kelbo, 17 Dec 2026).
 
 ## Where things live
 

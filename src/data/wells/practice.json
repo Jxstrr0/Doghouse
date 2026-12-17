@@ -1,0 +1,26 @@
+{
+  "about": "Milestone 1's practice well: an Esker Plains vertical well of about one tour, built to teach the mud window. A water sand, a gas sand that wants more mud than the start, hard anhydrite and dolomite for the bit, and an overpressured pay sand at the bottom. Depths are true vertical ft; pore and frac are ppg equivalents. Surface casing is already set to shoeFt, and the shale just under it is the weakest point.",
+  "id": "practice",
+  "region": "esker",
+  "rig": "single",
+  "bit": "pdc",
+  "tdFt": 4800,
+  "shoeFt": 450,
+  "startDepthFt": 450,
+  "startMudPpg": 10.2,
+  "budget": 60000,
+  "start": { "month": 11, "day": 2, "minute": 360 },
+  "layers": [
+    { "rock": "shale",     "topFt": 0,    "baseFt": 1200, "porePpg": 8.6,  "fracPpg": 12.4, "cPerm": 0 },
+    { "rock": "sandstone", "topFt": 1200, "baseFt": 1320, "porePpg": 8.8,  "fracPpg": 13.0, "cPerm": 0.001 },
+    { "rock": "shale",     "topFt": 1320, "baseFt": 2300, "porePpg": 9.0,  "fracPpg": 14.0, "cPerm": 0 },
+    { "rock": "coal",      "topFt": 2300, "baseFt": 2360, "porePpg": 9.1,  "fracPpg": 14.0, "cPerm": 0 },
+    { "rock": "shale",     "topFt": 2360, "baseFt": 3050, "porePpg": 9.3,  "fracPpg": 14.2, "cPerm": 0 },
+    { "rock": "sandstone", "topFt": 3050, "baseFt": 3250, "porePpg": 10.6, "fracPpg": 13.4, "cPerm": 0.002 },
+    { "rock": "shale",     "topFt": 3250, "baseFt": 3700, "porePpg": 10.0, "fracPpg": 14.4, "cPerm": 0 },
+    { "rock": "anhydrite", "topFt": 3700, "baseFt": 3820, "porePpg": 9.8,  "fracPpg": 15.0, "cPerm": 0 },
+    { "rock": "limestone", "topFt": 3820, "baseFt": 4300, "porePpg": 10.4, "fracPpg": 13.6, "cPerm": 0.002 },
+    { "rock": "dolomite",  "topFt": 4300, "baseFt": 4600, "porePpg": 11.0, "fracPpg": 13.2, "cPerm": 0.004 },
+    { "rock": "sandstone", "topFt": 4600, "baseFt": 5000, "porePpg": 11.3, "fracPpg": 13.4, "cPerm": 0.003 }
+  ]
+}

@@ -9,6 +9,9 @@ The first session's work from the plan's handoff, one small PR each:
 - [x] Repo scaffold: Vite, TypeScript, three, CLAUDE.md rules, the PR check
 - [x] Seeded RNG and `src/sim/well.ts` (hydrostatic, ECD, kick and loss tests),
       with unit tests that reproduce Kick's numbers
+- [x] The tour sim behind the screen: drilling, connections, bit wear, kicks
+      and losses, gas, a simple shut-in, flow checks, bit trips, TD, the crew
+      clock and the alarm lamps
 - [ ] A plain portrait screen: four gauges, five faders, alarm lamps and the
       radio strip driving the sim, no 3D yet
 - [ ] GitHub Pages deploy and a phone test link

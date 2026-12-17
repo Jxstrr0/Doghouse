@@ -6,14 +6,23 @@
 import { t, tDynamic } from '../data/strings';
 import {
   jobBoard,
+  kitPrice,
   lockedTemplates,
   pastBankLine,
   promotionProgress,
+  RANKS,
+  rigCost,
+  rigsFor,
+  tradeIn,
+  UPGRADES,
   wellForOffer,
   type Career,
   type CareerChange,
   type Offer,
+  type UpgradeId,
 } from '../game/career';
+import { RIGS, type RigId } from '../sim/data';
+import { KIT_DATA } from '../sim/kit';
 import { wellName } from '../game/wellname';
 import type { ContractType } from '../sim/plan';
 import { num, type Formatter } from './format';
@@ -48,6 +57,41 @@ export interface CareerView {
   empty: string | null;
   /** The wells still out of reach, grouped by what opens them. */
   locked: string[];
+  shop: { items: ShopItem[]; rigs: RigOfferView[] };
+}
+
+/** A button in the shop: its words and whether Sundog has the money. */
+export interface ShopButton {
+  label: string;
+  price: number;
+  affordable: boolean;
+}
+
+/** One upgrade in the shop. */
+export interface ShopItem {
+  id: UpgradeId;
+  name: string;
+  effect: string;
+  /** Travels with the player, or stays with the rig it was bought for. */
+  kind: string;
+  /** "On the rig" (and whether second-hand), or null if Sundog hasn't got it. */
+  owned: string | null;
+  /** Null once it's owned new. */
+  buyNew: ShopButton | null;
+  /** Null once it's owned at all. */
+  buySecondHand: ShopButton | null;
+}
+
+/** Another rig Sundog could move to. */
+export interface RigOfferView {
+  rig: RigId;
+  title: string;
+  /** The price, the trade-in and what's left to pay. */
+  facts: string;
+  /** Null while the rank can't own it yet. */
+  buy: ShopButton | null;
+  /** Why it can't be bought yet, or what happens to the rig kit. */
+  note: string;
 }
 
 /** The career screen in words, in the player's units. `change` is the last well's, if one was just paid. */
@@ -69,7 +113,55 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     offers,
     empty: offers.length === 0 ? t('career.board.empty') : null,
     locked: lockedLines(career),
+    shop: { items: shopItems(career, f), rigs: rigOffers(career, f) },
   };
+}
+
+function shopItems(career: Career, f: Formatter): ShopItem[] {
+  return UPGRADES.map((id) => {
+    const owned = career.upgrades.find((u) => u.id === id) ?? null;
+    const button = (secondHand: boolean): ShopButton => {
+      const price = kitPrice(id, secondHand);
+      return {
+        label: t(secondHand ? 'career.shop.buySecondHand' : 'career.shop.buyNew', { price: f.money(price) }),
+        price,
+        affordable: career.money >= price,
+      };
+    };
+    return {
+      id,
+      name: tDynamic(`upgrade.${id}.name`),
+      effect: tDynamic(`upgrade.${id}.effect`),
+      kind: KIT_DATA[id].kind === 'travels' ? t('career.shop.travels') : t('career.shop.rigKit'),
+      owned: owned ? t(owned.secondHand ? 'career.shop.ownedSecondHand' : 'career.shop.owned') : null,
+      buyNew: owned && !owned.secondHand ? null : button(false),
+      buySecondHand: owned ? null : button(true),
+    };
+  });
+}
+
+/** Every rig some rank may own, but the one Sundog has. */
+function rigOffers(career: Career, f: Formatter): RigOfferView[] {
+  const all = [...new Set(RANKS.flatMap((rank) => rigsFor(rank)))].filter((rig) => rig !== career.rig);
+  return all.map((rig) => {
+    const opensAt = RANKS.find((rank) => rigsFor(rank).includes(rig));
+    const allowed = rigsFor(career.rank).includes(rig);
+    const cost = rigCost(career, rig);
+    return {
+      rig,
+      title: tDynamic(`report.rig.${rig}`),
+      facts: t('career.rig.facts', {
+        price: f.money(RIGS[rig].price),
+        tradeIn: f.money(tradeIn(career)),
+        current: tDynamic(`career.rig.${career.rig}`),
+        cost: f.money(cost),
+      }),
+      buy: allowed
+        ? { label: t('career.rig.buy', { rig: tDynamic(`career.rig.${rig}`) }), price: cost, affordable: career.money >= cost }
+        : null,
+      note: allowed || !opensAt ? t('career.rig.kitNote') : t('career.rig.opensAt', { rank: tDynamic(`career.rank.${opensAt}`) }),
+    };
+  });
 }
 
 function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {

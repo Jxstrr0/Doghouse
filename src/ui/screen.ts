@@ -16,7 +16,7 @@
 import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import { act, getWell, type Action } from '../sim/tour';
-import { RIGS } from '../sim/data';
+import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
 import { formatter } from './format';
 import { faderSteps, inputsFrom, WELL_CHOICES, type FaderId, type Session, type WellChoice } from '../game/session';
@@ -35,7 +35,7 @@ import { createAssistControls } from './assists';
 import { createIncidentCard, type IncidentView } from './incident';
 import { createCareerScreen } from './career';
 import { wellName } from '../game/wellname';
-import type { CareerChange, Offer } from '../game/career';
+import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
 import { createReport } from './report';
 import { createSaveControls, type BackupState } from './savecode';
 import type { FileResult } from '../game/save/safety';
@@ -87,6 +87,10 @@ export interface ScreenHooks {
   onCareerStart: () => void;
   /** Take a well off the job board. */
   onTakeOffer: (offer: Offer) => void;
+  /** Buy an upgrade in the rig shop; null when it went through, else why not. */
+  onBuyKit: (id: UpgradeId, secondHand: boolean) => ShopRefusal | null;
+  /** Move Sundog to another rig; null when it went through, else why not. */
+  onBuyRig: (rig: RigId) => ShopRefusal | null;
   /** Studio groups for the pause card, after Backups (cloud backup): built with the card's hold button. */
   pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => HTMLElement[];
 }
@@ -477,6 +481,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onStart: () => hooks.onCareerStart(),
     onTake: (offer) => hooks.onTakeOffer(offer),
     onClose: () => hooks.onCareer(false),
+    onBuyKit: (id, secondHand) => hooks.onBuyKit(id, secondHand),
+    onBuyRig: (rig) => hooks.onBuyRig(rig),
   });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),

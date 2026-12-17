@@ -7,10 +7,11 @@
 // on screen carries on as free play until a well is taken off the board.
 // The words come from careerview.ts; this file only lays them out.
 
-import { t } from '../data/strings';
-import type { CareerChange, Offer } from '../game/career';
+import { t, tDynamic } from '../data/strings';
+import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
+import type { RigId } from '../sim/data';
 import { WELL_CHOICES, type Session, type WellChoice } from '../game/session';
-import { careerView, type CareerView } from './careerview';
+import { careerView, type CareerView, type ShopButton } from './careerview';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
 
@@ -24,7 +25,14 @@ export interface CareerHooks {
   onStart: () => void;
   onTake: (offer: Offer) => void;
   onClose: () => void;
+  /** Buys an upgrade; null when it went through. */
+  onBuyKit: (id: UpgradeId, secondHand: boolean) => ShopRefusal | null;
+  /** Moves Sundog to another rig; null when it went through. */
+  onBuyRig: (rig: RigId) => ShopRefusal | null;
 }
+
+/** How long a "Tap again to pay" waits for the second tap, ms. */
+const CONFIRM_MS = 4000;
 
 export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const title = el('h2', { id: 'career-title', class: 'overlay__title', tabindex: -1 });
@@ -50,6 +58,13 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const busy = el('p', { class: 'overlay__note', hidden: true }, [t('career.board.busy')]);
   const lockedTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.locked.title')]);
   const locked = el('ul', { class: 'overlay__kicks' });
+  // The shop: each buy takes two taps, so a stray tap never spends money.
+  const shopTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.shop')]);
+  const shopNote = el('p', { class: 'overlay__fine' }, [t('career.shop.note')]);
+  const shopStatus = el('p', { class: 'career__status', role: 'status' });
+  const shop = el('ul', { class: 'career__board' });
+  const rigsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.rigs')]);
+  const rigs = el('ul', { class: 'career__board' });
   const body = el('div', { class: 'career__body' }, [
     change,
     el('dl', { class: 'summary' }, [moneyLabel, moneyValue]),
@@ -62,6 +77,12 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     empty,
     lockedTitle,
     locked,
+    shopTitle,
+    shopNote,
+    shopStatus,
+    shop,
+    rigsTitle,
+    rigs,
   ]);
 
   const close = el('button', { class: 'choice career__close', type: 'button' }, [t('career.close')]);
@@ -75,6 +96,35 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
 
   let drawn = '';
   let offers: Offer[] = [];
+  let formatPrice: (b: ShopButton) => string = (b) => String(b.price);
+  /** The buy button waiting for its second tap, and when it stops waiting. */
+  let armed: { button: HTMLButtonElement; label: string; until: number } | null = null;
+
+  const disarm = (): void => {
+    if (armed) setText(armed.button, armed.label);
+    armed = null;
+  };
+
+  /** A shop button: first tap asks, second tap pays. Says why when it can't. */
+  function buyButton(spec: ShopButton, price: string, buy: () => ShopRefusal | null, done: string): HTMLButtonElement {
+    const button = el('button', { class: 'choice career__buy', type: 'button', 'aria-disabled': spec.affordable ? undefined : 'true' }, [spec.label]);
+    button.addEventListener('click', () => {
+      if (!spec.affordable) {
+        setText(shopStatus, t('career.shop.short'));
+        return;
+      }
+      if (!armed || armed.button !== button || performance.now() > armed.until) {
+        disarm();
+        armed = { button, label: spec.label, until: performance.now() + CONFIRM_MS };
+        setText(button, t('career.shop.confirm', { price }));
+        return;
+      }
+      armed = null;
+      const refusal = buy();
+      setText(shopStatus, refusal ? tDynamic(`career.shop.refused.${refusal}`) : done);
+    });
+    return button;
+  }
 
   function draw(view: CareerView, onWell: boolean): void {
     busy.hidden = !onWell;
@@ -106,6 +156,36 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     );
     empty.hidden = view.empty === null;
     setText(empty, view.empty ?? '');
+    disarm();
+    shop.replaceChildren(
+      ...view.shop.items.map((item) => {
+        const buttons: HTMLElement[] = [];
+        const done = t('career.shop.bought', { name: item.name });
+        if (item.buyNew) buttons.push(buyButton(item.buyNew, formatPrice(item.buyNew), () => hooks.onBuyKit(item.id, false), done));
+        if (item.buySecondHand) {
+          buttons.push(buyButton(item.buySecondHand, formatPrice(item.buySecondHand), () => hooks.onBuyKit(item.id, true), done));
+        }
+        return el('li', { class: 'career__offer' }, [
+          el('span', { class: 'career__offer-title' }, [item.name]),
+          el('span', { class: 'career__offer-facts' }, [item.effect]),
+          el('span', { class: 'career__offer-facts' }, [item.owned ? `${item.kind} · ${item.owned}` : item.kind]),
+          ...(buttons.length > 0 ? [el('div', { class: 'career__buys' }, buttons)] : []),
+        ]);
+      }),
+    );
+    rigsTitle.hidden = view.shop.rigs.length === 0;
+    rigs.replaceChildren(
+      ...view.shop.rigs.map((rig) => {
+        const done = t('career.rig.bought', { rig: tDynamic(`career.rig.${rig.rig}`) });
+        return el('li', { class: 'career__offer' }, [
+          el('span', { class: 'career__offer-title' }, [rig.title]),
+          el('span', { class: 'career__offer-facts' }, [rig.facts]),
+          el('span', { class: 'career__offer-facts' }, [rig.note]),
+          // A rig move waits until the well on hand is finished.
+          ...(rig.buy && !onWell ? [buyButton(rig.buy, formatPrice(rig.buy), () => hooks.onBuyRig(rig.rig), done)] : []),
+        ]);
+      }),
+    );
     lockedTitle.hidden = view.locked.length === 0;
     locked.hidden = view.locked.length === 0;
     locked.replaceChildren(...view.locked.map((line) => el('li', {}, [line])));
@@ -118,6 +198,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       root.hidden = !open;
       if (!open) {
         drawn = '';
+        setText(shopStatus, '');
         return;
       }
       const career = session.career;
@@ -129,13 +210,15 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${session.settings.units}:${last ? 'change' : ''}:${onWell}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}`
         : 'none';
       if (key !== drawn) {
         drawn = key;
         intro.hidden = career !== null;
         body.hidden = career === null;
-        if (career) draw(careerView(career, formatter(session.settings.units), last), onWell);
+        const f = formatter(session.settings.units);
+        formatPrice = (b) => f.money(b.price);
+        if (career) draw(careerView(career, f, last), onWell);
         else setText(title, t('career.start.title'));
       }
       if (wasHidden) title.focus({ preventScroll: true });

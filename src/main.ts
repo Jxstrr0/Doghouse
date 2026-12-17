@@ -32,12 +32,15 @@ import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
 import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { incidentView } from './ui/incident';
-import type { CareerChange, Offer } from './game/career';
+import type { CareerChange, Offer, ShopRefusal, UpgradeId } from './game/career';
+import type { RigId } from './sim/data';
 import { buildReport } from './game/report';
 import { settle } from './game/economy';
 import {
   ACTIVE_SLOT_KEY,
   activeSlot,
+  buyKitFor,
+  buyRigFor,
   holdSaves,
   inputsFrom,
   loadSettings,
@@ -341,6 +344,25 @@ async function boot(): Promise<void> {
       saveSession(session);
       storeSlot();
       mount();
+    },
+    onBuyKit(id: UpgradeId, secondHand: boolean): ShopRefusal | null {
+      const refusal = buyKitFor(session, id, secondHand);
+      if (!refusal) {
+        saveSession(session);
+        storeSlot();
+        screen.showCareer(careerOpen, careerChange);
+      }
+      return refusal;
+    },
+    onBuyRig(rig: RigId): ShopRefusal | null {
+      const refusal = buyRigFor(session, rig);
+      if (!refusal) {
+        saveSession(session);
+        storeSlot();
+        sound.event('newRig');
+        screen.showCareer(careerOpen, careerChange);
+      }
+      return refusal;
     },
     onSpud(choices: PlanChoices): void {
       spud(session, choices);

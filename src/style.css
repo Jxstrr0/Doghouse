@@ -1336,6 +1336,36 @@ button {
   margin-top: 6px;
 }
 
+/* The rig shop: two buy buttons side by side, wrapping at big text. */
+.career__buys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.career__buy {
+  flex: 1 1 9em;
+  min-height: 44px;
+}
+
+/* Out of money: still tappable (it says why), but looks unavailable. */
+.career__buy[aria-disabled='true'] {
+  opacity: 0.55;
+}
+
+.career__status:empty {
+  display: none;
+}
+
+.career__status {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--text-dim);
+  background: var(--cab-2);
+  border-radius: 4px;
+}
+
 /* --- Incident report card (src/ui/incident.ts) ------------------------------- */
 .incident__title[data-level='warn'] {
   color: var(--warn);

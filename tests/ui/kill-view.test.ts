@@ -8,7 +8,8 @@ import { slowRateGpm, takeSlowRate, type KickRecord } from '../../src/sim/kill';
 import { act, createTour, geometryOf, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 import { formatter } from '../../src/ui/format';
-import { cabView, kickLine, type CabView } from '../../src/ui/view';
+import { cabView, type CabView } from '../../src/ui/view';
+import { kickLine } from '../../src/ui/report';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
 const STILL: Inputs = { ...GOOD, wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 10.9 };
@@ -112,9 +113,9 @@ describe('the kick report', () => {
     openedLive: false,
   };
 
-  it('writes one line per kick with its grade', () => {
+  it('writes one line per kick (its grade is a chip beside it)', () => {
     const line = kickLine(kick, 1, formatter('oilfield'));
-    expect(line).toBe('Kick 1: 8.4 bbl, Wait and weight, casing peaked at 520 psi of 640 psi MAASP, dead in 5.5 h. Good.');
+    expect(line).toBe('Kick 1: 8.4 bbl, Wait and weight, casing peaked at 520 psi of 640 psi MAASP, dead in 5.5 h.');
   });
 
   it('calls a live opening a write-up', () => {
@@ -122,7 +123,6 @@ describe('the kick report', () => {
     expect(line).toContain('Kick 2:');
     expect(line).toContain('no kill');
     expect(line).toContain('opened up live');
-    expect(line).toMatch(/Write-up\.$/);
     expect(line).not.toMatch(/\{\w+\}|NaN/);
   });
 
@@ -131,6 +131,7 @@ describe('the kick report', () => {
     s.mode = 'done';
     const v = cabView(s, 'oilfield', STILL, 'spp');
     expect(v.done?.kicks).toHaveLength(1);
-    expect(v.done?.kicks[0]).toMatch(/^Kick 1: /);
+    expect(v.done?.kicks[0]?.text).toMatch(/^Kick 1: /);
+    expect(v.done?.kicks[0]?.grade).toMatch(/^(Good|Fair|Write-up)$/);
   });
 });

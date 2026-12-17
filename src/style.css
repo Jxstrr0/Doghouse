@@ -1230,6 +1230,123 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* --- End-of-well report (src/ui/report.ts) ----------------------------------- */
+.report__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: -6px; /* sits close to the title */
+}
+
+.report__kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+
+/* The "Assisted" mark (plan v2: wells drilled with an assist on say so). */
+.report__assisted {
+  border: 1px solid var(--cab-line);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.report__title[data-level='warn'] {
+  color: var(--warn);
+}
+
+.report__title[data-level='danger'] {
+  color: var(--danger);
+}
+
+.report__hero {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--cab-2);
+}
+
+.report__hero-label,
+.report__hero-note {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+
+.report__hero-value {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.report__hero-value[data-level='warn'] {
+  color: var(--warn);
+}
+
+.report__hero-value[data-level='danger'] {
+  color: var(--danger);
+}
+
+.summary .report__total {
+  padding-top: 6px;
+  border-top: 1px solid var(--cab-line);
+  color: var(--text);
+  font-weight: 800;
+}
+
+/* The total's line runs unbroken across the column gap. */
+.summary dd.report__total {
+  margin-left: -12px;
+  padding-left: 12px;
+}
+
+.report__kicks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.report__kicks li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* A kick's grade: the word says it, the colour backs it up. */
+.report__grade {
+  flex: none;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-weight: 800;
+  border: 1px solid var(--cab-line);
+  color: var(--text);
+}
+
+.report__grade[data-level='warn'] {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: var(--warn-ink);
+}
+
+.report__grade[data-level='danger'] {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-ink);
+}
+
 /* Short screens: tighten everything so it still fits. */
 @media (max-height: 640px) {
   :root {

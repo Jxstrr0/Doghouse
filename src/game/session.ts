@@ -9,6 +9,7 @@ import { RIGS } from '../sim/data';
 import { TOUR_STATE_VERSION, createTour, getWell, type Inputs, type TourState } from '../sim/tour';
 import type { Speed } from '../sim/clock';
 import type { Units } from '../ui/format';
+import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
 import type { GaugeId } from '../ui/view';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
@@ -22,6 +23,8 @@ export interface Settings {
   speed: Speed;
   view: View;
   gauge: GaugeId;
+  /** Volume sliders on the pause card: alarms, radio, machinery (0 off to 1 full). */
+  sound: Volumes;
 }
 
 export interface Session {
@@ -34,7 +37,13 @@ const TOUR_KEY = 'doghouse.tour.v1';
 const SETTINGS_KEY = 'doghouse.settings.v1';
 const WELL_ID = 'practice';
 
-const DEFAULT_SETTINGS: Settings = { units: 'oilfield', speed: 'normal', view: 'rig', gauge: 'ecd' };
+const DEFAULT_SETTINGS: Settings = {
+  units: 'oilfield',
+  speed: 'normal',
+  view: 'rig',
+  gauge: 'ecd',
+  sound: { ...DEFAULT_VOLUMES },
+};
 
 /** Kick's usual drilling settings, as fader positions on the starter rig. */
 function startingFaders(tour: TourState): FaderPositions {
@@ -105,7 +114,13 @@ export function saveSession(session: Session): void {
 
 function loadSettings(): Settings {
   const saved = read<Partial<Settings>>(SETTINGS_KEY) ?? {};
-  return { ...DEFAULT_SETTINGS, ...saved };
+  // Settings saved before a slider existed take its default; junk becomes the default too.
+  const sound = { ...DEFAULT_VOLUMES };
+  for (const bus of Object.keys(sound) as (keyof Volumes)[]) {
+    const v = saved.sound?.[bus];
+    if (typeof v === 'number' && v >= 0 && v <= 1) sound[bus] = v;
+  }
+  return { ...DEFAULT_SETTINGS, ...saved, sound };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

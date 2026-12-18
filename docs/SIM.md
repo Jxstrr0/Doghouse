@@ -321,7 +321,42 @@ On land `tour.sea` is null and nothing below happens.
   (`jackupMoveWait`, at most 72 hours, half the day rate) is paid by Sundog
   when the well is done, in `finishWell`.
 
+## Stuck pipe (`stuck.ts`)
+
+Kelbo's danger of 18 Dec 2026. Every game minute the string can stick three
+ways, rolled on its own `stuck` stream (numbers in `stuck.json`):
+
+- **Differential:** the driller has left the pipe still while drilling
+  (rotary stopped, not sliding) past 2 minutes with more than 300 psi of
+  overbalance against open permeable rock (the toolpush's "keep it turning"
+  call). The chance grows with the overbalance. The crew's connections and
+  flow checks don't count.
+- **Pack-off:** HOLE % under 80 while the pipe moves on a connection or a
+  trip, or with the pumps off: cuttings or swelling shale pack round the
+  collars. The dirtier the hole, the likelier.
+- **Salt:** open salt closed in past 30% (`salt.ts`), on a connection or a
+  trip.
+
+Stuck, the toolpush says which and where, DRAG goes red (without slowing the
+clock), the rotary and the weight stay at zero and nothing drills; a
+connection or trip waits; the pumps still run, so a kick can still be shut in
+and killed. The casing button becomes **Jar it**: each hit takes 10 game
+minutes and frees the pipe with the kind's chance (differential 15%,
+pack-off 25%, salt 30%), fading as e^(−hours stuck / 6). The bit trip button
+becomes **Fish it** (held): back off and fish, 12 hours plus 2 for every
+1,000 ft at the crew's casing pace, $40,000 of tools, and a 65% chance the
+fish comes out. If it doesn't, the crew leaves it, sets a whipstock and
+drills round it: 18 hours plus 400 ft at 25 ft/hr, $180,000 for the string
+left in the hole and the whipstock, and a new bit. These costs go in the
+well's Other line. Never on the guided or lesson wells, and not while shut
+in, running casing or at TD. Tour shape: `tour.stuck` (save 16).
+
 ## Known simplifications
+
+- Stuck pipe has no spotting fluid, no free-point log and no backing off
+  by hand: jarring and fishing are single rolls, and the sidetrack is a timed
+  job that leaves the hole depth as it was (the redrilled section's time
+  and cost stand in for it).
 
 - Directional wells bend in one plane (no azimuth or turn), and the curve
   starts at the kickoff point on every well.

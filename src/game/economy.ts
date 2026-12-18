@@ -53,7 +53,8 @@ export function settle(tour: TourState): Settlement {
   const weatherHours = (tour.sea?.waitSeconds ?? 0) / 3600;
   // A blowout's fire damages the rig: Sundog pays the repairs on any contract.
   const repairs = outcome === 'lost' ? rigOf(tour).price * economy.blowout.repairShare : 0;
-  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: 0 };
+  // Other: fishing tools, string left in the hole and whipstocks after stuck pipe.
+  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: tour.stuck.dollars };
   const consumables = costs.bits + costs.mud + costs.casing + costs.other;
   const wellCost = costs.rig + consumables;
 

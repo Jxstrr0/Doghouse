@@ -14,6 +14,8 @@
 //                      in December (the sea, the outlook, the jack-up wait)
 //   ?scene=weather     the same well at its casing point, waiting on weather
 //                      to bring the casing aboard
+//   ?scene=stuck       packed off a few stands down: Jar it and Fish it on
+//                      the buttons, DRAG red, the toolpush's call
 //
 // A scene is played the honest way: the sim runs from a fixed seed with the
 // controls a driller would use, nothing set by hand. A scene never saves, so
@@ -23,13 +25,14 @@ import drilling from '../data/tuning/drilling.json';
 import { setAssists } from '../sim/assists';
 import { useSavedWell } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
+import { say } from '../sim/radio';
 import { sectionsOf } from '../sim/plan';
 import { generateWell, templateById } from '../sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
 import { newCareer } from './career';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -101,6 +104,15 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'seaPlan' || id === 'weather') return playSea(id);
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
+  if (id === 'stuck') {
+    // Stuck pipe, set by hand like the incident card (the guided well never
+    // sticks by itself): the buttons, the lamp and the call are the sim's own.
+    runUntil(tour, () => DRILL, () => tour.holeDepthFt >= 1600);
+    tour.stuck.pipe = { kind: 'packOff', atSeconds: tour.seconds, depthFt: Math.round(tour.holeDepthFt), hits: 0, jarLeft: 0, fishLeft: 0, sidetrack: false };
+    tour.stuck.times = 1;
+    say(tour.radio, tour.seconds, 'toolpush', 'radio.stuckPackOff', 'danger', { depthFt: Math.round(tour.holeDepthFt) }, 0);
+    return { tour, inputs: { ...DRILL, wobKlb: 0, rpm: 0 } };
+  }
   if (id === 'incident') {
     // The incident card over the cab: a few stands down, then the longest
     // card there is (a lost-time incident), set by hand. Only the card is

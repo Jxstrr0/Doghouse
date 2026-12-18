@@ -66,6 +66,16 @@ const NOT_VOICED = [
   'radio.drillingBreakLate',
   'radio.heatOn',
   'radio.heatOff',
+  // Stuck pipe (0.9.1.0) is radio text for now: no voice batch was quoted for it.
+  'radio.stuckDifferential',
+  'radio.stuckPackOff',
+  'radio.stuckSalt',
+  'radio.jarNo',
+  'radio.jarFree',
+  'radio.fishStart',
+  'radio.fishDone',
+  'radio.sidetrack',
+  'radio.sidetrackDone',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */

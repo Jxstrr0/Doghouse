@@ -16,6 +16,7 @@ import time from '../data/tuning/time.json';
 import { lamps, slowsClock } from './alarms';
 import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
+import { fishing } from './stuck';
 import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
 
 export type Speed = 'normal' | 'fast';
@@ -55,6 +56,9 @@ export function timeScale(state: TourState, speed: Speed): number {
   // A lost-time stop: the clock runs on to the next crew change at the
   // crew's casing pace, unless the well shows a sign.
   if (stoppedWork(state) && !warningSign(state)) return time.crew.casing;
+  // Fishing for stuck pipe, or sidetracking round it: the crew's job, at
+  // the casing pace, unless the well shows a sign.
+  if (fishing(state.stuck) && !warningSign(state)) return time.crew.casing;
   switch (state.mode) {
     case 'shutIn':
       // Circulating a kill at 30x; waiting on kill mud at 60x once the
@@ -101,7 +105,7 @@ export function killCirculationScale(state: TourState): number {
 
 /** True while the crew is running the clock fast (for the screen to say so). */
 export function crewClock(state: TourState): boolean {
-  const crewWork = state.mode === 'connection' || state.mode === 'trip' || state.mode === 'casing' || state.mode === 'leakOff' || !!state.sea?.waitingFor;
+  const crewWork = fishing(state.stuck) || state.mode === 'connection' || state.mode === 'trip' || state.mode === 'casing' || state.mode === 'leakOff' || !!state.sea?.waitingFor;
   return crewWork && !warningSign(state);
 }
 

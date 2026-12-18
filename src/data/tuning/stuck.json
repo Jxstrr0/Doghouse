@@ -1,0 +1,36 @@
+{
+  "about": "Stuck pipe (Kelbo, 18 Dec 2026; docs/SIM.md, Stuck pipe), read by src/sim/stuck.ts. Each game minute the string can stick three ways, rolled on the stuck stream: differential (the driller has left the pipe still while drilling, past well.json sticking.stillMinutes with more than sticking.overbalancePsi against open permeable rock: chance differential.perMinute, plus that again for every differential.perExtraPsi more overbalance), pack-off (HOLE % under packOff.holePct while the pipe moves on a connection or trip, or the pumps are off: chance packOff.perMinute times how far HOLE % is under it, as a share) and salt (open salt closed in past salt.tightPct, on a connection or trip: chance salt.perMinute times how far past it, as a share of what's left). Stuck, the string can't turn or go down; the pumps still run. Each jar hit takes jar.minutes and frees it with the kind's jar.chance, fading as exp(-hours stuck / jar.fadeHours): the longer it sits, the harder it holds. Fishing takes fish.hours plus fish.hoursPer1000Ft, costs fish.dollars (tool hire) and gets the fish out with fish.chance; if it doesn't, the crew sets a whipstock and drills around the lost string (sidetrack.hours plus sidetrack.ft at sidetrack.ftPerHour, sidetrack.dollars for the string left in the hole and the whipstock, and a new bit). Fishing and the sidetrack run on the crew's casing clock.",
+  "differential": {
+    "perMinute": 0.02,
+    "perExtraPsi": 500
+  },
+  "packOff": {
+    "holePct": 80,
+    "perMinute": 0.0015
+  },
+  "salt": {
+    "tightPct": 30,
+    "perMinute": 0.02
+  },
+  "jar": {
+    "minutes": 10,
+    "chance": {
+      "differential": 0.15,
+      "packOff": 0.25,
+      "salt": 0.3
+    },
+    "fadeHours": 6
+  },
+  "fish": {
+    "hours": 12,
+    "hoursPer1000Ft": 2,
+    "dollars": 40000,
+    "chance": 0.65
+  },
+  "sidetrack": {
+    "hours": 18,
+    "ft": 400,
+    "ftPerHour": 25,
+    "dollars": 180000
+  }
+}

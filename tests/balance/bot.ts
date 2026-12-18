@@ -23,7 +23,7 @@ import { useSavedWell, type WellSpec } from '../../src/sim/data';
 import type { KitItem } from '../../src/sim/kit';
 import { slowRateGpm } from '../../src/sim/kill';
 import { defaultChoices, makePlan, plannedMudPpg, sectionsOf } from '../../src/sim/plan';
-import { act, createTour, rigOf, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { act, createTour, holePct, rigOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { settle, type Settlement } from '../../src/game/economy';
 import { buyKit, finishWell, jobBoard, newCareer, wellForOffer, type Career, type UpgradeId } from '../../src/game/career';
 import { kickReport } from '../../src/sim/tour';
@@ -53,13 +53,17 @@ interface Style {
   chokeGain: number;
   /** Sour gas: treats the mud when the H2S lamp lights ('early'), or only once drilling has stopped at 50 ppm. */
   treatH2s: 'early' | 'atStop';
+  /** Stuck pipe: jar hits before calling it and fishing. */
+  jarHits: number;
+  /** Circulates the hole clean (HOLE % back to 80, at most an hour) off bottom before a bit trip. */
+  cleanBeforeTrip: boolean;
 }
 
 const STYLES: Record<Driver, Style> = {
-  careful: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early' },
-  greedy: { speed: 'fast', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop' },
-  beginner: { speed: 'normal', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop' },
-  killer: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early' },
+  careful: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', jarHits: 4, cleanBeforeTrip: true },
+  greedy: { speed: 'fast', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop', jarHits: 8, cleanBeforeTrip: false },
+  beginner: { speed: 'normal', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop', jarHits: 2, cleanBeforeTrip: false },
+  killer: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', jarHits: 4, cleanBeforeTrip: true },
 };
 
 /** What one well came to, for the report. */
@@ -182,6 +186,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
   let wasStopped = false;
   let treatedBeforeStop = true;
   let treated = false;
+  let cleaningSince: number | null = null; // game seconds the driver started circulating clean for a trip
 
   while (!ended(tour) && tour.seconds < limitHours * 3600) {
     // Buttons first, as a player reads the cab.
@@ -193,8 +198,15 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     if (warned && !wasWarned) freezeWarnings += 1;
     wasWarned = warned;
     if ((style.steamEarly && warned) || linesFrozen(tour)) act(tour, 'steamLines');
-    if (tour.mode === 'drilling' && tour.bit.lifePct <= style.bitTripPct) act(tour, 'bitTrip');
+    // A worn bit: trip, after circulating the hole clean if the driver does (a dirty hole packs off on the way out).
+    const worn = tour.mode === 'drilling' && tour.bit.lifePct <= style.bitTripPct;
+    if (!worn) cleaningSince = null;
+    else if (style.cleanBeforeTrip && holePct(tour) < 80 && (cleaningSince ?? tour.seconds) > tour.seconds - 3600) cleaningSince ??= tour.seconds;
+    else act(tour, 'bitTrip');
     if (treatDue(tour) && (style.treatH2s === 'early' || h2sStopped(tour)) && act(tour, 'treatMud')) treated = true;
+    // Stuck pipe: jar it a few times, then call it and fish.
+    const pipe = tour.stuck.pipe;
+    if (pipe && pipe.jarLeft === 0 && pipe.fishLeft === 0) act(tour, pipe.hits < style.jarHits ? 'jar' : 'fish');
 
     // Signs: watch for them, and react after the driver's reaction time.
     const sign = warningSign(tour);
@@ -225,7 +237,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     const inputs: Inputs = {
       // A bigger rig's weight fader reaches further; the driver works the
       // triple at the same share of its range as the double.
-      wobKlb: Math.min(style.wobKlb * Math.max(1, rig.wobKlb[1] / 60), rig.wobKlb[1]),
+      wobKlb: cleaningSince !== null ? 0 : Math.min(style.wobKlb * Math.max(1, rig.wobKlb[1] / 60), rig.wobKlb[1]),
       rpm: Math.min(style.rpm, rig.rpm[1]),
       gpm: Math.min(losing && driver !== 'greedy' ? 600 : 850, rig.gpm[1]),
       mudTargetPpg: losing && driver === 'careful' ? Math.max(well.startMudPpg, mud - 0.2) : mud,

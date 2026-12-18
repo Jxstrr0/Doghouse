@@ -60,7 +60,8 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
     // for the string, so they rest until it goes back in (setShoe cleans the
     // hole). Otherwise a red DRAG would hold the crew's casing job on the
     // played clock for hours of game time the driller can't change.
-    drag: stringOut ? 'off' : high(dragPct(state), t.drag.warnPct, t.drag.dangerPct),
+    // Stuck pipe lights DRAG red until the string is free.
+    drag: stringOut ? 'off' : state.stuck.pipe ? 'danger' : high(dragPct(state), t.drag.warnPct, t.drag.dangerPct),
     hole: stringOut ? 'off' : low(holePct(state), t.hole.warnPct, t.hole.dangerPct),
     bit: low(state.bit.lifePct, t.bit.warnPct, t.bit.dangerPct),
     // CREW (docs/rules/ESKER.md, section 5): red through a lost-time stop,
@@ -87,7 +88,9 @@ export function anyLampLit(state: TourState): boolean {
 export function slowsClock(state: TourState): boolean {
   const all = lamps(state);
   const lit = (id: LampId): boolean => all[id] === 'warn' || all[id] === 'danger';
-  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || freezeWarning(state) || all.drag === 'danger';
+  // DRAG red slows it too, except for stuck pipe: that's known, and the
+  // driller is jarring or the crew fishing, not watching for it.
+  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || freezeWarning(state) || (all.drag === 'danger' && !state.stuck.pipe);
 }
 
 /**

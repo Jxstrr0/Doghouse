@@ -54,8 +54,8 @@
     "weakZoneFt": 100
   },
   "sticking": {
-    "about": "Differential sticking risk starts when the pipe sits still longer than stillMinutes with more than overbalancePsi against open permeable rock.",
-    "overbalancePsi": 1500,
+    "about": "Differential sticking risk starts when the driller leaves the pipe still in the hole (drilling, not on a crew connection or flow check) longer than stillMinutes with more than overbalancePsi against open permeable rock: the toolpush calls it, and from then the string may stick (stuck.json). 300 psi (was 1,500, which no well reached; stuck pipe, 18 Dec 2026).",
+    "overbalancePsi": 300,
     "stillMinutes": 2
   },
   "fluids": {

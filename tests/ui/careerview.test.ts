@@ -64,9 +64,12 @@ describe('the career screen', () => {
     expect(v.title).toBe('Driller at Sundog Drilling');
     // Next up is Senior driller, from Coldspring Foothills (milestone 8).
     expect(v.promotion).toBe('To Senior driller: 0 of 5 wells handed over, reputation 40.');
-    // Toolpush isn't played yet.
+    // Toolpush came with milestone 10 (plan v2.1: reputation 70 too); Rig manager isn't played yet.
     expect(careerView({ ...after, rank: 'senior' }, formatter('oilfield')).promotion).toBe(
-      'Toolpush opens with Fireweed Basin and Ossara Dunes, later in the game.',
+      'To Toolpush: 0 of 7 wells handed over, reputation 70, 1 kick killed cleanly.',
+    );
+    expect(careerView({ ...after, rank: 'toolpush' }, formatter('oilfield')).promotion).toBe(
+      'Rig manager opens with Grey Banks and Frostbank, later in the game.',
     );
     // A driller may also drill on footage where the well offers it.
     expect(v.offers.some((card) => card.contracts === 'Daywork or footage')).toBe(true);
@@ -163,5 +166,19 @@ describe('pads on the career screen', () => {
     expect(jobBoard(first.career)[0]?.wellSeed).toBe('p-2');
     const fresh = careerView({ ...c, log: [] }, f);
     for (const card of fresh.offers) if (card.offer.pad) expect(card.pad).toContain('The rig walks 3 hours between them');
+  });
+});
+
+describe('the Crew card', () => {
+  it("shows from Toolpush: the crew, the next star, and three crews for hire with their wages", () => {
+    const f = formatter('oilfield');
+    expect(careerView({ ...newCareer('crew'), rank: 'senior' }, f).crew).toBeNull();
+    const v = careerView({ ...newCareer('crew'), rank: 'toolpush', reputation: 75, crew: { stars: 4, cleanWells: 2 } }, f);
+    checkWords(v);
+    expect(v.crew?.line).toBe(
+      'Your crew: 4 of 5 stars. A tidy crew off a big contractor\u2019s rig, quick on connections. 2 of 5 clean wells together toward the next star.',
+    );
+    expect(v.crew?.hires).toHaveLength(3);
+    for (const h of v.crew!.hires) expect(h.facts).toMatch(/^Wages: (the same as now|\$[\d,]+ a day (more|less) than a 3-star crew)\.$/);
   });
 });

@@ -31,6 +31,8 @@ export interface CareerHooks {
   onBuyRig: (rig: RigId) => ShopRefusal | null;
   /** Walks away from the pad part-way. */
   onQuitPad: () => void;
+  /** Hires crew `index` off the Crew card. */
+  onHireCrew: (index: number) => void;
 }
 
 /** How long a "Tap again to pay" waits for the second tap, ms. */
@@ -72,6 +74,12 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     padQuitArmedUntil = 0;
     hooks.onQuitPad();
   });
+  // The Crew card (Toolpush and up): the crew, and crews for hire (two taps each).
+  const crewTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.crew')]);
+  const crewLine = el('p', { class: 'career__line', hidden: true });
+  const crewNote = el('p', { class: 'overlay__fine', hidden: true }, [t('career.crew.note')]);
+  const crewStatus = el('p', { class: 'career__status', role: 'status' });
+  const crewList = el('ul', { class: 'career__board', hidden: true });
   const lockedTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.locked.title')]);
   const locked = el('ul', { class: 'overlay__kicks' });
   // The shop: each buy takes two taps, so a stray tap never spends money.
@@ -93,6 +101,11 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     padQuit,
     board,
     empty,
+    crewTitle,
+    crewLine,
+    crewNote,
+    crewStatus,
+    crewList,
     lockedTitle,
     locked,
     shopTitle,
@@ -212,6 +225,32 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         ]);
       }),
     );
+    const crew = view.crew;
+    for (const part of [crewTitle, crewLine, crewNote, crewList]) part.hidden = crew === null;
+    setText(crewLine, crew?.line ?? '');
+    crewList.replaceChildren(
+      ...(crew?.hires ?? []).map((hire) => {
+        const label = t('career.crew.hire');
+        let armedUntil = 0;
+        const button = el('button', { class: 'choice career__buy', type: 'button', hidden: onWell }, [label]);
+        button.addEventListener('click', () => {
+          if (performance.now() > armedUntil) {
+            armedUntil = performance.now() + CONFIRM_MS;
+            setText(button, t('career.crew.confirm'));
+            return;
+          }
+          armedUntil = 0;
+          hooks.onHireCrew(hire.index);
+          setText(crewStatus, t('career.crew.hired'));
+        });
+        return el('li', { class: 'career__offer' }, [
+          el('span', { class: 'career__offer-title' }, [hire.title]),
+          el('span', { class: 'career__offer-facts' }, [hire.about]),
+          el('span', { class: 'career__offer-facts' }, [hire.facts]),
+          button,
+        ]);
+      }),
+    );
     lockedTitle.hidden = view.locked.length === 0;
     locked.hidden = view.locked.length === 0;
     locked.replaceChildren(...view.locked.map((line) => el('li', {}, [line])));
@@ -236,7 +275,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}`
         : 'none';
       if (key !== drawn) {
         drawn = key;

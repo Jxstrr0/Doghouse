@@ -206,6 +206,18 @@ changes (`tour.salt` with `tightPct` and `washoutPct`, `tour.heat` with
 T_bit and the MWD's state) take the next free version when they are built;
 an older save loads with open salt untouched and the tool alive.
 
+## As built (Toolpush and the crew)
+
+- Toolpush is playable: 7 wells, reputation 70 and a clean kill since the
+  last promotion. Turnkey is off its list until Rig manager. The heavy
+  desert rig and Ossara wells come in the next change.
+- Crew skill as section 7 (`crew.json`, `src/sim/crewskill.ts`): the stars
+  change the tour's connection time and day rate (through `rigOf`), every
+  crew task's incident chance and the pit gain and gas call thresholds.
+  Experience and the Crew card's hires live in `src/game/career.ts`; the
+  card's one line about each crew is by its stars.
+- Save version 13 carries it (`career.crew`, `tour.crew.stars`).
+
 ## Picks for Kelbo to check
 
 Every number above is my pick unless it says "plan v2". The ones that

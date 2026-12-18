@@ -115,8 +115,11 @@ in a hundred over 30 ft.
 
 **The forecast.** The plan screen and the radio show a three-day weather
 outlook. The first 24 hours are the truth (the stream is drawn ahead at
-spud); after that, each block is shown as a band (`± 30%` on day 2,
-`± 50%` on day 3), the same forecast-and-truth idea as the rock.
+spud); after that, each block's centre is the truth blurred by a fixed draw
+(`forecastSigma` 0.15 on day 2, 0.25 on day 3) and shown as a band
+(`± 30%` on day 2, `± 50%` on day 3), the same forecast-and-truth idea as
+the rock. The formulas are in `src/sim/sea.ts`, the rigs' numbers in
+`src/data/tuning/sea.json`.
 
 | Operation | Allowed up to Hs | Rig | Why |
 | --- | --- | --- | --- |
@@ -126,7 +129,8 @@ spud); after that, each block is shown as a band (`± 30%` on day 2,
 | Jacking up or down, moving | 6 ft, for 24 hours | jackup | legs landing on the seabed |
 | Staying latched to the BOP | 30 ft | semi | over this the riser must come off (section 6) |
 
-Starting values in `regions.json` `greyBanks.sea.limitsFt`.
+Starting values in `src/data/tuning/sea.json` `limitsFt` (they belong to
+the rigs, so they sit with the heave numbers rather than the region).
 
 ## 4. Weather days
 

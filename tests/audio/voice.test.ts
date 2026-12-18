@@ -32,6 +32,20 @@ const NOT_VOICED = [
   // Milestone 10's directional calls: text with the radio crackle until the
   // Fireweed voice batch is quoted and Kelbo says yes.
   'radio.stall',
+  'radio.ddCurve',
+  'radio.ddCurveAll',
+  'radio.ddCurveRotate',
+  'radio.ddDone',
+  'radio.ddWantHigh',
+  'radio.ddWantLow',
+  'radio.ddStopSlide',
+  'radio.ddWontSlide',
+  'radio.ddLanded',
+  'radio.ddLandedOut',
+  'radio.ddHigh',
+  'radio.ddLow',
+  'radio.ddOutAbove',
+  'radio.ddOutBelow',
   // Built from the incident list, never said: sour gas work doesn't roll for a near miss.
   'radio.nearMiss.gasExposure',
 ];

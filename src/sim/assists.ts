@@ -16,7 +16,7 @@ import drill from '../data/tuning/drilling.json';
 import wellTuning from '../data/tuning/well.json';
 import type { TourState } from './tour';
 
-export const ASSISTS = ['earlyCalls', 'autoFlowCheck', 'slowerKicks', 'killCoach', 'steadyFast'] as const;
+export const ASSISTS = ['earlyCalls', 'autoFlowCheck', 'slowerKicks', 'killCoach', 'steadyFast', 'ddSlides'] as const;
 export type AssistId = (typeof ASSISTS)[number];
 
 /** Which assists are on. */
@@ -29,6 +29,7 @@ export const NO_ASSISTS: Readonly<Assists> = Object.freeze({
   slowerKicks: false,
   killCoach: false,
   steadyFast: false,
+  ddSlides: false,
 });
 
 /** True if any assist is on. */

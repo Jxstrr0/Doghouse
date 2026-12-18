@@ -209,6 +209,7 @@ export const en = {
   'speaker.mudLogger': 'Mud logger',
   'speaker.derrickhand': 'Derrickhand',
   'speaker.floorhand': 'Floorhand',
+  'speaker.directional': 'DD',
   // The toolpush's tips (src/game/tips.ts): the lesson wells' opening lines,
   // then each tip in full and short. Numbers are filled in the player's units.
   'tip.label': 'Tip',
@@ -287,6 +288,21 @@ export const en = {
   'radio.casingStart': 'Running casing. Trip out, run it, cement it, trip back in: about {hours} hours.',
   'radio.casingDone': 'Casing\u2019s cemented at {depthFt}. Drill out {newFt} and we\u2019ll test the shoe.',
   'radio.stall': 'Top drive\u2019s stalled out. Take some weight off and let her turn again.',
+  // The directional driller (docs/rules/FIREWEED.md, section 3).
+  'radio.ddCurve': 'Slide {ft} high side, then rotate the rest of the stand.',
+  'radio.ddCurveAll': 'We\u2019re behind the build. Slide the whole stand, high side.',
+  'radio.ddCurveRotate': 'Right on the line. Rotate this stand.',
+  'radio.ddDone': 'That\u2019s the slide. Rotate ahead.',
+  'radio.ddWantHigh': 'Wrong toolface, driller. I want it high side.',
+  'radio.ddWantLow': 'Wrong toolface, driller. I want it low side.',
+  'radio.ddStopSlide': 'That\u2019s more slide than I called. Get her rotating.',
+  'radio.ddWontSlide': 'She\u2019s hanging up on the slide. Not much of that weight is getting to the bit.',
+  'radio.ddLanded': 'We\u2019re landed at {inc} degrees, right in the zone. Rotate ahead and I\u2019ll call the corrections.',
+  'radio.ddLandedOut': 'We\u2019re flat at {inc} degrees, but not in the zone. I\u2019ll call slides to get us back in.',
+  'radio.ddHigh': 'Gamma says we\u2019re sagging toward the bottom of the zone. Slide {ft}, high side.',
+  'radio.ddLow': 'We\u2019re climbing toward the top of the zone. Slide {ft}, low side.',
+  'radio.ddOutAbove': 'Gamma\u2019s changed. We\u2019ve gone out the top of the zone.',
+  'radio.ddOutBelow': 'Gamma\u2019s changed. We\u2019ve dropped out the bottom of the zone.',
   'radio.leakOffStart': 'Holding up for the leak-off test on the new shoe.',
   'radio.leakOff': 'Shoe tested to {ppg}. MAASP is {maasp} with this mud.',
   'radio.leakOffPoor': 'Shoe leaked off early at {ppg}, short of the {forecast} forecast. Poor cement job. MAASP is only {maasp}.',
@@ -716,6 +732,8 @@ export const en = {
   'assist.killCoach.about': 'The toolpush checks a kill twice as often and calls smaller drifts.',
   'assist.steadyFast': 'Steady fast mode',
   'assist.steadyFast.about': 'Fast mode turns off at any warning and stays off until you turn it back on.',
+  'assist.ddSlides': 'DD slides for you',
+  'assist.ddSlides.about': 'On a horizontal well the crew takes each slide the directional driller calls. You keep the weight, pumps and pressure.',
   // The incident report card (milestone 6): src/ui/incident.ts. Never graphic:
   // the card tells the aftermath, and names the cause the player controlled.
   'safety.card.title.recordable': 'Recordable incident',

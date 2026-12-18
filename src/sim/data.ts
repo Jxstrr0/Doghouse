@@ -80,6 +80,8 @@ export interface RegionSpec {
   tempGradientPer100Ft: number;
   /** How far each layer's true pressures may sit from the forecast, ± ppg (plan v2). */
   offsetPpg: number;
+  /** Hold every casing section to the worst-seed check in src/sim/wellcheck.ts (Coldspring). */
+  sectionCheck?: boolean;
   /** Chance that a well flagged with a possible transition zone really has one. */
   transitionChance: number;
   /** The range of well depths (TD) the region's templates may reach, ft. */
@@ -118,6 +120,8 @@ export interface WellLayer {
   hazard?: Hazard;
   /** Sour gas: ppm of H2S at the shakers for each gas unit, once the bit opens it (docs/rules/COLDSPRING.md, section 3). */
   sour?: number;
+  /** Hard rock: drills this many times slower and wears a PDC this much faster (docs/rules/COLDSPRING.md, section 4). */
+  hard?: number;
   /** The lateral's target zone on a directional well (docs/rules/FIREWEED.md, section 3). */
   target?: boolean;
 }

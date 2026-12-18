@@ -7,6 +7,8 @@
 // Each check returns plain-English problems; an empty list means the well is
 // good. Step 3 of the pipeline, proof by the balance bot, comes after.
 
+import casingTuning from '../data/tuning/casing.json';
+import wellTuning from '../data/tuning/well.json';
 import tuning from '../data/tuning/wells.json';
 import { CONTRACTS, casingRange, defaultChoices, plannedMudPpg, sectionsOf } from './plan';
 import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, canFlow, layerAt, type WellLayer, type WellSpec } from './data';
@@ -53,6 +55,11 @@ export function checkWell(w: WellSpec): string[] {
     if (!inside(l.cPerm, [0, c.maxCPerm])) say(`${where}: cPerm ${l.cPerm} out of range`);
     if (l.cPerm > 0 && ROCKS[l.rock] && !canFlow(l)) say(`${where}: ${l.rock} can't flow`);
     if (l.fluid !== undefined && !FLUIDS.includes(l.fluid)) say(`${where}: unknown fluid ${l.fluid}`);
+    if (l.sour !== undefined) {
+      if (!inside(l.sour, c.sourPpmPerUnit)) say(`${where}: sour ${l.sour} ppm a unit out of range`);
+      if (!permeable(l) || l.fluid !== 'gas') say(`${where}: only a permeable gas layer can be sour`);
+    }
+    if (l.hard !== undefined && !inside(l.hard, c.hard)) say(`${where}: hard ${l.hard} out of range`);
     if (l.hazard !== undefined) {
       if (!(HAZARDS as readonly string[]).includes(l.hazard)) say(`${where}: unknown hazard ${l.hazard}`);
       if (l.hazard === 'shallowWater' && (!permeable(l) || (l.fluid ?? 'water') !== 'water' || l.baseFt > c.shallowWaterMaxFt)) {
@@ -90,6 +97,38 @@ export function checkWell(w: WellSpec): string[] {
     if (s.mudOverFrac && w.tutorial?.lesson !== 'losses') say(`planned mud ${mud} ppg below ${s.shoeFt} ft breaks the rock in that section`);
   }
 
+  // Every section must stay drillable on the worst seed the region can draw
+  // (docs/rules/COLDSPRING.md, section 5): the shoe above it at its weakest
+  // (the forecast less the region's offset and the worst poor cement job)
+  // must still hold mud heavy enough for the worst true pore of the rock that
+  // can flow below it (the forecast plus the offset, plus the biggest
+  // transition rise for rock below a flagged band's top), with
+  // sectionMarginPpg to spare for the kill. Below a transition the shoe's
+  // rock is stronger too, by fracFollow of the rise (src/sim/truth.ts).
+  if (region.sectionCheck === true && !w.truthIsForecast) {
+    const off = region.offsetPpg;
+    const rise = w.possibleTransition ? (wellTuning.truth.transitionPpg[1] as number) : 0;
+    const bandTop = w.possibleTransition?.topFt ?? Infinity;
+    const bandBase = w.possibleTransition?.baseFt ?? Infinity;
+    const poorCement = casingTuning.poorCementPpg[1] as number;
+    for (const s of sectionsOf(w, defaultChoices(w).casingPoints)) {
+      const flowing = layers.filter((l) => permeable(l) && l.baseFt > s.shoeFt && l.topFt < s.baseFt);
+      if (flowing.length === 0) continue;
+      const worstPore = Math.max(...flowing.map((l) => l.porePpg + off + (l.baseFt > bandTop ? rise : 0)));
+      const follow = (topFt: number): number => (topFt >= bandBase ? wellTuning.truth.fracFollow * rise : 0);
+      const need = worstPore + c.sectionMarginPpg;
+      const weakestShoe = s.shoeFracPpg - off - poorCement + follow(s.shoeFt);
+      if (weakestShoe < need - 1e-9) {
+        say(`below the shoe at ${s.shoeFt} ft the worst true pore ${worstPore.toFixed(2)} ppg needs a shoe of ${need.toFixed(2)}, but at its weakest it holds ${weakestShoe.toFixed(2)}`);
+      }
+      // The open hole below the shoe has to hold that mud too.
+      for (const l of layers.filter((x) => x.baseFt > s.shoeFt && x.topFt < s.baseFt)) {
+        const weakest = l.fracPpg - off + follow(l.topFt);
+        if (weakest < need - 1e-9) say(`the ${l.rock} at ${l.topFt} ft holds ${weakest.toFixed(2)} ppg at its weakest, under the ${need.toFixed(2)} its section may need`);
+      }
+    }
+  }
+
   if (w.possibleTransition) {
     const { topFt, baseFt } = w.possibleTransition;
     if (!(topFt > w.shoeFt && topFt < baseFt && baseFt <= w.tdFt)) say('the possible transition zone must sit between the shoe and TD');
@@ -119,6 +158,12 @@ export function checkTemplate(t: WellTemplate, seeds: number = c.seeds): string[
     say('casingAboveLayer must name layers in order, below the first');
   }
   if (!t.operator) say('a career template needs an operator');
+  t.layers.forEach((l, i) => {
+    for (const key of ['sour', 'hard'] as const) {
+      const range = l[key];
+      if (range !== undefined && !(Array.isArray(range) && range.length === 2 && range[0] <= range[1])) say(`layer ${i + 1}: ${key} must be a (low, high) range`);
+    }
+  });
   if (!t.needs || !inside(t.needs.reputation, [0, 100])) say('needs.reputation must be 0 to 100');
   if (out.length > 0) return out;
   const problems = new Set<string>();

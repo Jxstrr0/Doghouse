@@ -199,14 +199,18 @@ plan asks. The work, in the order it lands:
       playable
 - [x] Sour gas (H2S) in the sim: the H2S lamp, masks, the 50 ppm stop,
       scavenger, exposure incidents (save version 11)
-- [ ] Eight Coldspring well templates, through the template checker
+- [x] Eight Coldspring well templates, through the template checker (with
+      a worst-seed casing section check), sour and hard rock drawn per seed;
+      found on the way: KICK stayed lit after a kill (pit totals now zero
+      when the well opens up dead) and a red DRAG held the casing job on
+      the played clock (DRAG and HOLE rest while running casing)
 - [ ] The kill sheet the player fills in, from Senior driller
 - [ ] H2S siren (synth) and the radio calls as text; recorded voices only
       after a quote and Kelbo's yes
 - [ ] Balance bot run on Coldspring against the targets
 - [ ] Release 0.8.0.0
 
-## Milestone 9: full 3D cab with the brake (in progress)
+## Milestone 9: full 3D cab with the brake (done, 0.7.1.0)
 
 How the landscape cab works is in `docs/CAB.md`; the hook-load model in
 `docs/SIM.md`. Kelbo's call (18 Dec 2026): in the landscape cab the brake
@@ -224,7 +228,10 @@ rig with the autodriller holds the weight for you. Portrait keeps the fader.
       screens, the annunciator and the radio handset; drag to look around,
       tap to lean in
 - [x] Keyboard map and gamepad
-- [ ] Release
+- [x] Release 0.7.1.0 (18 Dec 2026), the first release named Flare Stack.
+      Milestone 9 finished before milestone 8, so it takes a 0.7 number and
+      Coldspring Foothills keeps 0.8.0.0. Coldspring's code already on main
+      stays out of play until its wells land.
 
 ## Next milestones (plan v2)
 

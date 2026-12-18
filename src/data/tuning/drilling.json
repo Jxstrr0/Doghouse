@@ -13,12 +13,13 @@
     "minGpmToDrill": 200
   },
   "bit": {
-    "about": "Bit bounce: a PDC in dolomite above bounceRpm with less than bounceWobKlb loses an extra bouncePctPer10Ft of life every 10 ft.",
+    "about": "Bit bounce: a PDC in dolomite above bounceRpm with less than bounceWobKlb loses an extra bouncePctPer10Ft of life every 10 ft. Hard rock (a layer's `hard` factor, Coldspring's deep dolomite: docs/rules/COLDSPRING.md, section 4) drills that many times slower and wears a PDC that many times faster; a tricone's rolling cones feel only hardTriconeWearShare of the extra wear (1.5 hard: a PDC wears 1.5 times as fast, a tricone 1.25 times).",
     "bounceRock": "dolomite",
     "bounceRpm": 160,
     "bounceWobKlb": 25,
     "bouncePctPer10Ft": 1,
     "tripHoursPer1000Ft": 1,
+    "hardTriconeWearShare": 0.5,
     "price": {
       "pdc": 18000,
       "tricone": 8000

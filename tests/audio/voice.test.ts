@@ -6,18 +6,18 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import pack from '../../src/data/voice/esker.json';
+import esker from '../../src/data/voice/esker.json';
 import ledger from '../../credits/ledger.json';
 import { en as strings } from '../../src/data/strings/en';
 import { ROCKS } from '../../src/sim/data';
 import { cuesBetween, snapshot, type SoundSnapshot } from '../../src/audio/cues';
 import { LAMPS, type LampId, type LampLevel } from '../../src/sim/alarms';
-import { VOICE_PACK, voiceFile, voiceKey, voiceLineFor, voiceLineForEvent } from '../../src/audio/voice';
+import { VOICE_PACKS, voiceFile, voiceKey, voiceLineFor, voiceLineForEvent } from '../../src/audio/voice';
 import { say } from '../../src/sim/radio';
 import { createTour } from '../../src/sim/tour';
 
 const root = join(__dirname, '..', '..');
-const packDir = join(root, 'public', VOICE_PACK);
+const packDir = (pack: string) => join(root, 'public', pack);
 
 /** Radio calls with no recorded line yet. They click (and beep if urgent) and show on the strip. */
 const NOT_VOICED = [
@@ -29,19 +29,6 @@ const NOT_VOICED = [
   'radio.steamDone',
   'radio.freshCrew',
   'radio.crewChange',
-  'radio.washout',
-  // Milestone 9's brake call: waits for the next voice batch.
-  'radio.overload',
-  // Milestone 8's sour gas calls: text with the radio crackle until Kelbo
-  // says yes to a quote for the Coldspring voice batch.
-  'radio.h2sWarn',
-  'radio.h2sMasks',
-  'radio.h2sClear',
-  'radio.h2sStop',
-  'radio.h2sGo',
-  'radio.h2sTreat',
-  'radio.h2sTreated',
-  'radio.h2sExposure',
   // Milestone 10's directional calls: text with the radio crackle until the
   // Fireweed voice batch is quoted and Kelbo says yes.
   'radio.stall',
@@ -65,8 +52,13 @@ function simRadioKeys(): string[] {
   return [...keys].sort();
 }
 
+/** The rows of every script sheet: Esker's audio/script.csv and Coldspring's audio/script-coldspring.csv. */
 function csvRows(): Record<string, string>[] {
-  const [head, ...lines] = readFileSync(join(root, 'audio', 'script.csv'), 'utf8').trim().split(/\r?\n/);
+  return ['script.csv', 'script-coldspring.csv'].flatMap((name) => sheetRows(name));
+}
+
+function sheetRows(name: string): Record<string, string>[] {
+  const [head, ...lines] = readFileSync(join(root, 'audio', name), 'utf8').trim().split(/\r?\n/);
   const cols = head!.split(',');
   return lines.map((line) => {
     // Quoted cells may hold commas.
@@ -75,38 +67,50 @@ function csvRows(): Record<string, string>[] {
   });
 }
 
-describe('the Esker voice pack', () => {
-  const lineIds = Object.keys(pack.lines);
-
+describe('the recorded voice packs', () => {
   it('has a file, a script-sheet row with its generation id, and a credit for every line', () => {
-    const files = new Set(readdirSync(packDir));
     const rows = new Map(csvRows().map((r) => [r.line_id, r]));
     const credited = new Set(ledger.rows.map((r) => r.file));
-    expect(lineIds).toHaveLength(108);
-    for (const id of lineIds) {
-      const file = voiceFile(id)!;
-      expect(files.has(file), `${id}: ${file} is in the pack`).toBe(true);
-      const row = rows.get(id);
-      expect(row?.file_name, `${id} in audio/script.csv`).toBe(file);
-      expect(row?.status).toBe('generated');
-      expect(row?.generation_id).toMatch(/^[A-Za-z0-9]{20}$/);
-      expect(credited.has(`${VOICE_PACK}${file}`), `${id} has a ledger row`).toBe(true);
+    expect(Object.keys(esker.lines)).toHaveLength(108);
+    for (const pack of VOICE_PACKS) {
+      const files = new Set(readdirSync(packDir(pack.pack)));
+      const lineIds = Object.keys(pack.lines);
+      for (const id of lineIds) {
+        const file = pack.lines[id]!.file;
+        expect(voiceFile(id)).toBe(`${pack.pack}${file}`);
+        expect(files.has(file), `${id}: ${file} is in ${pack.pack}`).toBe(true);
+        const row = rows.get(id);
+        expect(row?.file_name, `${id} on a script sheet`).toBe(file);
+        expect(row?.status).toBe('generated');
+        expect(row?.generation_id).toMatch(/^[A-Za-z0-9]{20}$/);
+        expect(credited.has(`${pack.pack}${file}`), `${id} has a ledger row`).toBe(true);
+      }
+      // Nothing in the pack that isn't a line.
+      expect([...files].sort()).toEqual(lineIds.map((id) => pack.lines[id]!.file).sort());
     }
-    // Nothing in the pack that isn't a line.
-    expect([...files].sort()).toEqual(lineIds.map((id) => voiceFile(id)).sort());
   });
 
   it('uses every recorded line, on a radio call or a named event', () => {
-    const used = [...Object.values(pack.radio), ...Object.values(pack.events)].flat();
-    expect([...new Set(used)].sort()).toEqual([...lineIds].sort());
+    for (const pack of VOICE_PACKS) {
+      const used = [...Object.values(pack.radio), ...Object.values(pack.events)].flat();
+      expect([...new Set(used)].sort(), pack.pack).toEqual(Object.keys(pack.lines).sort());
+    }
+  });
+
+  it('voices each call and event in one pack only, and never reuses a line id', () => {
+    for (const part of ['radio', 'events', 'lines'] as const) {
+      const keys = VOICE_PACKS.flatMap((p) => Object.keys(p[part]));
+      expect(keys.length, part).toBe(new Set(keys).size);
+    }
   });
 
   it('voices every radio call the sim makes, apart from a short known list', () => {
-    const voiced = new Set(Object.keys(pack.radio).map((k) => k.split(':')[0]));
+    const radio = Object.assign({}, ...VOICE_PACKS.map((p) => p.radio)) as Record<string, string[]>;
+    const voiced = new Set(Object.keys(radio).map((k) => k.split(':')[0]));
     const missing = simRadioKeys().filter((k) => !voiced.has(k) && !NOT_VOICED.includes(k));
     expect(missing, 'radio calls with no voice and not on NOT_VOICED').toEqual([]);
     // And the map names only real calls (a typo would never play).
-    for (const key of Object.keys(pack.radio)) expect(strings, key).toHaveProperty(key.split(':')[0]!);
+    for (const key of Object.keys(radio)) expect(strings, key).toHaveProperty(key.split(':')[0]!);
   });
 
   it('has a line for every rock the mud logger can call', () => {
@@ -119,10 +123,13 @@ describe('the Esker voice pack', () => {
     const call = (id: number) => ({ id, key: 'radio.connection', params: {} });
     expect(voiceLineFor(call(7))).toBe(voiceLineFor(call(7)));
     const heard = new Set(Array.from({ length: 12 }, (_, i) => voiceLineFor(call(i + 1))));
-    expect(heard.size).toBe(pack.radio['radio.connection'].length);
+    expect(heard.size).toBe(esker.radio['radio.connection'].length);
     expect(voiceKey({ key: 'radio.newRock', params: { rock: 'coal' } })).toBe('radio.newRock:coal');
     expect(voiceLineFor({ id: 1, key: 'radio.pitCallSteady', params: {} })).toBeNull();
     expect(voiceLineForEvent('costDanger')).toBe('DOG-CMAN-0003');
+    // A Coldspring call finds its line in the second pack.
+    expect(voiceLineFor({ id: 2, key: 'radio.h2sMasks', params: { ppm: 16 } })).toBe('DOG-PUSH-0060');
+    expect(voiceFile('DOG-PUSH-0060')).toBe('packs/voice-coldspring/dog_toolpush_dog-push-0060.mp3');
   });
 
   it('puts the line on the radio cue, and the company man on the COST lamp', () => {
@@ -142,8 +149,10 @@ describe('the Esker voice pack', () => {
     expect(cuesBetween(cost('danger'), cost('warn')).some((c) => c.kind === 'voice')).toBe(false);
   });
 
-  it('stays out of the first load and inside the streamed budget with the rig', () => {
-    const bytes = readdirSync(packDir).reduce((sum, f) => sum + readFileSync(join(packDir, f)).length, 0);
-    expect(bytes).toBeLessThan(3_000_000);
+  it('stays out of the first load, each region pack under 3 MB (npm run size checks the streamed total)', () => {
+    for (const { pack } of VOICE_PACKS) {
+      const bytes = readdirSync(packDir(pack)).reduce((sum, f) => sum + readFileSync(join(packDir(pack), f)).length, 0);
+      expect(bytes, pack).toBeLessThan(3_000_000);
+    }
   });
 });

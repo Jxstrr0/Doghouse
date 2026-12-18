@@ -130,24 +130,31 @@ the reading is `throughChokeShare` (0.2) of what it would be.
 
 The rock table already has dolomite (450 ft/hr with a new PDC at 40 klb and
 180 rpm, tricone factor 1.0, wear 1.8 per 100 ft). Coldspring's deep
-dolomite is harder: a template may give a layer `hard` (a factor on both
-the rate and the wear), 1.3 to 1.8. At 1.5 a PDC drills 300 ft/hr and wears
-2.7% per 100 ft: a 1,500 ft dolomite eats 40% of a bit. A tricone has the
-same rate as the PDC there and wears at 0.6 of it, so the bit choice on the
-plan screen matters: a PDC is faster above, a tricone lasts through it. PDC
-bit bounce on hard rock (milestone 5) applies as it does now.
+dolomite is harder: a template gives the layer a `hard` range (drawn per
+seed, 1.3 to 1.8), a factor on both the rate and the wear. At 1.5 a PDC
+drills 300 ft/hr and wears 2.7% per 100 ft: a 1,500 ft dolomite eats 40% of
+a bit. A tricone drills at the same rate there but feels only half of the
+extra wear (`hardTriconeWearShare` 0.5 in drilling.json: at 1.5 it wears
+1.25 times its normal rate, not 1.5), so the bit choice on the plan screen
+matters: a PDC is faster above, a tricone lasts through it. PDC bit bounce
+on hard rock (milestone 5) applies as it does now.
 
 ## 5. High pressure
 
-Coldspring's deep gas sits at 12 to 15 ppg pore pressure, under 16 to
-17.5 ppg fracture, with a possible transition zone above it flagged on the
-plan. Templates carry two casing points (surface shoe, then intermediate
-above the transition, then the 8.75 in hole into the gas), and the
-casing cost table applies. Nothing new in the sim: the ±0.5 ppg truth band
-and the transition chance make the forecast less trustworthy than on
-Esker, and the 10k BOP is what lets the kill hold.
+Coldspring's deep gas sits at 12.6 to 14.5 ppg forecast pore pressure,
+under 16 to 18 ppg fracture, with a possible transition zone flagged on the
+plan in most wells. The ±0.5 ppg truth band and the transition (up to
+1.5 ppg more) make the forecast less trustworthy than on Esker, and the 10k
+BOP is what lets the kill hold.
 
-## 6. Senior driller
+As built (balance probe, 18 Dec 2026): the first templates set the
+intermediate casing in ordinary shale and a careful driver lost five of
+eight wells, every time because the kill mud broke that shoe. So the well
+checker now proves each section against the worst seed (`sectionCheck`,
+`docs/WELLS.md`), and every template seats its intermediate casing in a
+300 ft tight anhydrite (17 to 17.9 ppg fracture) above the transition.
+
+## 6. Senior driller## 6. Senior driller
 
 Rank 3, from the existing line in `career.json` (5 wells as a driller and
 reputation 40, counted since the last promotion; a lost-time incident

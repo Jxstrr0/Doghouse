@@ -18,7 +18,7 @@ import t from '../data/tuning/audio.json';
 import type { TourState } from '../sim/tour';
 import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, snapshot, type Cue, type SoundSnapshot } from './cues';
-import { VOICE_PACK, voiceFile, voiceLineForEvent, type VoiceEvent } from './voice';
+import { voiceFile, voiceLineForEvent, type VoiceEvent } from './voice';
 
 export type Bus = 'alarms' | 'radio' | 'machinery';
 
@@ -631,7 +631,7 @@ function createVoices(): Voices {
     if (!p) {
       const file = voiceFile(line);
       p = file
-        ? fetch(`${VOICE_PACK}${file}`)
+        ? fetch(file)
             .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
             .then((bytes) => e.ctx.decodeAudioData(bytes))
             .catch(() => {

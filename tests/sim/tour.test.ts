@@ -465,6 +465,11 @@ describe('the lamp table (plan v2)', () => {
     s.hole.cuttingsPct = 30;
     expect(lamps(s).drag).toBe('danger');
     expect(slowsClock(s)).toBe(true);
+    // Running casing the string is out of the hole: DRAG and HOLE rest.
+    s.mode = 'casing';
+    expect(lamps(s).drag).toBe('off');
+    expect(lamps(s).hole).toBe('off');
+    expect(slowsClock(s)).toBe(false);
   });
 });
 

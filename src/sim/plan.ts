@@ -255,10 +255,11 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
         bitLifePct: life,
         overbalancePsi,
         holePct: 100,
+        hard: layer.hard,
       });
       hours += ft / rop;
       depth += ft;
-      life -= bitWearPct({ rock: layer.rock, bit: choices.bit, wobKlb: p.wobKlb, rpm: p.rpm, feet: ft });
+      life -= bitWearPct({ rock: layer.rock, bit: choices.bit, wobKlb: p.wobKlb, rpm: p.rpm, feet: ft, hard: layer.hard });
       sinceStand += ft;
       if (sinceStand >= rig.standFt - 1e-6 && depth < well.tdFt - 1e-6) {
         sinceStand -= rig.standFt;

@@ -33,6 +33,9 @@
 //   v13.json       the first save with pads and crew stars: a Senior
 //                  driller on the triple, on well 2 of a 3-well pad of
 //                  fireweed-01 (well 1 handed over), 20 minutes drilled
+//   v14.json       the first save offshore: a Toolpush on the jackup, a
+//                  greybanks-01 well at its casing point at 8,770 ft in
+//                  250 ft of water, waiting on weather with 15 ft seas
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -298,6 +301,40 @@ describe('the depth log (version 7)', () => {
     expect(save.career?.log.at(-1)?.pad).toEqual({ well: 1, wells: 3 });
     expect(save.well.path).toBeDefined();
     expect(jobBoard(save.career!)[0]?.wellSeed).toBe('fixture-v13-0-0-2');
+  });
+
+  it('loads v14.json waiting on weather offshore, and the casing comes aboard when the sea drops', () => {
+    const save = migrate(JSON.parse(fixture('v14.json')));
+    expect(save.well.waterDepthFt).toBe(250);
+    expect(save.career).toMatchObject({ rank: 'toolpush', rig: 'jackup' });
+    expect(save.tour.mode).toBe('casingPoint');
+    expect(save.tour.sea?.waitingFor).toBe('casing');
+    const session = sessionFromSave(save, settings());
+    // Calm from here on: the crew starts the casing job by itself.
+    const sea = session.tour.sea!.sea;
+    sea.x = sea.x.map(() => -2);
+    sea.prevX = -2;
+    const circulate: Inputs = { wobKlb: 0, rpm: 0, gpm: 400, mudTargetPpg: 9.6, chokeOpen: 0 };
+    for (let i = 0; i < 4 * 3600 && session.tour.mode === 'casingPoint'; i++) step(session.tour, circulate, 1);
+    expect(session.tour.mode).toBe('casing');
+    expect(session.tour.sea?.waitSeconds).toBeGreaterThan(0);
+  });
+
+  it('loads every older save on land, with no sea', () => {
+    expect(migrate(JSON.parse(fixture('v13.json'))).tour.sea).toBeNull();
+    expect(migrate(JSON.parse(fixture('v8.json'))).tour.sea).toBeNull();
+  });
+
+  it('refuses a bent sea, or a sea on a well with no water', () => {
+    const wait = JSON.parse(fixture('v14.json'));
+    wait.tour.sea.waitingFor = 'lunch';
+    expect(() => migrate(wait)).toThrow(SaveFormatError);
+    const dry = JSON.parse(fixture('v14.json'));
+    delete dry.well.waterDepthFt;
+    expect(() => migrate(dry)).toThrow(SaveFormatError);
+    const stream = JSON.parse(fixture('v14.json'));
+    delete stream.tour.rng.sea;
+    expect(() => migrate(stream)).toThrow(SaveFormatError);
   });
 
   it('loads an older career between pads, with a 3-star crew', () => {

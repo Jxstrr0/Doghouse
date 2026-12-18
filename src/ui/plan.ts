@@ -22,7 +22,7 @@ import { defaultChoices, sectionsOf, type ContractType, type PlanChoices } from 
 import { getWell } from '../sim/tour';
 import type { Session } from '../game/session';
 import { el, setAttr, setData, setText, svg } from './dom';
-import { BITS, planView, safetyLine, type PlanCard, type PlanView } from './planview';
+import { BITS, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
 
 export interface PlanScreen {
   root: HTMLElement;
@@ -53,6 +53,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   const wellLine = el('p', { class: 'plan__well' });
   const facts = el('p', { class: 'overlay__note' });
   const safety = el('p', { class: 'plan__safety', hidden: true });
+  // Offshore only: the sea and its outlook, and the wait to jack up.
+  const sea = el('p', { class: 'overlay__note plan__sea', hidden: true });
   const presetDefault = el('button', { class: 'choice', type: 'button' }, [t('plan.preset.default')]);
   const presetNoCasing = el('button', { class: 'choice', type: 'button' }, [t('plan.preset.noCasing')]);
   presetDefault.addEventListener('click', () => {
@@ -183,6 +185,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         wellLine,
         facts,
         safety,
+        sea,
         presets,
         el('h3', { class: 'overlay__subtitle' }, [t('plan.chart')]),
         chartBox,
@@ -337,6 +340,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       const record = safetyLine(session.career);
       safety.hidden = record === null;
       setText(safety, record ?? '');
+      const seaText = well ? seaLines(session.tour, well, units) : null;
+      sea.hidden = seaText === null;
+      setText(sea, seaText?.join(' ') ?? '');
       if (!well || !choices) return;
       const drawKey = `${units}|${JSON.stringify(choices)}`;
       if (drawKey === drawnKey) return;

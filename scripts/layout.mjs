@@ -132,6 +132,10 @@ const SCENES = [
   { name: 'section gauges, sliding', query: '?scene=lateral', open: async (page) => gaugePage(page, 3) },
   { name: 'section gauges, metric', query: '?scene=lateral', units: 'metric', open: async (page) => gaugePage(page, 3) },
   { name: 'lateral, hole view', query: '?scene=lateral', open: async (page) => page.click('.tab >> nth=1') },
+  // Grey Banks: the plan screen's sea lines, and the cab waiting on weather at a casing point.
+  { name: 'offshore plan', query: '?scene=seaPlan', root: '.plan', open: async () => {} },
+  { name: 'offshore plan, metric', query: '?scene=seaPlan', units: 'metric', root: '.plan', open: async () => {} },
+  { name: 'weather wait', query: '?scene=weather', open: async () => {} },
   {
     name: 'lamps, page 2',
     open: async (page) => {

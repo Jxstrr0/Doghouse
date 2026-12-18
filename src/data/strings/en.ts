@@ -315,7 +315,7 @@ export const en = {
   'radio.casingPoint': 'That\u2019s the casing point at {depthFt}. Circulate it clean, then we run casing.',
   'radio.casingStart': 'Running casing. Trip out, run it, cement it, trip back in: about {hours} hours.',
   // Grey Banks: waiting on weather (docs/rules/GREYBANKS.md, section 4).
-  'radio.weatherWait': 'Seas are running {hsFt}. Casing can\u2019t come aboard over {limitFt}, so we wait on weather. Outlook says about {hours} hours.',
+  'radio.weatherWait': 'Seas are running {hsFt}. Casing can\u2019t come aboard over {limitFt}, so we wait on weather. Outlook says about {waitHours} hours.',
   'radio.weatherWaitLong': 'Seas are running {hsFt} and the outlook doesn\u2019t see them under {limitFt} for three days. We wait on weather.',
   'radio.weatherClear': 'Seas are down to {hsFt}. Casing\u2019s coming aboard.',
   'radio.casingDone': 'Casing\u2019s cemented at {depthFt}. Drill out {newFt} and we\u2019ll test the shoe.',
@@ -506,6 +506,10 @@ export const en = {
   'plan.facts': 'TD {td}. Surface casing set at {shoe}. Starting mud {mud}.',
   'plan.factsHorizontal':
     'Horizontal well: kick off at {kop}, then a {lateral} lateral to TD at {td} along the hole. Surface casing set at {shoe}. Starting mud {mud}.',
+  'plan.sea': 'Offshore in {water} of water. Seas are {now} now, {low} to {high} over the next three days.',
+  'plan.seaLimit': 'The crane stops over {limit}: casing and mud wait for the sea to drop.',
+  'plan.jack': 'Jacking up here this month means about {hours} hours waiting on weather (at most {most}), about {dollars} of standby pay when the well is done.',
+  'plan.jackCalm': 'Jacking up here this month: calm seas, no wait to expect.',
   'plan.safety.line': 'Safety record: {lead} Recordable injuries: {recordables}. Near misses: {nearMisses}.',
   'plan.safety.noLostTime': 'no lost-time incidents.',
   'plan.safety.oneDay': '1 day since the last lost-time incident.',

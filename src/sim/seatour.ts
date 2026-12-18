@@ -67,7 +67,7 @@ export function casingMayStart(state: TourState, well: WellSpec, region: RegionS
     const hours = hoursUntilUnder(blocks.slice(1), limit);
     const params = { hsFt: Math.round(hs), limitFt: limit };
     if (hours === null) say(state.radio, state.seconds, 'toolpush', 'radio.weatherWaitLong', 'info', params, 0);
-    else say(state.radio, state.seconds, 'toolpush', 'radio.weatherWait', 'info', { ...params, hours: hours + 6 }, 0);
+    else say(state.radio, state.seconds, 'toolpush', 'radio.weatherWait', 'info', { ...params, waitHours: hours + 6 }, 0);
   }
   return false;
 }

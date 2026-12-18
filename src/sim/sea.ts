@@ -22,7 +22,7 @@
 // Pure: no DOM, no clock, no Math.random.
 
 import tuning from '../data/tuning/sea.json';
-import type { Rng } from './rng';
+import { Rng } from './rng';
 
 /** A region's sea (regions.json `sea`). */
 export interface SeaClimate {
@@ -175,9 +175,9 @@ export function shareOver(climate: SeaClimate, month: number, limit: number | nu
 /**
  * Hours a jackup waits for its move: from a sea drawn fresh for the month,
  * the hours until jackHoldHours in a row sit under the jacking limit, at
- * most maxHours (rules page, section 4).
+ * most jackMaxHours (rules page, section 4).
  */
-export function jackWaitHours(climate: SeaClimate, month: number, rng: Rng, maxHours = 720): number {
+export function jackWaitHours(climate: SeaClimate, month: number, rng: Rng, maxHours = tuning.jackMaxHours): number {
   const limit = limitFt('jackup', 'jack');
   if (limit === null) return 0;
   const need = Math.ceil(tuning.jackHoldHours / tuning.blockHours);
@@ -190,6 +190,23 @@ export function jackWaitHours(climate: SeaClimate, month: number, rng: Rng, maxH
     x = nextX(x, climate, rng);
   }
   return maxHours;
+}
+
+const expectedJack = new Map<string, number>();
+
+/**
+ * The wait to jack up a month should expect, hours: the mean of 200 fixed
+ * draws (the same every time, so the plan screen shows a steady number).
+ */
+export function expectedJackHours(climate: SeaClimate, month: number): number {
+  const key = `${month}:${climate.monthMeanHsFt.join(',')}:${climate.spread}:${climate.persistence}`;
+  const known = expectedJack.get(key);
+  if (known !== undefined) return known;
+  let sum = 0;
+  for (let i = 0; i < 200; i++) sum += jackWaitHours(climate, month, Rng.fromSeed(`expect:${i}`));
+  const hours = sum / 200;
+  expectedJack.set(key, hours);
+  return hours;
 }
 
 /** The rig's heave, crest to trough, ft: only the semi-submersible floats. */

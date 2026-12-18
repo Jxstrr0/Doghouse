@@ -269,17 +269,21 @@ builds on milestone 10 (Toolpush, crew skill, the heavy rig, pads), so it
 lands after those.
 
 - [x] Rules pages for Grey Banks and Frostbank, and the music plan
-- [ ] The sea: wave height per 6-hour block, the three-day outlook, weather
-      waits and who pays for them, crane lifts
+- [x] The sea on the jackup: wave height per 6-hour block, the three-day
+      outlook on the plan screen, casing points that wait on weather, who
+      pays for them, crane lifts, the wait to jack up (save version 15)
+- [x] Grey Banks on the jackup: the rig ($9M, $150k a day, from Toolpush)
+      and five shelf wells for Skarholt Offshore
 - [ ] The jackup and the semi-submersible: heave and the heave compensator,
       the riser and subsea BOP, gas in the riser and the Divert button, the
       choke line's friction on the kill sheet, riser margin and the
       emergency disconnect, shallow gas
 - [ ] The Arctic winter rig: the ice-road season clock, permafrost and the
       mud chiller, gas hydrates and the Glycol button, cold-gelled mud
+      (Frostbank is built by the Coldspring thread after 0.8.0.0)
 - [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
-      and call-outs (save version 14 with the two regions)
-- [ ] Grey Banks and Frostbank regions and templates, the balance bot on them
+      and call-outs (its own save version)
+- [ ] The semi-submersible's Grey Banks wells, the balance bot on Grey Banks
 - [ ] The 3D window offshore and in the Arctic
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
       about 6,900 credits), on the assets host, played once then quiet and

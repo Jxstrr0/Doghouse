@@ -83,3 +83,29 @@ describe('a horizontal well on the plan screen', () => {
     expect(chartDepthFt(practice)).toBe(practice.tdFt);
   });
 });
+
+describe('a jackup well on the plan screen', () => {
+  it('says the water depth, the sea and its outlook, the crane limit and the wait to jack up', async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    const { useSavedWell, forgetSavedWells } = await import('../../src/sim/data');
+    const { createTour } = await import('../../src/sim/tour');
+    const { jackupMoveWait } = await import('../../src/game/career');
+    const { seaLines } = await import('../../src/ui/planview');
+    const well = generateWell(templateById('greybanks-01')!, 'plan-sea');
+    useSavedWell(well);
+    try {
+      const tour = createTour(well.id, 'plan-sea');
+      const lines = seaLines(tour, well, 'oilfield')!;
+      expect(lines[0]).toContain(`Offshore in ${well.waterDepthFt!.toLocaleString('en-CA')} ft of water`);
+      expect(lines[1]).toContain('The crane stops over 10 ft');
+      const jack = jackupMoveWait('jackup', well.id);
+      expect(lines[2]).toContain(jack.hours > 0 ? 'waiting on weather' : 'calm seas');
+      // Metres in metric.
+      expect(seaLines(tour, well, 'metric')![0]).toMatch(/ m of water/);
+      // Nothing on land.
+      expect(seaLines(createTour('practice', 'x'), practice, 'oilfield')).toBeNull();
+    } finally {
+      forgetSavedWells();
+    }
+  });
+});

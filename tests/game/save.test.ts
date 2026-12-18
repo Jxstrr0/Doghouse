@@ -35,7 +35,7 @@
 //                  fireweed-01 (well 1 handed over), 20 minutes drilled
 //   v14.json       the first save offshore: a Toolpush on the jackup, a
 //                  greybanks-01 well at its casing point at 8,770 ft in
-//                  250 ft of water, waiting on weather with 15 ft seas
+//                  250 ft of water, waiting on weather with 12 ft seas
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';

@@ -1507,6 +1507,17 @@
       "changes": "generation JSNHfpnhkrzASOymZ9j5; re-encoded to mono 24 kHz 48 kbps for the radio",
       "fetched": "2026-12-18",
       "used_in": "crew radio: radio.h2sOnAir"
+    },
+    {
+      "id": "voice-127",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0069.mp3",
+      "title": "DOG-PUSH-0069, the toolpush Gord Brandvold: “Your kill sheet this time, driller. Fill it in and I'll check it before we pump.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation ePBFb45VGe5gsByUZGY0; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.killSheetYours"
     }
   ]
 }

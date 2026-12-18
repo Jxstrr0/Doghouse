@@ -1290,6 +1290,59 @@ button {
   border: 1px solid var(--cab-line);
 }
 
+/* --- Wide menus -----------------------------------------------------------------
+ * The pause card, the plan, the career screen and the well report are one
+ * column on a phone. On a wide screen (60 lines of text across, so 960 px at
+ * normal text) they open up to two: `.split` holds `.split__col` groups that
+ * are invisible on a phone (display: contents, so the order and the gaps are
+ * exactly the one column they always were) and become columns here.
+ * `--full` spans both, `--right` takes the right-hand column, and `--tall`
+ * runs it down beside every left-hand group after it.
+ */
+.split__col {
+  display: contents;
+}
+
+@media (min-width: 60em) {
+  .overlay__card--wide {
+    width: min(100%, 880px);
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: auto;
+    column-gap: 28px;
+    align-items: start;
+  }
+
+  .split__col {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-width: 0;
+    grid-column: 1;
+  }
+
+  .split__col--full {
+    grid-column: 1 / -1;
+  }
+
+  .split__col--right {
+    grid-column: 2;
+  }
+
+  .split__col--tall {
+    grid-row: 1 / span 2;
+  }
+
+  /* The left groups beside a tall right column stack at the top. */
+  .split:has(> .split__col--tall) {
+    grid-template-rows: auto 1fr;
+  }
+}
+
 .overlay__title {
   margin: 0;
   font-size: 1.6rem;

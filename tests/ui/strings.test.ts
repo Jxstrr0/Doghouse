@@ -10,6 +10,7 @@ import { hasString } from '../../src/data/strings';
 import { LAMPS } from '../../src/sim/alarms';
 import { REGIONS, ROCKS, WELLS } from '../../src/sim/data';
 import { GAUGE_PAGES, GAUGES } from '../../src/ui/view';
+import { WELL_CHOICES } from '../../src/game/session';
 
 const read = (path: string): string => readFileSync(path, 'utf8');
 const tsFiles = (dir: string): string[] =>
@@ -38,6 +39,7 @@ describe('the string table', () => {
         .filter((r) => typeof REGIONS[r] === 'object')
         .map((r) => `region.${r}`),
       ...Array.from({ length: 12 }, (_, i) => `month.${i + 1}`),
+      ...WELL_CHOICES.map((w) => `pause.next.${w}`),
       ...(['bop', 'openFlow', 'underground'] as const).flatMap((r) => [`radio.lost.${r}`, `done.lost.${r}`]),
     ];
     for (const key of keys) expect(hasString(key), key).toBe(true);

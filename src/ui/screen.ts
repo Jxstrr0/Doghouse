@@ -549,19 +549,24 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     'div',
     { class: 'overlay overlay--cover', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', hidden: true },
     [
-      el('div', { class: 'overlay__card' }, [
-        el('h2', { id: 'pause-title', class: 'overlay__title' }, [t('pause.title')]),
-        pauseWell,
-        pauseClock,
-        el('p', { class: 'overlay__note' }, [t('pause.note')]),
-        saveCode.reminder,
-        elsewhere,
-        resume,
-        careerButton,
-        el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.units') }, [
-          el('span', { class: 'choices__label' }, [t('pause.units')]),
-          unitsOilfield,
-          unitsMetric,
+      // On a wide screen the card splits in two (style.css, "Wide menus"): the
+      // tour on the left, the settings on the right. A phone sees one column.
+      el('div', { class: 'overlay__card overlay__card--wide split' }, [
+        el('div', { class: 'split__col' }, [
+          el('h2', { id: 'pause-title', class: 'overlay__title' }, [t('pause.title')]),
+          pauseWell,
+          pauseClock,
+          el('p', { class: 'overlay__note' }, [t('pause.note')]),
+          saveCode.reminder,
+          elsewhere,
+          resume,
+          careerButton,
+        ]),
+        el('div', { class: 'split__col split__col--right split__col--tall' }, [
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.units') }, [
+            el('span', { class: 'choices__label' }, [t('pause.units')]),
+            unitsOilfield,
+            unitsMetric,
         ]),
         assists.root,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.weight') }, [
@@ -578,9 +583,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           countsOffButton,
         ]),
         el('p', { class: 'overlay__fine' }, [t('pause.countsNote')]),
-        el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.next') }, [
-          el('span', { class: 'choices__label' }, [t('pause.next')]),
-          ...wellChoices,
+        ]),
+        el('div', { class: 'split__col' }, [
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.next') }, [
+            el('span', { class: 'choices__label' }, [t('pause.next')]),
+            ...wellChoices,
         ]),
         restart,
         slots.root,
@@ -591,6 +598,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
           t('game.copyright', { year: 2026 }),
+        ]),
         ]),
       ]),
     ],

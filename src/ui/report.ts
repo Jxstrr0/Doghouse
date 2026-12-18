@@ -332,24 +332,24 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
     'div',
     { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-title', hidden: true },
     [
-      el('div', { class: 'overlay__card report' }, [
-        el('div', { class: 'report__head' }, [kicker, assisted]),
-        title,
-        note,
-        heroBox,
-        curve,
-        list,
-        moneyTitle,
-        moneyList,
-        repTitle,
-        repList,
-        safetyTitle,
-        safetySummary,
-        safetyList,
-        kicksTitle,
-        kicks,
-        el('div', { class: 'report__actions' }, [share, again]),
-        shareNote,
+      // Two columns on a wide screen (style.css, "Wide menus"): the well on
+      // the left, the money, reputation and safety on the right.
+      el('div', { class: 'overlay__card overlay__card--wide report split' }, [
+        el('div', { class: 'split__col split__col--full' }, [el('div', { class: 'report__head' }, [kicker, assisted]), title, note]),
+        el('div', { class: 'split__col' }, [heroBox, curve, list]),
+        el('div', { class: 'split__col split__col--right' }, [
+          moneyTitle,
+          moneyList,
+          repTitle,
+          repList,
+          safetyTitle,
+          safetySummary,
+          safetyList,
+          kicksTitle,
+          kicks,
+          el('div', { class: 'report__actions' }, [share, again]),
+          shareNote,
+        ]),
       ]),
     ],
   );

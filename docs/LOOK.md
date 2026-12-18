@@ -34,5 +34,11 @@ screen uses those variables and no new hex values.
   controls when there is a mouse (`hintKeys()` in `src/ui/controls.ts`, read
   from the same map the keyboard uses).
 
-Still to come: two-column menus on wide screens. The
-directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1
+- **Wide menus:** the pause card, the plan, the career screen and the well
+  report open up to two columns on a wide screen (60 lines of text across,
+  960 px at normal text). Their parts are grouped in `.split__col` wrappers,
+  which a phone never sees (`display: contents`), so the phone's one column,
+  its order and its gaps don't change. A new card joins in with the
+  `overlay__card--wide split` classes and two or three groups.
+
+The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1

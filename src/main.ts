@@ -27,8 +27,11 @@
 // written at each connection, lamp change, pause and hide. If another tab
 // saves this tour, this tab stops saving and offers to load the newer one.
 
-import '@fontsource-variable/sofia-sans-condensed/wght.css';
-import dsegUrl from 'dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2?url';
+// IBM Plex Sans Condensed: the driller's chair look (Kelbo, 18 Dec 2026).
+import '@fontsource/ibm-plex-sans-condensed/400.css';
+import '@fontsource/ibm-plex-sans-condensed/500.css';
+import '@fontsource/ibm-plex-sans-condensed/600.css';
+import '@fontsource/ibm-plex-sans-condensed/700.css';
 import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { incidentView } from './ui/incident';
@@ -95,13 +98,6 @@ import { keyCommand, padCommands, type Command, type PadReading } from './ui/con
 import controlsTuning from './data/tuning/controls.json';
 import type { PlanChoices } from './sim/plan';
 
-/** Seven-segment digits for the gauges, as Kick had. */
-function loadGaugeFont(): void {
-  if (!('fonts' in document)) return;
-  const face = new FontFace('DSEG7', `url(${dsegUrl}) format('woff2')`, { weight: '700', display: 'swap' });
-  face.load().then((f) => document.fonts.add(f), () => undefined);
-}
-
 /** Longest real time one frame may cover, s (a slow frame doesn't skip a kick). */
 const MAX_FRAME_S = 0.25;
 /** Autosave every this many real seconds while playing. */
@@ -138,7 +134,6 @@ function noteFinished(session: Session): void {
 }
 
 async function boot(): Promise<void> {
-  loadGaugeFont();
   // ?scene=kill and friends (src/game/scenes.ts): a set moment for testing,
   // never saved and never counted.
   const scene = sceneFromUrl(location.search);

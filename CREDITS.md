@@ -6,8 +6,7 @@ Flare Stack is made by Kelbo / Longlight Interactive.
 
 | What | By | Licence | Source | Changes |
 | --- | --- | --- | --- | --- |
-| Sofia Sans Condensed (variable) | The Sofia Sans Project Authors (Lettersoup) | OFL-1.1 | [link](https://github.com/lettersoup/Sofia-Sans) | none; bundled from the Fontsource package |
-| DSEG7 Classic Bold | keshikan | OFL-1.1 | [link](https://github.com/keshikan/DSEG) | none; only the DSEG7 Classic Bold woff2 is used |
+| IBM Plex Sans Condensed | IBM Corp. (Mike Abbink, Bold Monday) | OFL-1.1 | [link](https://github.com/IBM/plex) | none; weights 400 to 700 bundled from the Fontsource package |
 | three.js | three.js authors | MIT | [link](https://github.com/mrdoob/three.js) | none; bundled from the npm package (the 3D window and its glTF loader) |
 | Metal pipe being dropped.mp3 | Anzbot | CC0-1.0 | [link](https://freesound.org/people/Anzbot/sounds/562162/) | first 0.65 s with a fade out, mono 32 kHz 64 kbps |
 | large diesel emergency generator is running | Garuda1982 | CC0-1.0 | [link](https://freesound.org/people/Garuda1982/sounds/606933/) | 6 s from 0:53.5, looped with a 0.4 s crossfade, mono 32 kHz 64 kbps |

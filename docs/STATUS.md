@@ -1,6 +1,8 @@
-# Where Doghouse stands
+# Where Flare Stack stands
 
-Updated 18 Dec 2026. The plan of record is "Doghouse build plan v2.1" (v2
+Updated 18 Dec 2026. The game was called Doghouse until 18 Dec 2026 (Kelbo
+renamed it for a Steam name clash; entries below keep the names of their day).
+The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
 milestones in four phases, depth first, so Esker Plains reaches release
 quality before a second region is built. Each milestone ends with a release
@@ -20,7 +22,8 @@ Kelbo can test on his phone.
 - [x] Line the sim up with plan v2: standpipe pressure formula (2,705 psi
       test), clock speeds per rig state, the eleven-lamp table, pipe and
       annulus volumes, and the kill sheet and MAASP maths as tested formulas
-- [x] GitHub Pages deploy and a phone test link: https://doghouse.longlight.games/
+- [x] GitHub Pages deploy and a phone test link: https://flarestack.longlight.games/ (was
+      doghouse.longlight.games, which now forwards here)
       (every merge into `main` redeploys it)
 - [x] Early studio wire-up: DNS line, Pages domain, release workflow,
       catalogue entry (the rest of the wire-up waits for milestone 7)
@@ -192,9 +195,9 @@ plan asks. The work, in the order it lands:
 
 - [x] Rules page: sour gas, hard dolomite, high pressure, the triple, Senior
       driller, the bot's targets
-- [ ] Region and triple pad rig data, a third hole size, Senior driller
+- [x] Region and triple pad rig data, a third hole size, Senior driller
       playable
-- [ ] Sour gas (H2S) in the sim: the H2S lamp, masks, the 50 ppm stop,
+- [x] Sour gas (H2S) in the sim: the H2S lamp, masks, the 50 ppm stop,
       scavenger, exposure incidents (save version 11)
 - [ ] Eight Coldspring well templates, through the template checker
 - [ ] The kill sheet the player fills in, from Senior driller
@@ -232,10 +235,14 @@ Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
 
 **Release**: 12, version 1.0.
 
+## Decided since the plan
+
+- Big files may go on assets.longlight.games, in `flarestack/` (Kelbo,
+  18 Dec 2026). The page policy allows that folder; the Esker packs still
+  ship inside the game, so nothing loads from it yet.
+
 ## Open questions (Kelbo's calls)
 
 - Kick's source code or a recording, to copy its exact formulas into the
   tests (and what standpipe pressure read on a connection)
-- Big files on assets.longlight.games (plan: yes for music and voice packs;
-  the Esker packs fit in the game for now)
 - Name clash for a later Steam listing (a subtitle would help)

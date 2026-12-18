@@ -64,15 +64,22 @@ all follow the section the bit is in.
 ## 3. Sour gas (H2S)
 
 Some gas-bearing layers are **sour** (`sour` on the layer: how much H2S its
-gas carries, as ppm at the shakers per gas unit). H2S comes up with that
-layer's gas: the background gas once the bit has opened it, connection gas
-and kick gas from it.
+gas carries, as ppm at the shakers per gas unit). Once the bit has opened a
+sour layer below the last casing shoe, every gas unit at the shakers
+carries the sourest open layer's H2S: the background gas, connection gas
+and kick gas alike. Casing over the zone shuts it off. (As built in
+`src/sim/h2s.ts`; the gas model doesn't track which layer each unit came
+from, and in a sour field the gas is sour through the whole open hole.)
 
 ```
-H2S_raw   = Σ over gas from sour layers:  units × sourPpmPerUnit[layer]
+H2S_raw   = gas units at the shakers × sourPpmPerUnit[sourest open layer]
 H2S_shown = H2S_raw × (1 − scavengerEfficiency)   while the mud holds scavenger
           = H2S_raw                               otherwise
 ```
+
+The sensor at the shakers reads live on every rig: a sour well can't be
+drilled without one, so it isn't an upgrade. Its gauge is on the third
+gauge page and reads 0 on a sweet well.
 
 A template marks a layer sour with a range (`sour: [low, high]` ppm per
 unit); `generateWell` draws the layer's value, and the truth offset leaves
@@ -94,14 +101,18 @@ been under 10 ppm for `maskClearMinutes` (15).
 
 **Exposure.** If the reading passes `exposurePpm` (100) before the crew is on
 air, that is an **H2S exposure**: a recordable incident on the safety record
-with its own cause, −10 reputation (plan v2), and the incident card says
-what happened. The early warnings (the GAS lamp, the 10 ppm amber) are there
+(a hand off the floor until the crew change, as any recordable) with its own
+cause, −10 reputation in place of the recordable's −3 (plan v2;
+`economy.json` `h2sExposure`), and the incident card says what happened.
+Everyone else goes on air at once, so one spike is one exposure. The early warnings (the GAS lamp, the 10 ppm amber) are there
 to give the crew time.
 
-**Scavenger.** "Treat the mud" is a crew task (it rolls for an incident),
-`treatMinutes` (20) of mixing, costing `scavengerDollarsPerBbl` ($6) for
-every bbl in the pits and hole. The mud then holds `scavengerCapacity`
-(4,000 ppm-hours) of scavenger, used up at the raw H2S rate:
+**Scavenger.** "Treat mud" (the casing button turns into it while the lamp
+is lit and the mud holds none) is a crew task: it rolls for an incident as
+mixing mud does, takes `treatMinutes` (20) of mixing and costs
+`scavengerDollarsPerBbl` ($6) for every bbl in the pits (`pitsBbl`, 400)
+and the hole. The mud then holds `scavengerPpmHours` (4,000 ppm-hours) of
+scavenger, used up at the raw H2S rate:
 
 ```
 capacity −= H2S_raw × dt_hours        (while the pumps are on)
@@ -109,8 +120,7 @@ capacity −= H2S_raw × dt_hours        (while the pumps are on)
 
 While some is left, `scavengerEfficiency` (0.9) of the H2S is caught. A
 drilling stop lifts once the mud holds scavenger and the shown reading is
-under 50 ppm. Weighting up or cutting back the mud dilutes the scavenger in
-step with the new mud added.
+under 50 ppm. (Weighting up doesn't dilute the scavenger in this build.)
 
 **Flare.** Gas circulated out of a shut-in kick goes through the choke and
 the mud-gas separator to the flare, not across the shakers: during a kill
@@ -178,8 +188,10 @@ it does for any line without a recording.
 
 ## 9. Save
 
-All of this needs one save change, version 11 (version 10 is the M9 thread's
-hook load): the layer's `sour` value and `hard` factor in the saved well,
-`h2s` on the tour (raw and shown ppm, scavenger left, masks and when they
-went on, the stop), a sour share on each gas parcel, and `senior` as a rank
-(already a valid id). A version 10 save loads with no H2S and no scavenger.
+Sour gas is save version 11 (version 10 is milestone 9's hook load): the
+layer's `sour` value travels in the saved well, and `tour.h2s` holds the
+raw and shown ppm, the scavenger left, the mixing time left, the crew's air
+and when it went on, the stop and the tour's peak. A version 10 save is on a
+sweet well, so it loads with no H2S, no scavenger and the crew off air. The
+triple's hole sizes and Senior driller needed no save change; a hard
+dolomite factor, if templates get one, travels in the saved well too.

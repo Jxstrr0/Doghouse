@@ -1,11 +1,14 @@
 # Notes for Claude
 
-Doghouse is a phone-first browser game from Longlight Interactive: you are the
+Flare Stack is a phone-first browser game from Longlight Interactive: you are the
 driller in the doghouse (the cabin on the rig floor), running the brake, rotary,
 pumps and choke through a career of wells, and catching the kick before it
 catches you. It is the full rebuild of Kick (v2.2.6), Kelbo's prototype.
 Kelbo sees it as a potential flagship: **quality over speed** (Kelbo,
-17 Dec 2026).
+17 Dec 2026). It was called Doghouse until 18 Dec 2026, when Kelbo renamed it
+(a Steam name clash); the repo was Jxstrr0/Doghouse and the address
+doghouse.longlight.games, which now forwards here. "The doghouse" is still the
+driller's cabin in the game.
 
 - **Plan:** "Doghouse build plan v2.1" (17 Dec 2026), the plan of record,
   kept outside the repo. It is v2 with Kelbo's safety and incidents rule
@@ -80,7 +83,10 @@ Pages on this public repo are free.
   colour is a CSS variable in `src/style.css`.
 - **Page security policy:** `vite.config.ts` writes it into the built page.
   Any outside address the game talks to must be added there, and only with
-  Kelbo's OK.
+  Kelbo's OK. Allowed so far: the studio's assets host, this game's folder
+  only (`https://assets.longlight.games/flarestack/`, Kelbo, 18 Dec 2026; files
+  go in Jxstrr0/longlight-assets `files/flarestack/`, never deleted, a new name
+  per change, each with its credits row). Nothing is loaded from it yet.
 
 ## Names, storage and versions
 

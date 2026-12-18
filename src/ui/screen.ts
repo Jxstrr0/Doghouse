@@ -47,7 +47,7 @@ import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
-import { cabView, GAUGE_PAGES, GAUGES, steamDue, type GaugeId } from './view';
+import { cabView, casingAction, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -235,15 +235,16 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const ranges: Record<GaugeId, [number, number, number?]> = {
     pit: [-25, 25, 0],
     spp: [0, 5000],
-    ecd: [8, 15],
+    ecd: [8, 18],
     gas: [0, 500],
-    mud: [8, 15],
+    mud: [8, 18],
     returns: [80, 120, 100],
     temp: [0, 300],
     rate: [0, 400],
     drag: [0, 50],
     hole: [0, 100],
     bit: [0, 100],
+    h2s: [0, 100],
   };
   const gauges = new Map<GaugeId, Gauge>();
   for (const id of GAUGES) {
@@ -391,7 +392,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const actions = {
     flowCheck: actionButton('flowCheck', () => press('flowCheck')),
     shutIn: actionButton('shutIn', () => press(getSession().tour.mode === 'shutIn' ? 'openUp' : 'shutIn')),
-    casing: actionButton('casing', () => press(steamDue(getSession().tour) ? 'steamLines' : 'runCasing')),
+    casing: actionButton('casing', () => press(casingAction(getSession().tour))),
     bitTrip: actionButton('bitTrip', () => press('bitTrip')),
   };
   const actionBar = el('nav', { class: 'actions' }, Object.values(actions));

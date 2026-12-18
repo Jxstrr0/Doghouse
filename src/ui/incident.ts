@@ -36,7 +36,8 @@ export function incidentView(incident: Incident): IncidentView | null {
   if (incident.kind === 'nearMiss') return null;
   const lostTime = incident.kind === 'lostTime';
   // What it takes off the well's reputation when the well settles (src/game/economy.ts).
-  const reputation = economy.reputation[incident.kind];
+  // An H2S exposure is a recordable with its own cost.
+  const reputation = incident.what === 'gasExposure' ? economy.reputation.h2sExposure : economy.reputation[incident.kind];
   return {
     title: tDynamic(`safety.card.title.${incident.kind}`),
     level: lostTime ? 'danger' : 'warn',

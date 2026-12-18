@@ -57,11 +57,11 @@ jobs:
 
           # Notes: the merge commit's first line, or a plain line on a hand run.
           NOTES="$(printf '%s\n' "$SUBJECT" | head -n 1)"
-          [ -n "$NOTES" ] || NOTES="Doghouse $VERSION"
+          [ -n "$NOTES" ] || NOTES="Flare Stack $VERSION"
 
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Doghouse $VERSION" \
+            --title "Flare Stack $VERSION" \
             --notes "$NOTES"
           echo "Made release $TAG."

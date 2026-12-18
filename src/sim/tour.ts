@@ -90,6 +90,7 @@ import {
   type FreezeState,
   type WeatherState,
 } from './crew';
+import { h2sStopped, newH2s, startTreating, updateH2s, type H2sState } from './h2s';
 import upgrades from '../data/upgrades.json';
 import {
   advanceKill,
@@ -145,7 +146,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 10; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load
+export const TOUR_STATE_VERSION = 11; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop)
 
 /** What the rig is doing. */
 export type Mode =
@@ -197,7 +198,7 @@ export interface Shoe {
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -296,6 +297,8 @@ export interface TourState {
   crew: CrewState;
   /** Ice in the lines and steaming (freeze-ups). */
   freeze: FreezeState;
+  /** Sour gas (docs/rules/COLDSPRING.md, section 3): src/sim/h2s.ts. */
+  h2s: H2sState;
   /** Today's weather offset (the air the sim feels). */
   weather: WeatherState;
   /** Formation water on its way up in the mud, to cut the pits when it gets there (shallow water flows). */
@@ -458,6 +461,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     assistedEver: false,
     crew: newCrew(),
     freeze: newFreeze(),
+    h2s: newH2s(),
     weather,
     water: { parcels: [] },
     rng: saveStreams(streams),
@@ -677,6 +681,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);
   readPit(state);
   readGas(state);
+  updateH2s(state, well, { gasUnits: gasUnits(state), gpm, dt });
 
   // 12. Money: the rig's day rate runs every second.
   state.money.rig += (rigHourDollars(rig) / 3600) * dt;
@@ -842,6 +847,16 @@ export function act(state: TourState, action: Action): boolean {
       return started;
     }
 
+    case 'treatMud': {
+      // Scavenger for the pits and everything in the hole (string and annulus).
+      const geo = geometryNow(state);
+      const holeBbl = geo.depthFt * (geo.stringBblPerFt + geo.annulusBblPerFt);
+      const streams = loadStreams(state.rng);
+      const started = startTreating(state, well, holeBbl, streams.incident);
+      state.rng = saveStreams(streams);
+      return started;
+    }
+
     case 'runCasing': {
       if (state.mode === 'td') {
         // Production casing at TD: the completions crew takes it from here.
@@ -921,7 +936,8 @@ function moveString(
   faderWob: number,
   p: { rig: RigSpec; depth: number; dt: number; freeKlb: number; founder: number; ropAt: (w: number) => number },
 ): number {
-  if (state.mode !== 'drilling' || stoppedWork(state)) {
+  // Off bottom while drilling is stopped: a lost-time stop, or H2S over the stop line.
+  if (state.mode !== 'drilling' || stoppedWork(state) || h2sStopped(state)) {
     state.string = pickedUp();
     return 0;
   }

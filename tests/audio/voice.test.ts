@@ -32,6 +32,18 @@ const NOT_VOICED = [
   'radio.washout',
   // Milestone 9's brake call: waits for the next voice batch.
   'radio.overload',
+  // Milestone 8's sour gas calls: text with the radio crackle until Kelbo
+  // says yes to a quote for the Coldspring voice batch.
+  'radio.h2sWarn',
+  'radio.h2sMasks',
+  'radio.h2sClear',
+  'radio.h2sStop',
+  'radio.h2sGo',
+  'radio.h2sTreat',
+  'radio.h2sTreated',
+  'radio.h2sExposure',
+  // Built from the incident list, never said: sour gas work doesn't roll for a near miss.
+  'radio.nearMiss.gasExposure',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */

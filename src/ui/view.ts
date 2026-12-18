@@ -8,6 +8,7 @@ import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/al
 import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
+import { treatDue } from '../sim/h2s';
 import { NO_MARGIN, budgetLeft, getWell, holePct, rigOf, shownGasUnits, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
@@ -18,13 +19,13 @@ import { reportView, type ReportView } from './report';
 import { feedFtPerSec } from '../sim/hookload';
 import type { WeightView } from './weight';
 
-export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit'] as const;
+export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit', 'h2s'] as const;
 
 /** Gauge pages, swiped left and right: the four core gauges first (plan v2). */
 export const GAUGE_PAGES: readonly (readonly GaugeId[])[] = [
   ['pit', 'spp', 'ecd', 'gas'],
   ['mud', 'temp', 'returns', 'rate'],
-  ['drag', 'hole', 'bit'],
+  ['drag', 'hole', 'bit', 'h2s'],
 ];
 export type GaugeId = (typeof GAUGES)[number];
 
@@ -272,6 +273,8 @@ function gaugeViews(state: TourState, f: Formatter, lampLevels: Record<LampId, L
     drag: g('gauge.drag', live.dragPct, num(live.dragPct), t('unit.pct'), toGauge(lampLevels.drag)),
     hole: g('gauge.hole', holePct(state), num(holePct(state)), t('unit.pct'), toGauge(lampLevels.hole)),
     bit: g('gauge.bit', state.bit.lifePct, num(state.bit.lifePct), t('unit.pct'), toGauge(lampLevels.bit)),
+    // The shakers' H2S sensor (Coldspring's sour gas): reads 0 on a sweet well.
+    h2s: g('gauge.h2s', state.h2s.ppm, num(state.h2s.ppm), t('unit.ppm'), toGauge(lampLevels.h2s)),
   };
 }
 
@@ -333,6 +336,8 @@ function helperLine(
       return t('help.hole', { pct: `${gauges.hole.text}%` });
     case 'bit':
       return t('help.bit', { pct: `${gauges.bit.text}%` });
+    case 'h2s':
+      return t(state.h2s.scavenger > 0 ? 'help.h2sTreated' : 'help.h2s', { ppm: full('h2s') });
   }
 }
 
@@ -475,6 +480,16 @@ export function steamDue(state: TourState): boolean {
   return freezeWarning(state) && state.freeze.steamLeft === 0;
 }
 
+/**
+ * What the casing button does now: steam frozen lines first, then treat the
+ * mud for H2S when the lamp is lit with no scavenger in it, else run casing.
+ */
+export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'runCasing' {
+  if (steamDue(state)) return 'steamLines';
+  if (treatDue(state)) return 'treatMud';
+  return 'runCasing';
+}
+
 function actionViews(state: TourState, tdFt: number): CabView['actions'] {
   const m = state.mode;
   const atTd = state.holeDepthFt >= tdFt;
@@ -484,9 +499,10 @@ function actionViews(state: TourState, tdFt: number): CabView['actions'] {
       m === 'shutIn'
         ? { label: t('action.openUp'), enabled: true, hold: true }
         : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
-    // A freeze-up turns the casing button into Steam lines until the lines are clear.
-    casing: steamDue(state)
-      ? { label: t('action.steamLines'), enabled: m !== 'done' && m !== 'lost', hold: false }
+    // A freeze-up turns the casing button into Steam lines until the lines
+    // are clear; H2S with no scavenger in the mud turns it into Treat mud.
+    casing: casingAction(state) !== 'runCasing'
+      ? { label: t(casingAction(state) === 'steamLines' ? 'action.steamLines' : 'action.treatMud'), enabled: m !== 'done' && m !== 'lost', hold: false }
       : {
           label: atTd || m === 'casingPoint' ? t('action.runCasing') : t('action.casing'),
           enabled: m === 'td' || m === 'casingPoint',

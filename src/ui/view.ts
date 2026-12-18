@@ -608,6 +608,8 @@ export function weightView(state: TourState, f: Formatter): WeightView {
     maxKlb: rig.hookLoadKlb,
     wob,
     hook: t('weight.hook', { unit: f.weight.unit, hook }),
+    hookValue: hook,
+    unit: f.weight.unit,
     level: live.wobKlb > rig.wobKlb[1] ? 'warn' : 'off',
     spoken: t('weight.spoken', { wob: f.full(f.weight, live.wobKlb), hook: f.full(f.weight, live.hookLoadKlb) }),
   };

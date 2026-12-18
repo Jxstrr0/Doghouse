@@ -1,7 +1,7 @@
 // Trend tracks keep the last half hour of readings, one sample per step of well time.
 
 import { describe, expect, it } from 'vitest';
-import { TREND_SAMPLES, TREND_STEP_S, TrendRecorder, trendPoints } from '../../src/ui/trends';
+import { TREND_SAMPLES, TREND_STEP_S, TrendRecorder, columnPoints, trendPoints, trendRange } from '../../src/ui/trends';
 
 describe('trend recorder', () => {
   it('samples once per step of well time, not once per frame', () => {
@@ -46,5 +46,20 @@ describe('trend points', () => {
   it('clamps readings outside the range and draws nothing from one sample', () => {
     expect(trendPoints([50, -5], 0, 10, 100, 20).split(' ').map((p) => p.split(',')[1])).toEqual(['0.0', '20.0']);
     expect(trendPoints([1], 0, 10, 100, 20)).toBe('');
+  });
+});
+
+describe('the standing trend tracks', () => {
+  it('scale to recent highs and lows, but never narrower than the least span', () => {
+    expect(trendRange([10, 20, 15], 5)).toEqual([10, 20]);
+    expect(trendRange([10, 10.5], 4)).toEqual([8.25, 12.25]);
+    expect(trendRange([], 3)).toEqual([0, 3]);
+  });
+
+  it('put now at the top and older readings further down', () => {
+    const pts = columnPoints([0, 5, 10], 0, 10, 100, 300).split(' ');
+    expect(pts[2]).toBe('100.0,0.0'); // the newest, at the top, at the right
+    expect(pts[0]?.startsWith('0.0,')).toBe(true); // the oldest, lower down, at the left
+    expect(Number(pts[0]?.split(',')[1])).toBeGreaterThan(0);
   });
 });

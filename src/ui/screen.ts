@@ -41,7 +41,8 @@ import {
 } from '../game/session';
 import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
-import { currentLayout, type Layout } from './layout';
+import { currentLayout, isDesk, type Layout } from './layout';
+import { hintKeys, keyCap, type HintTarget } from './controls';
 import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
@@ -51,6 +52,7 @@ import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
 import { TrendRecorder } from './trends';
+import { createTrendPanel } from './trendpanel';
 import { cabView, casingAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
@@ -346,6 +348,18 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   let sectionShown: boolean | null = null;
   const helper = el('p', { class: 'helper' });
   const gaugesBox = el('section', { class: 'gauges' }, [pager, el('div', { class: 'dots' }, dots), helper]);
+  // The computer cab's standing trend tracks, beside the window.
+  const TRACKS = ['hook', 'spp', 'pit', 'gas'] as const;
+  const trendPanel = createTrendPanel({
+    title: t('trend.title'),
+    now: t('trend.now'),
+    span: t('trend.span'),
+    tracks: TRACKS.map((id) => ({ id, label: id === 'hook' ? t('trend.hook') : t(`gauge.${id}`) })),
+  });
+  // Each track's narrowest scale: a twentieth of its gauge (hook load: of the rig's limit).
+  const trackLeast: Record<string, number> = {};
+  for (const id of GAUGES) trackLeast[id] = (ranges[id][1] - ranges[id][0]) / 20;
+  let trendsOnPanel = -1;
 
   // --- Faders ------------------------------------------------------------------
   const session0 = getSession();
@@ -449,6 +463,17 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     bitTrip: actionButton('bitTrip', () => press('bitTrip')),
   };
   const actionBar = el('nav', { class: 'actions' }, Object.values(actions));
+
+  // Key hints for a mouse and keyboard: small key caps on the controls, shown
+  // by the CSS only in the computer cab with a mouse (src/ui/controls.ts).
+  const addKeys = (into: Element | null, target: HintTarget): void => {
+    const caps = hintKeys(target).map((code) => el('kbd', { class: 'key' }, [keyCap(code, t('keys.space'))]));
+    into?.append(el('span', { class: 'keys', 'aria-hidden': 'true' }, caps));
+  };
+  for (const [id, fader] of faders) addKeys(fader.root.querySelector('.fader__label'), id);
+  addKeys(brake.root.querySelector('.brake__label'), 'brake');
+  addKeys(brake.root.querySelector('.brake__set'), 'setBrake');
+  for (const [id, button] of Object.entries(actions)) addKeys(button, id as HintTarget);
 
   // --- Pause and end-of-well overlays --------------------------------------------
   const unitsOilfield = el('button', { class: 'choice', type: 'button' }, [t('pause.unitsOilfield')]);
@@ -624,16 +649,33 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const cabCentre = el('div', { class: 'cab-col cab-col--centre' });
   const cabRight = el('div', { class: 'cab-col cab-col--right' });
   const wobFader = (faders.get('wob') as Fader).root;
+  // In the computer cab the window and the trend tracks share a row.
+  const frontRow = el('div', { class: 'front-row' });
   let layout: Layout | null = null;
+  let desk: boolean | null = null;
   let leverIs: 'brake' | 'fader' | null = null;
-  function arrange(next: Layout): void {
+  function arrange(next: Layout, nextDesk: boolean): void {
+    const wide = next === 'cab' && nextDesk;
+    if (wide !== desk) {
+      desk = wide;
+      setData(root, 'desk', wide ? 'true' : 'false');
+      if (wide) {
+        frontRow.replaceChildren(cab.root, trendPanel.root);
+        if (layout === 'cab') cabCentre.insertBefore(frontRow, guideBox);
+      } else {
+        frontRow.remove();
+        trendPanel.root.remove();
+        if (layout === 'cab') cabCentre.insertBefore(cab.root, guideBox);
+      }
+    }
     if (next === layout) return;
     layout = next;
     leverIs = null;
     setData(root, 'layout', next);
     if (next === 'cab') {
       cabLeft.replaceChildren(weightBox);
-      cabCentre.replaceChildren(readouts, cab.root, guideBox, radioBox, gaugesBox, cab.sheet);
+      cabCentre.replaceChildren(readouts, desk ? frontRow : cab.root, guideBox, radioBox, gaugesBox, cab.sheet);
+      if (desk) frontRow.replaceChildren(cab.root, trendPanel.root);
       cabRight.replaceChildren(lampRow, faderRow, actionBar);
       panel.remove();
       root.insertBefore(cabLeft, plan.root);
@@ -666,7 +708,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     tipTargets.wob = target;
     tipShown = null;
   }
-  arrange(currentLayout());
+  arrange(currentLayout(), isDesk());
 
   let lastRadioId = -1;
   let lastLogId = -1;
@@ -759,7 +801,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     render(session, paused, holdDone = false) {
       const { tour, settings } = session;
       // The layout follows the phone's shape; the brake takes over in the cab.
-      arrange(currentLayout());
+      arrange(currentLayout(), isDesk());
       const wasBrake = brakeInCharge(session);
       session.cab = layout === 'cab';
       const brakeOn = brakeInCharge(session);
@@ -871,10 +913,21 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         gauge.setSelected(settings.gauge === id);
         readings[id] = g.value;
       }
+      readings.hook = view.weight.hookKlb;
       trends.record(tour.seconds, readings);
       if (trends.version !== trendsDrawn) {
         trendsDrawn = trends.version;
         for (const id of GAUGES) (gauges.get(id) as Gauge).trend(trends.get(id));
+      }
+      if (desk) {
+        for (const id of TRACKS) {
+          if (id === 'hook') trendPanel.show(id, view.weight.hookValue, view.weight.unit, view.weight.level);
+          else trendPanel.show(id, view.gauges[id].text, view.gauges[id].unit, view.gauges[id].level);
+        }
+        if (trends.version !== trendsOnPanel) {
+          trendsOnPanel = trends.version;
+          trendPanel.draw(trends, { ...trackLeast, hook: view.weight.maxKlb / 20 });
+        }
       }
       (gauges.get('ecd') as Gauge).band(view.ecdBand.pore, view.ecdBand.frac);
       // During a kill the SPP gauge marks where drillpipe pressure should be.

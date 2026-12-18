@@ -2628,6 +2628,197 @@ a.studio__link {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* --- Computer cab (DESK_QUERY in src/ui/layout.ts) ----------------------------
+ * A big window gets the landscape cab laid out for a mouse: the hands'
+ * columns narrow to what they hold, the levers stop at a comfortable
+ * height instead of stretching floor to ceiling, the trend tracks stand
+ * beside the window, and the controls show their keys. Only applies once
+ * the screen has data-desk="true".
+ */
+.screen[data-desk='true'] {
+  grid-template-columns: minmax(10rem, 14%) minmax(0, 1fr) minmax(17rem, 22%);
+}
+
+/* The levers stop at a comfortable height and sit low, near the hands:
+   the dial and the lamp panel stay at the top, the brake and the faders
+   come down to the buttons, level with the radio and the gauges. */
+.screen[data-desk='true'] .weight-box__lever {
+  flex: 0 1 max(28rem, 50dvh);
+  margin-top: auto;
+}
+
+.screen[data-desk='true'] .cab-col--right .lamp:not(.lamp--more) {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap);
+}
+
+.screen[data-desk='true'] .cab-col--right .faders {
+  flex: 0 1 max(28rem, 50dvh);
+  margin-top: auto;
+}
+
+/* The window and the trend tracks share the front row. */
+.front-row {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--gap);
+}
+
+.front-row .cab {
+  height: 100%;
+}
+
+/* The standing trend tracks: now at the top, half an hour ago at the bottom. */
+.trends {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto repeat(var(--tracks, 4), 3.75rem);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 4px 3px;
+  padding: 6px 8px 8px 6px;
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  background: var(--cab-1);
+}
+
+.trends__title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.trends__head {
+  display: grid;
+  align-content: start;
+  padding: 3px 4px 0;
+  border-top: 2px solid var(--cab-3);
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.trends__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.trends__value {
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.trends__unit {
+  font-size: 0.66rem;
+  color: var(--text-dim);
+}
+
+.trends__head[data-level='warn'] {
+  border-top-color: var(--warn);
+}
+
+.trends__head[data-level='warn'] .trends__value,
+.trends__head[data-level='warn'] .trends__label {
+  color: var(--warn);
+}
+
+.trends__head[data-level='danger'] {
+  border-top-color: var(--danger);
+}
+
+.trends__head[data-level='danger'] .trends__value,
+.trends__head[data-level='danger'] .trends__label {
+  color: var(--danger);
+}
+
+.trends__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-right: 2px;
+  font-size: 0.66rem;
+  color: var(--text-dim);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.trends__plot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 2px;
+  background: var(--cab-0);
+}
+
+.trends__grid {
+  stroke: var(--cab-line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.trends__line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.trends__plot[data-level='warn'] .trends__line {
+  stroke: var(--warn);
+}
+
+.trends__plot[data-level='danger'] .trends__line {
+  stroke: var(--danger);
+}
+
+/* Key caps on the controls: only in the computer cab, and only with a mouse
+   (a touch screen has no keyboard to hint at). */
+.keys {
+  display: none;
+}
+
+.key {
+  min-width: 1.4em;
+  padding: 2px 4px 1px;
+  border: 1px solid var(--cab-line);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--cab-0);
+  color: var(--text-dim);
+  font: 600 0.62rem/1 var(--font);
+  text-align: center;
+}
+
+.action[data-kind='danger'] .key {
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .screen[data-desk='true'] .keys {
+    position: relative;
+    display: inline-flex;
+    gap: 2px;
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+
+  /* Under a fader's name, so four of them fit side by side. */
+  .screen[data-desk='true'] .fader__label .keys {
+    display: flex;
+    justify-content: center;
+    margin: 3px 0 0;
+  }
+}
+
 /* A short screen (a phone on its side with its bars showing): the gauge
    page dots and the helper line give their room to the window. The gauges
    still swipe. */

@@ -6,7 +6,7 @@
 // its helper line under the gauges.
 
 import { el, setAttr, setData, setText, svg } from './dom';
-import { trendPoints } from './trends';
+import { trendPoints, trendRange } from './trends';
 
 export type Level = 'off' | 'warn' | 'danger';
 
@@ -83,17 +83,9 @@ export function createGauge(o: GaugeOptions): Gauge {
       setAttr(pointer, 'x', Math.min(W - 2.4, Math.max(0, f * W - 1.2)).toFixed(2));
     },
     trend(samples) {
-      // Scaled to its own recent highs and lows, like a sparkline, so a slow
-      // climb shows; but never to less than a twentieth of the gauge, so
-      // ordinary wobble stays a nearly flat line.
-      let lo = Math.min(...samples);
-      let hi = Math.max(...samples);
-      const least = span / 20;
-      if (hi - lo < least) {
-        const mid = (hi + lo) / 2;
-        lo = mid - least / 2;
-        hi = mid + least / 2;
-      }
+      // Scaled to its own recent highs and lows, never to less than a
+      // twentieth of the gauge (src/ui/trends.ts).
+      const [lo, hi] = trendRange(samples, span / 20);
       setAttr(trendLine, 'points', trendPoints(samples, lo, hi, W, TREND_H));
     },
     band(from, to) {

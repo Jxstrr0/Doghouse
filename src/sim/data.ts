@@ -12,11 +12,12 @@ import rockJson from '../data/tuning/rock.json';
 import type { Layer } from './well';
 import type { ContractType } from './plan';
 import { plannedTvdAt, type PathPlan } from './path';
+import type { SeaClimate } from './sea';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
-export type RigId = 'single' | 'double' | 'triple';
-export const RIG_IDS: readonly RigId[] = ['single', 'double', 'triple'];
+export type RigId = 'single' | 'double' | 'triple' | 'jackup';
+export const RIG_IDS: readonly RigId[] = ['single', 'double', 'triple', 'jackup'];
 
 /** The operators that hire Sundog's rigs (docs/NAMES.md). */
 export const OPERATORS = ['gullwing', 'redCoulee', 'copperline', 'skarholt', 'ossara'] as const;
@@ -72,6 +73,23 @@ export interface RigSpec {
   comesWith?: string[];
   /** The top drive's torque limit, kft-lb (path.json's default if not set; docs/rules/FIREWEED.md section 5). */
   torqueLimitKftLb?: number;
+  /** An offshore rig (docs/rules/GREYBANKS.md section 2): it drills only offshore wells, land rigs only land wells. */
+  offshore?: RigOffshore;
+}
+
+/** What makes a rig an offshore one. */
+export interface RigOffshore {
+  /** Where the BOP sits: on the deck (jackup) or on the seabed (semi-submersible). */
+  bop: 'surface' | 'subsea';
+  /** The water depths it works in, ft. */
+  waterDepthFt: [number, number];
+  /** From the rig floor down to the sea, ft. */
+  airGapFt: number;
+}
+
+/** True for an offshore rig. */
+export function isOffshore(rig: RigId): boolean {
+  return RIGS[rig]?.offshore !== undefined;
 }
 
 export const RIGS = rigsJson as unknown as Record<RigId, RigSpec>;
@@ -90,6 +108,14 @@ export interface RegionSpec {
   lateralFt?: [number, number];
   /** The air the sim feels (docs/rules/ESKER.md, section 1). */
   climate?: { monthMeanF: number[]; daySpreadF: number; swingF: number; warmestHour: number };
+  /**
+   * The sea, for an offshore region (Grey Banks, docs/rules/GREYBANKS.md
+   * section 3): the monthly wave heights, how they spread and carry on, and
+   * the seabed's temperature (the rock warms from there down).
+   */
+  sea?: SeaClimate & { seabedF: number };
+  /** Latitude, for the 3D sky's day length (offshore and Arctic regions). */
+  latitudeDeg?: number;
   /** How shallow water sands behave (section 3). */
   shallowWater?: {
     chance: number;
@@ -177,6 +203,8 @@ export interface WellSpec {
   /** The operator's daywork budget over par cost, if not economy.json's dayworkBudgetSlack (a share: 0.2 is 20%). */
   budgetSlack?: number;
   start: { month: number; day: number; minute: number };
+  /** An offshore well: the water depth, ft (the seabed is the rig's air gap plus this below the rig floor). */
+  waterDepthFt?: number;
   layers: WellLayer[];
   /**
    * A directional well's planned path (docs/rules/FIREWEED.md, section 2):

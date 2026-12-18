@@ -12,7 +12,7 @@
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
-import { RIGS, type RigId, type WellSpec } from '../sim/data';
+import { isOffshore, RIGS, type RigId, type WellSpec } from '../sim/data';
 import { wageDollarsPerDay } from '../sim/crewskill';
 import { KIT, KIT_DATA, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
 import type { ContractType } from '../sim/plan';
@@ -322,6 +322,9 @@ export interface LockedTemplate {
  * deepest TD a seed can give it.
  */
 function canDrill(career: Career, t: WellTemplate): boolean {
+  // An offshore rig drills only its own kind of offshore well (a jackup can't
+  // stand in a semi's water), and a land rig only land wells.
+  if (isOffshore(career.rig) || isOffshore(t.rig)) return career.rig === t.rig && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
   return rigRank(career.rig) >= rigRank(t.rig) && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
 }
 

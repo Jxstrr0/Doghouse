@@ -74,6 +74,24 @@ export function checkWell(w: WellSpec): string[] {
   if (last.baseFt < bottomTvd) say(`the layers stop at ${last.baseFt} ft, above TD`);
   checkPath(w, region, say);
 
+  // An offshore well (docs/rules/GREYBANKS.md): an offshore rig in an
+  // offshore region, water the rig can stand in, and the surface casing set
+  // well into the rock under the seabed. A land well has no water.
+  const offshore = rig.offshore;
+  if (offshore) {
+    const water = w.waterDepthFt;
+    if (!region.sea) say(`the ${w.rig} is an offshore rig but ${w.region} has no sea`);
+    if (water === undefined) say('an offshore well needs a water depth');
+    else {
+      if (!inside(water, offshore.waterDepthFt)) say(`water ${water} ft is outside the ${w.rig}'s ${offshore.waterDepthFt.join(' to ')} ft`);
+      const seabed = offshore.airGapFt + water;
+      if (w.shoeFt < seabed + c.offshoreShoeBelowSeabedFt) say(`the surface shoe at ${w.shoeFt} ft is less than ${c.offshoreShoeBelowSeabedFt} ft under the seabed at ${seabed} ft`);
+    }
+  } else {
+    if (w.waterDepthFt !== undefined) say(`the ${w.rig} is a land rig but the well has a water depth`);
+    if (region.sea) say(`${w.region} is offshore but the ${w.rig} is a land rig`);
+  }
+
   // The surface shoe and where drilling starts.
   if (!inside(w.shoeFt, c.shoeFt)) say(`surface shoe ${w.shoeFt} ft out of range`);
   if (w.startDepthFt !== w.shoeFt) say('drilling must start at the surface shoe');

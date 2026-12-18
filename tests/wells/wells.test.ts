@@ -13,6 +13,7 @@ import { useSavedWell, forgetSavedWells } from '../../src/sim/data';
 const esker = TEMPLATES.esker ?? [];
 const coldspring = TEMPLATES.coldspring ?? [];
 const fireweed = TEMPLATES.fireweed ?? [];
+const greyBanks = TEMPLATES.greyBanks ?? [];
 
 describe('the well checker', () => {
   it('passes every hand-made well', () => {
@@ -32,6 +33,21 @@ describe('the well checker', () => {
   it('passes all eight Fireweed templates over 50 seeds each', () => {
     expect(fireweed).toHaveLength(8);
     for (const t of fireweed) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('passes the Grey Banks jackup templates over 50 seeds each', () => {
+    expect(greyBanks.length).toBeGreaterThanOrEqual(5);
+    for (const t of greyBanks) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('catches an offshore well with no water, water too deep for its rig, or a shoe too near the seabed', () => {
+    const w = generateWell(templateById('greybanks-01')!, 'sea');
+    expect(checkWell(w)).toEqual([]);
+    const { waterDepthFt: _w, ...dry } = w;
+    expect(checkWell(dry).some((p) => p.includes('needs a water depth'))).toBe(true);
+    expect(checkWell({ ...w, waterDepthFt: 900 }).some((p) => p.includes("outside the jackup's"))).toBe(true);
+    expect(checkWell({ ...w, waterDepthFt: 380, shoeFt: 900, startDepthFt: 900 }).some((p) => p.includes('under the seabed'))).toBe(true);
+    expect(checkWell({ ...w, rig: 'triple' }).some((p) => p.includes('land rig'))).toBe(true);
   });
 
   it('catches a horizontal well that misses its target, or a target on a vertical well', () => {

@@ -492,6 +492,7 @@ export const en = {
   'region.esker': 'Esker Plains',
   'region.coldspring': 'Coldspring Foothills',
   'region.fireweed': 'Fireweed Basin',
+  'region.greyBanks': 'Grey Banks',
 
   // The plan screen, before spud (src/ui/plan.ts)
   'plan.title': 'Well plan',
@@ -565,6 +566,7 @@ export const en = {
   'rig.single': 'Single',
   'rig.double': 'Double',
   'rig.triple': 'Triple',
+  'rig.jackup': 'Jackup',
   // Career names (src/game/career.ts)
   'career.rank.relief': 'Relief driller',
   'career.rank.driller': 'Driller',
@@ -712,6 +714,7 @@ export const en = {
   'report.rig.single': 'Single rig',
   'report.rig.double': 'Double rig',
   'report.rig.triple': 'Triple rig',
+  'report.rig.jackup': 'Jackup',
   'report.title.clean': 'Clean well',
   'report.title.handedOver': 'Well handed over',
   'report.title.writeUp': 'Handed over, with a write-up',
@@ -908,6 +911,7 @@ export const en = {
   'career.rig.single': 'the single',
   'career.rig.double': 'the double',
   'career.rig.triple': 'the triple',
+  'career.rig.jackup': 'the jackup',
 } as const;
 
 export type StringKey = keyof typeof en;

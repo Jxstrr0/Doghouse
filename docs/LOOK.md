@@ -15,11 +15,14 @@ screens look like the touch screens in a modern driller's chair:
 - **Type:** IBM Plex Sans Condensed (400 to 700), sentence case everywhere,
   figures all one width (`tabular-nums` on the body) so readouts don't jitter.
 - **Radio speakers** keep soft tints (`--speaker-*`) that are never amber or red.
+- **Gauges are bar indicators** (`src/ui/gauge.ts`): label and reading on top,
+  a bar under them with the safe range shaded grey (`band()`), a light fill
+  from the gauge's origin and a pointer at the reading. Pages are two by two
+  on a phone, four in a row in the landscape cab.
 
 Every colour lives in the `:root` block at the top of `src/style.css`. A new
 screen uses those variables and no new hex values.
 
-Still to come (this thread's plan): bar indicators with the safe range in
-place of the round gauges, trend tracks (hook load, standpipe, pit, gas over
+Still to come (paused until Kelbo says go): trend tracks (hook load, standpipe, pit, gas over
 time), a rebuilt computer cab, and two-column menus on wide screens. The
 directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1

@@ -80,6 +80,14 @@ export interface KillSheet {
   /** MAASP with the mud in the hole now, and with kill mud, psi. */
   maaspPsi: number;
   maaspKillPsi: number;
+  /** The bit's true vertical depth, on a directional well (depthFt is then measured depth). */
+  tvdFt?: number;
+  /**
+   * A directional well's drillpipe schedule, kill mud going down: strokes and
+   * psi at the surface, the KOP, the end of the curve and the bit
+   * (docs/rules/FIREWEED.md section 2). Without it the line is straight.
+   */
+  schedule?: { strokes: number; psi: number }[];
 }
 
 export function makeKillSheet(p: {
@@ -94,10 +102,17 @@ export function makeKillSheet(p: {
   annulusBbl: number;
   shoeFt: number;
   shoePpg: number;
+  /** Directional wells: the bit's TVD, and where the hole bends (MD and TVD at the KOP and the end of the curve). */
+  tvdFt?: number;
+  bends?: { md: number; tvd: number }[];
 }): KillSheet {
-  const killPpg = killMudPpg(p.mudPpg, p.sidppPsi, p.depthFt);
+  const tvd = p.tvdFt ?? p.depthFt;
+  const killPpg = killMudPpg(p.mudPpg, p.sidppPsi, tvd);
   const mixPpg = mixedKillMudPpg(killPpg);
-  return {
+  const icp = icpPsi(p.sidppPsi, p.scr.psi);
+  const fcp = fcpPsi(p.scr.psi, mixPpg, p.mudPpg);
+  const toBit = strokesFor(p.stringBbl);
+  const sheet: KillSheet = {
     atSeconds: p.atSeconds,
     depthFt: p.depthFt,
     sidppPsi: p.sidppPsi,
@@ -109,13 +124,42 @@ export function makeKillSheet(p: {
     scrSpm: tuning.kill.scrSpm,
     scrPsi: p.scr.psi,
     scrDepthFt: p.scr.depthFt,
-    icpPsi: icpPsi(p.sidppPsi, p.scr.psi),
-    fcpPsi: fcpPsi(p.scr.psi, mixPpg, p.mudPpg),
-    strokesToBit: strokesFor(p.stringBbl),
+    icpPsi: icp,
+    fcpPsi: fcp,
+    strokesToBit: toBit,
     strokesBitToSurface: strokesFor(p.annulusBbl),
     maaspPsi: maaspPsi(p.shoePpg, p.mudPpg, p.shoeFt),
     maaspKillPsi: maaspPsi(p.shoePpg, mixPpg, p.shoeFt),
   };
+  if (p.tvdFt !== undefined && p.bends && p.bends.length) {
+    sheet.tvdFt = tvd;
+    sheet.schedule = horizontalSchedule({ ...p, tvdFt: tvd, bends: p.bends }, icp, fcp, toBit);
+  }
+  return sheet;
+}
+
+/**
+ * The drillpipe schedule on a directional well. Kill mud only adds weight
+ * where the hole goes down, so with the kill mud's front at measured depth m:
+ *   P(m) = SIDPP x (1 - TVD(m) / TVD_bit) + SCR + (FCP - SCR) x m / MD_bit
+ * which is ICP at the surface and FCP at the bit, and a straight line on a
+ * vertical well. Worked out at the surface, each bend and the bit; straight
+ * between them.
+ */
+export function horizontalSchedule(
+  p: { depthFt: number; tvdFt: number; sidppPsi: number; scr: SlowRate; bends: { md: number; tvd: number }[] },
+  icp: number,
+  fcp: number,
+  strokesToBit: number,
+): { strokes: number; psi: number }[] {
+  const at = (md: number, tvd: number): { strokes: number; psi: number } => ({
+    strokes: (strokesToBit * md) / Math.max(1, p.depthFt),
+    psi: p.sidppPsi * (1 - tvd / Math.max(1, p.tvdFt)) + p.scr.psi + ((fcp - p.scr.psi) * md) / Math.max(1, p.depthFt),
+  });
+  const out = [{ strokes: 0, psi: icp }];
+  for (const b of p.bends) if (b.md > 0 && b.md < p.depthFt) out.push(at(b.md, b.tvd));
+  out.push({ strokes: strokesToBit, psi: fcp });
+  return out;
 }
 
 /** The four lines the driller works out on their own kill sheet (Senior driller and up). */
@@ -201,8 +245,22 @@ function killMudCirculation(kill: Kill): boolean {
 export function scheduleTargetPsi(sheet: KillSheet, kill: Kill): number | null {
   if (kill.phase === 'check' || kill.phase === 'dead') return null;
   if (!killMudCirculation(kill) || kill.phase === 'weightUp') return sheet.icpPsi;
+  if (sheet.schedule && sheet.schedule.length > 1) return alongSchedule(sheet.schedule, kill.strokes);
   const share = Math.min(1, kill.strokes / Math.max(1, sheet.strokesToBit));
   return sheet.icpPsi + (sheet.fcpPsi - sheet.icpPsi) * share;
+}
+
+/** Straight lines between a schedule's points; FCP past the last. */
+function alongSchedule(points: readonly { strokes: number; psi: number }[], strokes: number): number {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1] as { strokes: number; psi: number };
+    const b = points[i] as { strokes: number; psi: number };
+    if (strokes <= b.strokes) {
+      const span = b.strokes - a.strokes;
+      return span > 0 ? a.psi + ((b.psi - a.psi) * (strokes - a.strokes)) / span : b.psi;
+    }
+  }
+  return (points[points.length - 1] as { psi: number }).psi;
 }
 
 /** What happened to the kill this step, for the radio. */

@@ -205,9 +205,56 @@ in the slips (the block alone), then slacking off. On a trip the string
 shortens on the way out and grows on the way back in. At its deepest the
 single nears its 150 klb hook load when picking up with drag.
 
+## Directional wells (`path.ts`)
+
+A well with a `path` in its file (`kopFt`, `burPer100Ft`, `lateralFt`) goes
+straight down to the kickoff point, builds angle round a curve to 90 degrees
+and runs a lateral along its target zone (the layer marked `target`). The
+rules are `docs/rules/FIREWEED.md`; the numbers are in `path.json`. A well
+without a path stays vertical, with TVD equal to measured depth (MD) as before.
+
+| What | Formula | Notes |
+| --- | --- | --- |
+| Curve radius | `R = 5,729.6 / BUR` | 8 degrees per 100 ft: 716 ft |
+| Curve length | `90 / BUR x 100` | 1,125 ft of hole from KOP to landing |
+| Landing TVD | `KOP + R` | KOP 7,264 ft at 8 degrees: 7,980 ft |
+| Drilled path | average angle | a survey station every 93 ft (a stand); the path between stations is straight in TVD for the angle between them |
+| Bit on a motor | `rotary + 0.25 rev/gal x gpm` | the motor turns the bit from the flow, so the bit drills with the rotary at zero |
+| Slide | 10 degrees per 100 ft, +/-15% per slide | the rotary at zero with the motor drilling builds angle; each slide draws its own yield from the `steer` stream |
+| Rotating | holds angle | over 60 degrees it drops 0.3 degrees per 100 ft |
+| Dip | `layer TVD = TVD - departure x tan(dip)` | each lateral's rock tilts up to 0.6 degrees, drawn from the seed (none on a forecast well) |
+| Soft-string drag | `F = mu x side load` | mu 0.2 in casing, 0.3 open hole in water-based mud, plus up to 50% more with a cuttings bed; side load is the string's weight in mud times sin(inclination) |
+| Rotating drag | 10% of `F` | turning the pipe frees most of the axial drag; sliding feels all of it |
+| Weight at the bit | `set weight - drag` | sliding in the lateral loses weight to drag; picking up reads the drag heavy on the weight indicator, slacking off light |
+| Torque | `F x pipe radius + bit torque` | bit torque `0.25 x WOB x bit diameter / 36` kft-lb; over the rig's limit (30 kft-lb) the top drive stalls until the torque at the set rotary is back under 90% of it |
+| Hole cleaning | minimum annular velocity by angle | 120 ft/min vertical, 200 at 30 degrees, 180 at 60 and over; past 30 degrees the pipe must turn at 100 rpm or more to stir the bed, and sliding leaves 2% of a bed per 100 ft |
+
+**Pressures use TVD, friction and volumes use MD.** Hydrostatic head adds up
+the vertical height of each slug in the string and the annulus along the
+path, so mud along the lateral weighs nothing extra; the ECD is the bottom
+hole pressure over 0.052 x TVD. Pipe, hole and gas volumes run the full
+measured length. Gas migrates at its speed times cos(inclination): along a
+lateral it barely moves. Only the 500 ft of target zone nearest the bit
+counts as open to flow, so a long lateral doesn't kick harder for its length.
+
+**The horizontal kill schedule** (`horizontalSchedule` in `kill.ts`): kill
+mud weight uses the bit's TVD. The drillpipe pressure falls with the TVD
+the kill mud has reached, not its MD, and the circulating friction grows with
+MD: `P(m) = SIDPP x (1 - TVD(m) / TVD_bit) + SCR + (FCP - SCR) x m / MD_bit`.
+It drops fast in the curve and flattens along the lateral; the kill sheet
+has a row at the start, the KOP and the landing (where they are above the
+bit) and the bit, and the pressure target runs straight between rows.
+
 ## Known simplifications
 
-- Vertical wells only so far (TVD = MD). Horizontals come with Fireweed Basin.
+- Directional wells bend in one plane (no azimuth or turn), and the curve
+  starts at the kickoff point on every well.
+- A lateral's dip tilts the rock the bit is in, not the pressure layers: pore
+  and frac pressures still go by TVD in flat layers.
+- A target shale with a `cPerm` can flow like permeable rock (it is
+  fractured, which is why it is the target); other shales can't.
+- The game has no mud system choice yet: every well is drilled with
+  water-based mud, so oil-based mud's lower friction (`muOil`) isn't used.
 - Kick fluid comes in at the bit, whichever layer it is from, as one slug of
   whichever fluid most of it is. Gas moves with the mud while pumping (no
   slip) and migrates at a fixed speed with the pumps off.

@@ -12,7 +12,7 @@
 import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import economy from '../data/tuning/economy.json';
-import { REGIONS, RIGS, ROCKS, layerAt, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
+import { REGIONS, RIGS, canFlow, layerAt, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
 import { bitWearPct, ropFtPerHr } from './drilling';
 import { annulusCapacityBblPerFt, hydrostaticPsi, maaspPsi } from './well';
 
@@ -110,7 +110,7 @@ export function tidyCasingPoints(well: WellSpec, points: readonly number[]): num
 }
 
 function permeable(layer: WellLayer): boolean {
-  return ROCKS[layer.rock].permeable && layer.cPerm > 0;
+  return canFlow(layer);
 }
 
 /** The layers that reach into an interval of hole. */

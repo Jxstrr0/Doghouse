@@ -391,7 +391,11 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
           [t('kill.row.sidpp'), p(sheet.sidppPsi)],
           [t('kill.row.sicp'), p(sheet.sicpPsi)],
           [t('kill.row.mud'), f.full(f.density, sheet.mudPpg)],
-          [t('kill.row.depth'), f.full(f.depth, sheet.depthFt)],
+          // Kill mud works from true vertical depth (a directional well's is less than the hole's length).
+          [t('kill.row.depth'), f.full(f.depth, sheet.tvdFt ?? sheet.depthFt)],
+          ...(sheet.tvdFt !== undefined && Math.round(sheet.tvdFt) !== Math.round(sheet.depthFt)
+            ? ([[t('kill.row.md'), f.full(f.depth, sheet.depthFt)]] as [string, string][])
+            : []),
           [t('kill.row.scr'), t('kill.scrValue', { psi: p(sheet.scrPsi), spm: num(sheet.scrSpm), depth: f.full(f.depth, sheet.scrDepthFt) })],
           [t('kill.row.string'), f.full(f.volume, sheet.strokesToBit * bblPerStroke)],
           [t('kill.row.annulus'), f.full(f.volume, sheet.strokesBitToSurface * bblPerStroke)],

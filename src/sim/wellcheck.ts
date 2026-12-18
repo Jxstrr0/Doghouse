@@ -11,7 +11,7 @@ import casingTuning from '../data/tuning/casing.json';
 import wellTuning from '../data/tuning/well.json';
 import tuning from '../data/tuning/wells.json';
 import { CONTRACTS, casingRange, defaultChoices, plannedMudPpg, sectionsOf } from './plan';
-import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, layerAt, type WellLayer, type WellSpec } from './data';
+import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, canFlow, layerAt, type WellLayer, type WellSpec } from './data';
 import { generateWell, type WellTemplate } from './templates';
 
 const c = tuning.check;
@@ -20,7 +20,7 @@ const inside = (x: number, [lo, hi]: readonly [number, number] | number[]): bool
   Number.isFinite(x) && x >= (lo as number) && x <= (hi as number);
 
 function permeable(layer: WellLayer): boolean {
-  return ROCKS[layer.rock]?.permeable === true && layer.cPerm > 0;
+  return canFlow(layer);
 }
 
 /** Problems with one well, or an empty list. */
@@ -53,7 +53,7 @@ export function checkWell(w: WellSpec): string[] {
     const need = c.minWindowPpg + 2 * region.offsetPpg;
     if (gap < need - 1e-9) say(`${where}: pore-to-frac margin ${gap.toFixed(2)} ppg is under ${need.toFixed(2)}`);
     if (!inside(l.cPerm, [0, c.maxCPerm])) say(`${where}: cPerm ${l.cPerm} out of range`);
-    if (l.cPerm > 0 && ROCKS[l.rock] && !ROCKS[l.rock].permeable) say(`${where}: ${l.rock} can't flow`);
+    if (l.cPerm > 0 && ROCKS[l.rock] && !canFlow(l)) say(`${where}: ${l.rock} can't flow`);
     if (l.fluid !== undefined && !FLUIDS.includes(l.fluid)) say(`${where}: unknown fluid ${l.fluid}`);
     if (l.sour !== undefined) {
       if (!inside(l.sour, c.sourPpmPerUnit)) say(`${where}: sour ${l.sour} ppm a unit out of range`);

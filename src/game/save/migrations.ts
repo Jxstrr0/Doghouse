@@ -219,6 +219,33 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 11, h2s: newH2s() } };
     },
   },
+  {
+    // 0.9.0.0 (milestone 10): directional wells. Every older save is on a
+    // vertical well, so it has no path (TVD is the measured depth) and its
+    // top drive isn't stalled. Its new random stream (steer) starts from its
+    // seed as a new tour's would; the new readings fill in on the next step.
+    from: 11,
+    to: 12,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.rng) || !isRecord(tour.live)) throw new SaveFormatError('v11 tour');
+      if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string') throw new SaveFormatError('v11 tour');
+      const steer = Rng.fromSeed(`${tour.wellId}:${tour.seed}:steer`);
+      const depth = isNumber(tour.holeDepthFt) ? tour.holeDepthFt : 0;
+      const wob = isNumber(tour.live.wobKlb) ? tour.live.wobKlb : 0;
+      return {
+        ...raw,
+        tour: {
+          ...tour,
+          version: 12,
+          rng: { ...tour.rng, steer: steer.getState() },
+          path: null,
+          stalled: false,
+          live: { ...tour.live, tvdFt: depth, incDeg: 0, bitWobKlb: wob, frictionKlb: 0, torqueKftLb: 0, sliding: false },
+        },
+      };
+    },
+  },
 ];
 
 /**
@@ -275,6 +302,10 @@ function check(raw: Raw): SaveData {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
   }
   if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');
+  if (tour.path !== null && (!isRecord(tour.path) || !Array.isArray(tour.path.stations) || !isNumber(tour.path.incDeg) || !isNumber(tour.path.tvdFt))) {
+    throw new SaveFormatError('tour path');
+  }
+  if (tour.path !== null && !(isRecord(well) && isRecord(well.path))) throw new SaveFormatError('tour path without a planned path');
   if (!Array.isArray(tour.kit) || !tour.kit.every((k) => isRecord(k) && KIT_IDS.includes(k.id as string))) throw new SaveFormatError('tour kit');
   if (career !== null && career !== undefined) {
     if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {

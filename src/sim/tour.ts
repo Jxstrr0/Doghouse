@@ -986,10 +986,10 @@ export function act(state: TourState, action: Action): boolean {
       }
       state.kill = null;
       state.pit.kickBaseBbl = state.pit.influxBbl;
-      // Opened up dead, the kick is out of the hole: the derrickhand zeroes
+      // Opened up dead with the kick out of the hole: the derrickhand zeroes
       // the pit totals, so what the kick left in the pits (water or oil that
       // came up with it) no longer reads as a gain and keeps KICK lit.
-      if (!stillLive) {
+      if (!stillLive && state.live.kickInHoleBbl < drill.shutIn.kickInHoleBbl) {
         state.pit.gainBbl = 0;
         state.pit.shownBbl = 0;
       }
@@ -1589,7 +1589,10 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
   if (live.lossBblMin > 0) say(state.radio, t, 'mudLogger', 'radio.losses', 'danger');
   if (live.stickingRisk) say(state.radio, t, 'toolpush', 'radio.sticking', 'warn');
   if (live.gpm > 0 && live.gpm < a.lowFlowGpm && state.mode === 'drilling' && live.wobKlb > 0) say(state.radio, t, 'toolpush', 'radio.lowFlow', 'warn');
-  if (state.mode === 'shutIn' && live.shutInSettled && !state.shutIn.announced && live.sidppPsi + live.casingPsi > drill.shutIn.deadWithinPsi) {
+  // A kill sheet once the pressures settle: for pressure on the gauges, or
+  // for kick fluid in the hole that barely shows on them (drilling.json).
+  const kickToCirculate = live.kickInHoleBbl >= drill.shutIn.kickInHoleBbl;
+  if (state.mode === 'shutIn' && live.shutInSettled && !state.shutIn.announced && (live.sidppPsi + live.casingPsi > drill.shutIn.deadWithinPsi || kickToCirculate)) {
     state.shutIn.announced = true;
     fillKillSheet(state, state.shutIn.sizeBbl);
     state.kicks.push({
@@ -1608,7 +1611,7 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
     else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
   }
   const dead = drill.shutIn.deadWithinPsi;
-  const wellDead = live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < 0.5;
+  const wellDead = live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl;
   if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && wellDead) {
     say(state.radio, t, 'toolpush', 'radio.wellDead', 'info');
     const kick = openKick(state);
@@ -1829,7 +1832,7 @@ function coachKill(state: TourState, wellDead: boolean): void {
     // Kill mud all round and the drillpipe heavy enough, yet both gauges
     // read: the choke was shut on the pumps' friction pressure. That's
     // trapped, not the formation: bleed it off, and it stays off.
-    if (stringMarginPpg(state) >= -k.trappedMarginPpg && live.kickInHoleBbl < 0.5) {
+    if (stringMarginPpg(state) >= -k.trappedMarginPpg && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl) {
       say(state.radio, t, 'toolpush', 'radio.trapped', 'warn', { psi: Math.round(live.sidppPsi) }, k.coachEverySeconds);
       return;
     }

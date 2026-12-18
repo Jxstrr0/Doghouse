@@ -210,7 +210,10 @@ plan asks. The work, in the order it lands:
 - [x] H2S siren (synth) and the radio calls as text, plus the crew-on-air
       call and a sour-well briefing; Kelbo said yes to the voice quote and
       the Coldspring voice pack is recorded
-- [ ] Balance bot run on Coldspring against the targets
+- [x] Balance bot run on Coldspring against the targets
+      (`docs/BALANCE-COLDSPRING.md`): Coldspring pays half the markup
+      (`markupScale`); a shut-in with kick fluid but no pressure gets a kill
+      sheet
 - [ ] Release 0.8.0.0
 
 ## Milestone 9: full 3D cab with the brake (done, 0.7.1.0)
@@ -283,7 +286,9 @@ lands after those.
       and call-outs (save version 14 with the two regions)
 - [ ] Grey Banks and Frostbank regions and templates, the balance bot on them
 - [ ] The 3D window offshore and in the Arctic
-- [ ] Region music (quote for Kelbo first) and the Music slider
+- [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
+      about 6,900 credits), on the assets host, played once then quiet and
+      rarely in the cab (docs/MUSIC.md)
 - [ ] Release 0.10.0.0
 
 ## Next milestones (plan v2)
@@ -296,8 +301,8 @@ and the newcomer catches a kick by their second tour.
 ## Decided since the plan
 
 - Big files may go on assets.longlight.games, in `flarestack/` (Kelbo,
-  18 Dec 2026). The page policy allows that folder; the Esker packs still
-  ship inside the game, so nothing loads from it yet.
+  18 Dec 2026). The page policy allows that folder; the voice packs still
+  ship inside the game, and the region music streams from it (milestone 11).
 
 ## Open questions (Kelbo's calls)
 

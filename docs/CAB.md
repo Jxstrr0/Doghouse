@@ -64,9 +64,62 @@ dial say it. The scale runs to the rig's hook load rating, with a red tick at
 the top. Past the bit's top weight the arc turns amber and the floorhand
 calls it on the radio.
 
-## Still to come in milestone 9
+## The doghouse in 3D
 
-The cab in 3D (the chair's view of the rig floor and derrick, the brake
-handle and joystick moving with the controls, the screens, the annunciator
-and a radio handset that lights when someone talks), a keyboard map,
-gamepads, looking around by dragging and tapping a screen or lever to zoom.
+In the landscape cab the window is seen from the driller's chair, inside the
+doghouse (`src/render/cabin.ts`, tuning in `render.json` under `cabin`):
+
+- the front glass in its steel frame, with the roof window over it: the
+  view follows the top drive, looking straight out over the rig floor with
+  the block low and up through the roof window as it climbs (`cabin.aim`);
+- the annunciator along the top of the glass, its twelve lamps matching the
+  lamp panel (amber and red flash);
+- the console under the sill with two screens, the brake handle on the left
+  armrest and the rotary joystick on the right, both moving with the
+  controls (the handle shows the WOB fader's setting when the fader is in
+  charge);
+- the radio handset on the left post, lit for a few seconds when a call
+  comes in.
+
+The steel darkens with the sky at night; the lamps and screens keep their
+glow. It is cheap: about ten draw calls, all code-built, no new files to
+download. The portrait window keeps its plain frame bars.
+
+**Looking around** (`src/render/gaze.ts`): drag the window to turn your
+head (down to the levers and screens, up through the roof), tap it to lean
+in where you tapped, tap again to sit back. A few seconds after you let go,
+the eyes drift back to the work. The chips, tabs and kill sheet keep their
+own taps.
+
+The 3D window check (`scripts/render-check.mjs`) opens a phone on its side
+and fails if the inside isn't drawn or the draw calls or triangles go over
+the full tier's budget.
+
+## Keyboard and gamepad
+
+`src/ui/controls.ts` turns keys and gamepad readings into the same commands
+a finger gives, so the faders and the brake move, buttons press, and Shut
+in and Bit trip still need holding. The map is on the pause card under
+"Keyboard and gamepad" (hidden on touch-only phones).
+
+| Control | Keyboard | Gamepad |
+| --- | --- | --- |
+| Brake handle (or the WOB fader) | W / S | left stick up / down |
+| Set brake | Space | A |
+| Rotary | Q / A | bumpers |
+| Pumps | E / D | triggers |
+| Mud | R / F | d-pad up / down |
+| Choke | T / G | d-pad right / left |
+| Flow check | C | X |
+| Casing | V | View (Back) |
+| Shut in, Open up | hold X | hold B |
+| Bit trip | hold B | hold Y |
+| Rig, Hole, Kill view | 1, 2, 3 | |
+| Look around the doghouse | drag the window | right stick |
+| Pause | P or Esc | Menu (Start) |
+
+Keys go by their place on the keyboard (`code`), so the map stays put on
+any layout. Keys typed into a box, or meant for the focused button, slider
+or the kill sheet, are left alone. Gamepads use the browser's "standard"
+layout and are read every frame; the rates are in `tuning/controls.json`.
+Nothing moves while the pause card, the plan screen or a card is up.

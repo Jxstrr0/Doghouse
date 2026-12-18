@@ -165,6 +165,19 @@ export const en = {
   'pause.weight.brake': 'Brake handle',
   'pause.weight.fader': 'WOB fader',
   'pause.weightNote': 'Turn the phone on its side for the full cab. A rig with an autodriller holds the weight for you.',
+  // Keyboard and gamepad (src/ui/controls.ts), on the pause card.
+  'keys.title': 'Keyboard and gamepad',
+  'keys.keyboard': 'Keyboard',
+  'keys.k.brake': 'W / S: brake handle up and down (the WOB fader when it holds the weight)',
+  'keys.k.setBrake': 'Space: Set brake',
+  'keys.k.faders': 'Q / A rotary, E / D pumps, R / F mud, T / G choke',
+  'keys.k.buttons': 'C: Flow check. V: Casing. Hold X: Shut in. Hold B: Bit trip',
+  'keys.k.views': '1, 2, 3: Rig, Hole, Kill. P or Esc: pause',
+  'keys.gamepad': 'Gamepad',
+  'keys.g.brake': 'Left stick: brake handle (or the WOB fader). A: Set brake',
+  'keys.g.faders': 'Bumpers rotary, triggers pumps, d-pad up and down mud, right and left choke',
+  'keys.g.buttons': 'X: Flow check. View: Casing. Hold B: Shut in. Hold Y: Bit trip. Menu: pause',
+  'keys.g.look': 'Right stick: look around the doghouse (or drag the window, tap to lean in)',
   'brake.spoken': '{pct}% off, letting the block down at {rate}',
 
   // Action bar

@@ -9,6 +9,7 @@
 //   - the Flat choice (?gfx=flat) draws no 3D at all;
 //   - nothing draws while the Hole view covers the window;
 //   - snow (?weather=snow) draws within budget;
+//   - a phone on its side draws the inside of the doghouse, within budget;
 //   - in a blowout (?scene=blowout) the end-of-tour card waits for the
 //     scene (the spray, the crew clearing the floor, the fire), then shows.
 //
@@ -36,9 +37,9 @@ const BUDGET = {
 const problems = [];
 const fail = (msg) => problems.push(msg);
 
-async function open(browser, query = '') {
+async function open(browser, query = '', viewport = { width: 360, height: 560 }) {
   const context = await browser.newContext({
-    viewport: { width: 360, height: 560 },
+    viewport,
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
@@ -116,6 +117,23 @@ async function main() {
         if (hidden !== 'hidden') fail('the 3D canvas shows over the Hole view');
       }
       for (const e of errors) fail(`${tier}: page error: ${e}`);
+      await context.close();
+    }
+
+    {
+      // A phone on its side: the landscape cab draws the inside of the
+      // doghouse (milestone 9), still within the full tier's budget.
+      const { context, page, errors } = await open(browser, '?perf=1&gfx=full', { width: 844, height: 390 });
+      if (!(await waitForGfx(page, '3d', 20_000))) fail('landscape cab: the 3D window never drew');
+      await page.waitForTimeout(1500);
+      const cabin = await page.locator('.cab').getAttribute('data-cabin');
+      if (cabin !== 'on') fail(`landscape cab: the doghouse's inside is not drawn (data-cabin "${cabin}")`);
+      const r = await readout(page);
+      if (!(r.tris <= BUDGET.full.tris)) fail(`landscape cab: ${r.tris} triangles, over ${BUDGET.full.tris}`);
+      if (!(r.calls <= BUDGET.full.calls)) fail(`landscape cab: ${r.calls} draw calls, over ${BUDGET.full.calls}`);
+      console.log(`landscape cab: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      if (SHOTS) await page.locator('.cab').screenshot({ path: 'layout-shots/3d-landscape.png' });
+      for (const e of errors) fail(`landscape cab: page error: ${e}`);
       await context.close();
     }
 

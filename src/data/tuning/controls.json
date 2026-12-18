@@ -1,0 +1,7 @@
+{
+  "about": "Keyboard and gamepad (src/ui/controls.ts, milestone 9). deadZone: how far a stick moves before it counts (0 to 1). While held, the left stick moves the brake handle (or the WOB fader) at up to brakePerSecond of its travel each second, the bumpers, triggers and d-pad move their faders at faderPerSecond, and the right stick turns the head at up to lookDegPerSecond.",
+  "deadZone": 0.18,
+  "brakePerSecond": 0.5,
+  "faderPerSecond": 0.4,
+  "lookDegPerSecond": 120
+}

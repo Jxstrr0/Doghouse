@@ -21,6 +21,9 @@ import type { TourState } from '../sim/tour';
 import { blowoutTimes } from './blowout';
 import { isSupporter, onSupporter } from '../game/supporter';
 import { createRigScene, type RigScene } from './rig';
+import type { CabinInput } from './cabin';
+import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
+import renderTuning from '../data/tuning/render.json';
 import { TIER_SETTINGS, TierGovernor, dueForFrame, startTier, type Graphics, type Tier } from './tiers';
 
 export interface StageInput {
@@ -29,6 +32,8 @@ export interface StageInput {
   view: string;
   paused: boolean;
   graphics: Graphics;
+  /** The landscape cab's controls for the inside of the doghouse; null in portrait. */
+  cabin?: CabinInput | null;
 }
 
 export interface Stage {
@@ -44,6 +49,8 @@ export interface Stage {
    * drawing (Flat, another tab, graphics lost): the card shows at once.
    */
   holdingDone(state: TourState): boolean;
+  /** A gamepad's right stick: turns the head in the doghouse, degrees right (+) and up (+). */
+  look(rightDeg: number, upDeg: number): void;
   dispose(): void;
 }
 
@@ -202,6 +209,49 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   }
   observe();
 
+  // --- Looking around the doghouse (landscape cab): drag to turn, tap to lean in.
+  const gaze = createGaze();
+  let cabinOn = false;
+  let held: { id: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null = null;
+  function onDown(e: PointerEvent): void {
+    if (!cabinOn || !rig || lastView !== 'rig' || held) return;
+    // The chips, the tabs and the kill sheet keep their own taps.
+    if ((e.target as Element | null)?.closest('button, a, .cab__top, .cab__bottom, .kill-sheet')) return;
+    held = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+    host.setPointerCapture?.(e.pointerId);
+  }
+  function onMove(e: PointerEvent): void {
+    if (!held || e.pointerId !== held.id || !rig) return;
+    if (!held.moved && Math.hypot(e.clientX - held.startX, e.clientY - held.startY) >= renderTuning.cabin.gaze.tapPx) held.moved = true;
+    if (held.moved) dragGaze(gaze, e.clientX - held.x, e.clientY - held.y, Math.max(1, height), rig.fovDeg.v);
+    held.x = e.clientX;
+    held.y = e.clientY;
+  }
+  function onUp(e: PointerEvent): void {
+    if (!held || e.pointerId !== held.id) return;
+    if (!held.moved && rig && e.type === 'pointerup') {
+      const box = host.getBoundingClientRect();
+      const x = ((e.clientX - box.left) / Math.max(1, box.width)) * 2 - 1;
+      const y = 1 - ((e.clientY - box.top) / Math.max(1, box.height)) * 2;
+      tapGaze(gaze, x, y, rig.fovDeg.h, rig.fovDeg.v);
+    }
+    held = null;
+  }
+  function listen(on: HTMLElement, add: boolean): void {
+    if (add) {
+      on.addEventListener('pointerdown', onDown);
+      on.addEventListener('pointermove', onMove);
+      on.addEventListener('pointerup', onUp);
+      on.addEventListener('pointercancel', onUp);
+    } else {
+      on.removeEventListener('pointerdown', onDown);
+      on.removeEventListener('pointermove', onMove);
+      on.removeEventListener('pointerup', onUp);
+      on.removeEventListener('pointercancel', onUp);
+    }
+  }
+  listen(host, true);
+
   function applyChoice(g: Graphics): void {
     const key = `${g.choice}`;
     if (key === choiceSeen) return;
@@ -215,6 +265,9 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     get tier() {
       return tier;
     },
+    look(rightDeg, upDeg) {
+      if (cabinOn) turnGaze(gaze, -rightDeg, upDeg);
+    },
     holdingDone(state) {
       // Only while the 3D window is up on the Rig tab: flat, another tab or
       // lost graphics show the card at once.
@@ -224,7 +277,10 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     },
     attach(next) {
       if (next === host) return;
+      listen(host, false);
       host = next;
+      listen(host, true);
+      held = null;
       if (canvas) host.prepend(canvas);
       if (overlay) host.append(overlay);
       show(canvas && !lost && lastDrawMs !== null ? '3d' : 'flat');
@@ -251,6 +307,13 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       // The blowout scene's clock runs only while it is on screen.
       if (input.state.lost) sceneT = sceneT === null ? 0 : sceneT + dt;
       scene.update(input.state, dt, reducedMotion.matches, sceneT);
+      scene.setCabin(input.cabin ?? null);
+      cabinOn = !!input.cabin;
+      if (!cabinOn) Object.assign(gaze, createGaze());
+      settleGaze(gaze, dt, held !== null);
+      scene.setGaze(gaze);
+      // Says on the page whether the doghouse's inside is drawn (the 3D window check reads it).
+      host.dataset.cabin = input.cabin ? 'on' : 'off';
       r.render(scene.scene, scene.camera);
       show('3d');
 
@@ -271,6 +334,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     },
     dispose() {
       stopSupporter();
+      listen(host, false);
       watcher.disconnect();
       document.removeEventListener('visibilitychange', onVisible);
       dropRenderer();

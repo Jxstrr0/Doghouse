@@ -70,11 +70,12 @@ describe('the handle taking over', () => {
 
 describe('the weight setting', () => {
   function stored(settings: unknown): Storage {
-    const data = new Map([['doghouse.settings.v1', JSON.stringify(settings)]]);
+    // The settings under whatever name the game keeps them (it moved with the rename).
+    const data = new Map<string, string>();
     return {
       length: data.size,
       clear: () => data.clear(),
-      getItem: (k) => data.get(k) ?? null,
+      getItem: (k) => (k.endsWith('.settings.v1') ? JSON.stringify(settings) : (data.get(k) ?? null)),
       setItem: (k, v) => void data.set(k, String(v)),
       removeItem: (k) => void data.delete(k),
       key: () => null,

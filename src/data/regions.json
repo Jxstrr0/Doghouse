@@ -42,6 +42,7 @@
   "coldspring": {
     "tempGradientPer100Ft": 1.0,
     "offsetPpg": 0.5,
+    "markupScale": 0.5,
     "sectionCheck": true,
     "transitionChance": 0.4,
     "depthFt": [

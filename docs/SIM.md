@@ -131,6 +131,15 @@ the radio. Until the sheet checks out the session holds the pumps at zero,
 so the kill can't start on a sheet the player hasn't got right. What they
 typed isn't saved: after a reload they check it again.
 
+A shut-in that reads under `deadWithinPsi` on both gauges still gets a kill
+sheet when there's at least `kickInHoleBbl` (drilling.json) of kick fluid in
+the hole: a zone a hair over the mud flows slowly when open but barely shows
+shut in, so the crew circulates the influx out on mud mixed up to the next
+0.1 ppg. The well only counts as dead, and opening up only zeroes the pit
+totals, once the kick fluid is under that line too. (The balance bot found a
+Coldspring well that crept in while casing was run, was shut in, called dead
+and opened again over and over.)
+
 **Running a kill.** The driller does it with the faders: pumps at the kill
 rate, choke holding the drillpipe gauge on the schedule. The mud says which
 method it is when the pumps come on:

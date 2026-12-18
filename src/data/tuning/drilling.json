@@ -34,6 +34,8 @@
     "settledPsiPerMin": 3,
     "settledSeconds": 30,
     "deadWithinPsi": 5,
+    "kickInHoleBbl": 0.5,
+    "kickInHoleAbout": "Kick fluid in the hole under kickInHoleBbl counts as none: the well is dead when both gauges read under deadWithinPsi and the kick is under it, and only then does opening up zero the pit totals. A shut-in that reads under deadWithinPsi with kickInHoleBbl or more in the hole still gets a kill sheet: a zone barely over the mud flows slowly when open but shows almost no pressure shut in, so the crew circulates the influx out on mud mixed up to the next step (balance bot, 18 Dec 2026: before this, a well creeping in while casing was run was shut in, called dead and opened again, over and over).",
     "maxSettleMinutes": 8,
     "gasInHoleBbl": 0.1,
     "migrationAllowance": 1

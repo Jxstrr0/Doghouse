@@ -291,3 +291,25 @@ describe('kick pacing and slow rates', () => {
     expect(s.radio.calls.some((c) => c.key === 'radio.scr')).toBe(true);
   });
 });
+
+describe('a zone barely over the mud', () => {
+  it('gets a kill sheet for the kick fluid in the hole, though the gauges read almost nothing', () => {
+    const s = createTour('practice', 'balanced');
+    placeAt(s, 4650, 10.9);
+    // Mud a hair under the sand's true pore pressure: a slow, steady flow.
+    const pore = trueLayerAt(s.truth.layers, 4640).porePpg;
+    const mudPpg = pore - 0.004;
+    placeAt(s, 4650, mudPpg);
+    s.mode = 'td';
+    const still: Inputs = { ...GOOD, wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: mudPpg };
+    for (let i = 0; i < 6 * 3600 && s.live.kickInHoleBbl < 1; i++) step(s, still, 1);
+    expect(s.live.kickInHoleBbl).toBeGreaterThanOrEqual(1);
+    s.mode = 'drilling';
+    act(s, 'shutIn');
+    for (let i = 0; i < 900 && !s.killSheet; i++) step(s, still, 1);
+    expect(s.live.sidppPsi + s.live.casingPsi).toBeLessThanOrEqual(5); // drilling.json shutIn.deadWithinPsi: "dead" by the gauges alone
+    // The toolpush still puts up a sheet, on mud mixed up to the next step, to circulate it out.
+    expect(s.killSheet).not.toBeNull();
+    expect(s.killSheet!.mixPpg).toBeGreaterThan(mudPpg);
+  });
+});

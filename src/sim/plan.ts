@@ -284,9 +284,15 @@ export function parCost(par: Par): number {
   return par.rigDollars + par.bitDollars + par.mudDollars + par.casingDollars;
 }
 
+/** The region's scale on the contract markups and the daywork bonus (regions.json markupScale; 1 if not set). */
+export function markupScale(well: WellSpec): number {
+  return REGIONS[well.region]?.markupScale ?? 1;
+}
+
 /** The plan priced: par, what Sundog is paid and the budget. */
 export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   const c = economy.contracts;
+  const m = markupScale(well);
   const tidy: PlanChoices = { ...choices, casingPoints: tidyCasingPoints(well, choices.casingPoints) };
   const par = parFor(well, tidy);
   const cost = parCost(par);
@@ -295,15 +301,15 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   let budget: number;
   switch (tidy.contract) {
     case 'daywork':
-      rate = rigHourDollars(RIGS[well.rig]) * (1 + c.dayworkMarkup);
+      rate = rigHourDollars(RIGS[well.rig]) * (1 + c.dayworkMarkup * m);
       budget = cost * (1 + (well.budgetSlack ?? c.dayworkBudgetSlack));
       break;
     case 'footage':
-      budget = cost * (1 + c.footageMarkup);
+      budget = cost * (1 + c.footageMarkup * m);
       rate = budget / footageFt;
       break;
     case 'turnkey':
-      rate = cost * (1 + c.turnkeyMarkup);
+      rate = cost * (1 + c.turnkeyMarkup * m);
       budget = rate;
       break;
   }
@@ -319,7 +325,7 @@ export function parProfit(well: WellSpec, plan: TourPlan): number {
   if (plan.contract === 'daywork') {
     const fee = plan.parHours * plan.rate;
     const rig = plan.parHours * rigHourDollars(RIGS[well.rig]);
-    return fee - rig + fee * economy.contracts.bonusShare;
+    return fee - rig + fee * economy.contracts.bonusShare * markupScale(well);
   }
   return plan.budget - plan.parCost;
 }

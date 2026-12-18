@@ -1463,6 +1463,50 @@
       "changes": "generation ouwNcDObc2YsiJJSViok; re-encoded to mono 24 kHz 48 kbps for the radio",
       "fetched": "2026-12-18",
       "used_in": "crew radio: radio.overload"
+    },
+    {
+      "id": "voice-123",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0067.mp3",
+      "title": "DOG-PUSH-0067, the toolpush Gord Brandvold: “Morning. This one's sour. Masks are checked and the sensor's on at the shakers. If the lamp comes on, treat the mud early.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation JYrKRJOqBEdZdMK67gKy; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sBriefing"
+    },
+    {
+      "id": "voice-124",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0068.mp3",
+      "title": "DOG-PUSH-0068, the toolpush Gord Brandvold: “Morning, driller. Sour zone on this well. When the H2S lamp goes amber, get scavenger in the mud before it climbs.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation 4BkIpp3VV0Jm3KMCSVzG; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sBriefing"
+    },
+    {
+      "id": "voice-125",
+      "file": "packs/voice-coldspring/dog_floorhand_dog-floor-0016.mp3",
+      "title": "DOG-FLOOR-0016, the floorhand Mitch Kowalczyk: “We're on air. Go ahead.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Cole; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation d3Xx0IYc0o1lWkBBeMXd; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sOnAir"
+    },
+    {
+      "id": "voice-126",
+      "file": "packs/voice-coldspring/dog_floorhand_dog-floor-0017.mp3",
+      "title": "DOG-FLOOR-0017, the floorhand Mitch Kowalczyk: “Floor's on air. Masks on, all of us.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Cole; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation JSNHfpnhkrzASOymZ9j5; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sOnAir"
     }
   ]
 }

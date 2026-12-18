@@ -94,6 +94,29 @@ goes by TVD. Rules: `docs/rules/FIREWEED.md`.
 TD in the table is the template's own; each seed scales depths by up to 3%
 and draws its own lateral, so TD moves with it.
 
+## The Ossara Dunes templates
+
+Deep vertical wells on the heavy desert rig for Ossara National Oil. Each
+has normal pressure down to a weak limestone over the salt, a salt 2,000 to
+4,000 ft thick, an anhydrite under it where the intermediate casing goes
+(`casingAboveLayer` points at the layer below the anhydrite, so the shoe
+lands just under the salt's base), then a ramp into 14 to 15 ppg shale and
+gas zones under it. Where the offsets flag a possible transition zone, the
+deep zones are forecast lighter (14.3 ppg) so the worst seed still kills.
+Some run hotter or cooler than the region (`tempGradientPer100Ft`). Rules:
+`docs/rules/OSSARA.md`.
+
+| Id | TD (ft) | Salt (ft) | Gradient (° per 100 ft) | Deepest pay | Needs rep | What it teaches |
+| --- | --- | --- | --- | --- | --- | --- |
+| ossara-01 | 15,600 | 5,000 to 7,000 | 1.1 | 15.2 ppg gas sand | 60 | the salt and the ramp under it, gently |
+| ossara-02 | 16,500 | 5,500 to 8,000 | 1.2 | 15.4 ppg gas limestone | 62 | two pays under a long pressured shale |
+| ossara-03 | 17,000 | 6,000 to 9,000 | 1.2 | 14.3 ppg sand, transition flagged | 64 | the pressure under the salt as a surprise |
+| ossara-04 | 17,500 | 4,500 to 8,500 | 1.15 | 15.4 ppg gas dolomite | 66 | the thick salt: washout, and why oil-based mud |
+| ossara-05 | 18,000 | 6,000 to 8,500 | 1.4 | 15.5 ppg gas limestone | 68 | heat: long trips and the MWD |
+| ossara-06 | 18,500 | 5,000 to 8,000 | 1.2 | 14.4 ppg sand, transition flagged | 70 | the narrow window |
+| ossara-07 | 18,900 | 6,500 to 9,500 | 1.25 | 15.5 ppg gas dolomite | 72 | deep and warm, two gas zones |
+| ossara-08 | 19,400 | 7,000 to 10,500 | 1.4 | 14.4 ppg sand, transition flagged | 75 | the deepest and hottest: the high-temperature MWD |
+
 ## The Relief driller's lesson wells
 
 Plan v2, Teaching and assists: after the guided first tour, three short

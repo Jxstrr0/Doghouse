@@ -1,0 +1,142 @@
+{
+  "about": "The thick salt: 4,000 ft of it from 4,500 ft, the longest stretch of open salt in the region, at 1.15\u00b0 per 100 ft. Water-based mud washes a lot of it out; oil-based mud pays for itself here.",
+  "id": "ossara-04",
+  "region": "ossara",
+  "operator": "ossara",
+  "rig": "heavy",
+  "bit": "pdc",
+  "tdFt": 17500,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    8
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 66
+  },
+  "tempGradientPer100Ft": 1.15,
+  "vary": {
+    "depthPct": 0.03,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.6,
+      "fracPpg": 12.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1800,
+      "porePpg": 8.8,
+      "fracPpg": 12.8,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1800,
+      "baseFt": 3400,
+      "porePpg": 9.0,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 3400,
+      "baseFt": 3800,
+      "porePpg": 9.3,
+      "fracPpg": 14.0,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 3800,
+      "baseFt": 4350,
+      "porePpg": 9.4,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 4350,
+      "baseFt": 4500,
+      "porePpg": 9.5,
+      "fracPpg": 16.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "salt",
+      "topFt": 4500,
+      "baseFt": 8500,
+      "porePpg": 9.5,
+      "fracPpg": 18.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 8500,
+      "baseFt": 8700,
+      "porePpg": 10.0,
+      "fracPpg": 17.9,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 8700,
+      "baseFt": 9500,
+      "porePpg": 12.2,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 9500,
+      "baseFt": 13700,
+      "porePpg": 14.7,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 13700,
+      "baseFt": 14000,
+      "porePpg": 15.4,
+      "fracPpg": 17.7,
+      "cPerm": 0.012,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 14000,
+      "baseFt": 18100,
+      "porePpg": 15.2,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    }
+  ]
+}

@@ -501,6 +501,7 @@ export const en = {
   'region.esker': 'Esker Plains',
   'region.coldspring': 'Coldspring Foothills',
   'region.fireweed': 'Fireweed Basin',
+  'region.ossara': 'Ossara Dunes',
 
   // The plan screen, before spud (src/ui/plan.ts)
   'plan.title': 'Well plan',

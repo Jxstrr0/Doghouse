@@ -1,0 +1,142 @@
+{
+  "about": "Ossara National Oil's first well for Sundog: a 2,000 ft salt from 5,000 ft, intermediate casing in the anhydrite under it, then a ramp into 14.8 ppg shale and a 15.2 ppg gas sand near TD. The gentlest Ossara well: cool (1.1\u00b0 per 100 ft) and the window under the salt about 2.5 ppg on the forecast.",
+  "id": "ossara-01",
+  "region": "ossara",
+  "operator": "ossara",
+  "rig": "heavy",
+  "bit": "pdc",
+  "tdFt": 15600,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    8
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 60
+  },
+  "tempGradientPer100Ft": 1.1,
+  "vary": {
+    "depthPct": 0.03,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.6,
+      "fracPpg": 12.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1800,
+      "porePpg": 8.8,
+      "fracPpg": 12.8,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1800,
+      "baseFt": 4100,
+      "porePpg": 9.0,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 4100,
+      "baseFt": 4500,
+      "porePpg": 9.3,
+      "fracPpg": 14.0,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4500,
+      "baseFt": 4850,
+      "porePpg": 9.4,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 4850,
+      "baseFt": 5000,
+      "porePpg": 9.5,
+      "fracPpg": 16.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "salt",
+      "topFt": 5000,
+      "baseFt": 7000,
+      "porePpg": 9.5,
+      "fracPpg": 18.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 7000,
+      "baseFt": 7200,
+      "porePpg": 10.0,
+      "fracPpg": 17.9,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 7200,
+      "baseFt": 7900,
+      "porePpg": 12.0,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 7900,
+      "baseFt": 12400,
+      "porePpg": 14.6,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 12400,
+      "baseFt": 12700,
+      "porePpg": 15.2,
+      "fracPpg": 17.7,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 12700,
+      "baseFt": 16200,
+      "porePpg": 15.0,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    }
+  ]
+}

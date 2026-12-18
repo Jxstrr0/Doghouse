@@ -45,6 +45,14 @@ import fireweed05 from '../data/templates/fireweed/fireweed-05.json';
 import fireweed06 from '../data/templates/fireweed/fireweed-06.json';
 import fireweed07 from '../data/templates/fireweed/fireweed-07.json';
 import fireweed08 from '../data/templates/fireweed/fireweed-08.json';
+import ossara01 from '../data/templates/ossara/ossara-01.json';
+import ossara02 from '../data/templates/ossara/ossara-02.json';
+import ossara03 from '../data/templates/ossara/ossara-03.json';
+import ossara04 from '../data/templates/ossara/ossara-04.json';
+import ossara05 from '../data/templates/ossara/ossara-05.json';
+import ossara06 from '../data/templates/ossara/ossara-06.json';
+import ossara07 from '../data/templates/ossara/ossara-07.json';
+import ossara08 from '../data/templates/ossara/ossara-08.json';
 import type { WellLayer, WellSpec } from './data';
 import { curveRadiusFt, plannedTdFt } from './path';
 import { Rng } from './rng';
@@ -101,6 +109,7 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
     coldspring08,
   ] as WellTemplate[],
   fireweed: [fireweed01, fireweed02, fireweed03, fireweed04, fireweed05, fireweed06, fireweed07, fireweed08] as WellTemplate[],
+  ossara: [ossara01, ossara02, ossara03, ossara04, ossara05, ossara06, ossara07, ossara08] as WellTemplate[],
 };
 
 /** One template by id. */

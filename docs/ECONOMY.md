@@ -55,6 +55,14 @@ Daywork is the safe one and earns least; turnkey earns most and pays nothing
 for a lost well; footage sits between. Footage and turnkey pay for speed and
 punish trouble. Every contract makes money on a par well (a test checks it).
 
+A region can thin the margin: `markupScale` in `src/data/regions.json`
+multiplies all three markups and the daywork bonus. Coldspring Foothills
+uses 0.5. Its deep wells on the triple run up four or five times Esker's rig
+time, so at full markup a careful Coldspring well paid about six Esker wells.
+At half markup it pays about three, and the triple pays for itself in about
+seven wells, as the rules page asks (docs/rules/COLDSPRING.md section 8,
+`docs/BALANCE-COLDSPRING.md`).
+
 The guided first well's budget is twice par (`budgetSlack`), so the COST lamp
 stays dark while a new driller learns.
 

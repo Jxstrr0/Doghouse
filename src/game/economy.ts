@@ -8,7 +8,7 @@
 
 import economy from '../data/tuning/economy.json';
 import { kickGrade } from '../sim/kill';
-import type { ContractType } from '../sim/plan';
+import { markupScale, type ContractType } from '../sim/plan';
 import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
 
 /** Why reputation moved, for the report to name each line. */
@@ -71,13 +71,17 @@ export function settle(tour: TourState): Settlement {
       // section 4).
       {
         const budgetHours = plan.parHours * (1 + c.dayworkBudgetSlack);
-        const costRate = plan.rate / (1 + c.dayworkMarkup);
-        const overtimeRate = costRate * (1 + c.dayworkOvertimeMarkup);
+        // plan.rate is the rig cost with the (region-scaled) markup: take it back off.
+        const m = markupScale(well);
+        const costRate = plan.rate / (1 + c.dayworkMarkup * m);
+        const overtimeRate = costRate * (1 + c.dayworkOvertimeMarkup * m);
         const worked = hours - weatherHours;
         const workFee = Math.min(worked, budgetHours) * plan.rate + Math.max(0, worked - budgetHours) * overtimeRate;
         const weatherCost = weatherHours * costRate;
         fee = workFee + weatherCost * economy.weather.standbyShare;
-        if (outcome === 'handedOver' && wellCost - weatherCost <= plan.budget && !incidentsOf(tour, 'lostTime')) bonus = workFee * c.bonusShare;
+        if (outcome === 'handedOver' && wellCost - weatherCost <= plan.budget && !incidentsOf(tour, 'lostTime')) {
+          bonus = workFee * c.bonusShare * m;
+        }
       }
       break;
     case 'footage':

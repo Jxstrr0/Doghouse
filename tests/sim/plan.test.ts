@@ -3,12 +3,13 @@
 
 import { describe, expect, it } from 'vitest';
 import economy from '../../src/data/tuning/economy.json';
-import { RIGS, WELLS, type WellSpec } from '../../src/sim/data';
+import { REGIONS, RIGS, WELLS, type WellSpec } from '../../src/sim/data';
 import {
   casingRange,
   defaultChoices,
   kickToleranceBbl,
   makePlan,
+  markupScale,
   offeredContracts,
   parCost,
   parFor,
@@ -95,6 +96,23 @@ describe('contracts and budgets', () => {
 
   it('makes every contract pay on a par well', () => {
     for (const c of ['daywork', 'footage', 'turnkey'] as const) expect(parProfit(practice, plan(c))).toBeGreaterThan(0);
+  });
+
+  it('scales every markup by the region’s markupScale (Coldspring pays a thinner margin)', () => {
+    const scale = REGIONS.coldspring?.markupScale ?? 1;
+    expect(scale).toBeLessThan(1);
+    expect(markupScale(practice)).toBe(1);
+    const thin = { ...practice, region: 'coldspring' } as WellSpec;
+    const c = economy.contracts;
+    const day = makePlan(thin, { ...defaultChoices(thin), contract: 'daywork' });
+    expect(day.rate).toBeCloseTo(rigHourDollars(RIGS[thin.rig]) * (1 + c.dayworkMarkup * scale));
+    const turn = makePlan(thin, { ...defaultChoices(thin), contract: 'turnkey' });
+    expect(turn.rate).toBeCloseTo(turn.parCost * (1 + c.turnkeyMarkup * scale));
+    const foot = makePlan(thin, { ...defaultChoices(thin), contract: 'footage' });
+    expect(foot.budget / foot.parCost - 1).toBeCloseTo(c.footageMarkup * scale, 3);
+    // The daywork bonus is scaled too.
+    const fee = day.parHours * day.rate;
+    expect(parProfit(thin, day)).toBeCloseTo(fee - day.parHours * rigHourDollars(RIGS[thin.rig]) + fee * c.bonusShare * scale, -1);
   });
 
   it('pays more for more risk: daywork least, turnkey most', () => {

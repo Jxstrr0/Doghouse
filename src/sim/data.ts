@@ -98,6 +98,13 @@ export interface RegionSpec {
   tempGradientPer100Ft: number;
   /** How far each layer's true pressures may sit from the forecast, ± ppg (plan v2). */
   offsetPpg: number;
+  /**
+   * Scales the contract markups and the daywork bonus (economy.json) for this
+   * region's wells; left out, 1. Deep wells on a big rig run up a lot of rig
+   * time, so Coldspring's operators pay a thinner margin on it (balance bot,
+   * docs/rules/COLDSPRING.md section 8: a well pays two to four Esker wells).
+   */
+  markupScale?: number;
   /** Hold every casing section to the worst-seed check in src/sim/wellcheck.ts (Coldspring). */
   sectionCheck?: boolean;
   /** Chance that a well flagged with a possible transition zone really has one. */

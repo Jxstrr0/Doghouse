@@ -106,6 +106,19 @@ import {
 } from './kill';
 import { defaultChoices, makePlan, rigHourDollars, type TourPlan } from './plan';
 import { createRadio, say, type RadioLog } from './radio';
+import {
+  blockKlb,
+  brakeStep,
+  connectionMotion,
+  freeWeightKlb,
+  hookLoadKlb,
+  overloaded,
+  overloadWearPct,
+  pickedUp,
+  stretchKlbPerFt,
+  type StringMotion,
+  type StringState,
+} from './hookload';
 import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
 import { drawTruth, trueLayerAt, withShoe, type TrueLayer, type Truth } from './truth';
 import {
@@ -131,7 +144,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 9; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows
+export const TOUR_STATE_VERSION = 10; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load
 
 /** What the rig is doing. */
 export type Mode =
@@ -158,6 +171,12 @@ export interface Inputs {
   mudTargetPpg: number;
   /** Choke opening, 0 (closed) to 1 (open). Only matters when shut in. */
   chokeOpen: number;
+  /**
+   * The brake handle, 0 (set) to 1 (fully off), when the brake is in charge
+   * of weight on bit (the landscape cab). Left out, wobKlb sets the weight
+   * straight, as the portrait fader does (src/sim/hookload.ts).
+   */
+  brakeRelease?: number;
 }
 
 /** The deepest casing shoe. */
@@ -248,6 +267,12 @@ export interface Live {
   windowFracPpg: number | null;
   /** Pump strokes a minute. */
   spm: number;
+  /** The weight indicator: everything hanging from the block, klb (src/sim/hookload.ts). */
+  hookLoadKlb: number;
+  /** The block plus the string's weight in mud, klb: what the indicator reads off bottom and turning. */
+  offBottomKlb: number;
+  /** Height of the bit above the bottom of the hole, ft. */
+  bitOffBottomFt: number;
   /** The drillpipe pressure the kill schedule wants now, psi (null when no kill is on). */
   killTargetPsi: number | null;
   /** Strokes pumped in this kill circulation. */
@@ -302,6 +327,8 @@ export interface TourState {
   truth: Truth;
   /** The deepest casing shoe. */
   shoe: Shoe;
+  /** Where the bit sits and the weight on it (the brake's state; the fader sets it straight). */
+  string: StringState;
   /** The next planned casing point (index into the well file's list), and whether its job is paid for. */
   casing: { next: number; paid: boolean };
 
@@ -447,6 +474,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     hole: { cuttingsPct: well.tutorial?.startCuttingsPct ?? 0, swellPct: 0 },
     truth,
     shoe,
+    string: { offBottomFt: 0, wobKlb: 0 },
     casing: { next: 0, paid: false },
     column: createColumn(geometry(rig, well.startDepthFt), well.startMudPpg),
     surfacePsi: 0,
@@ -608,22 +636,31 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const weakBase = state.shoe.ft + wellTuning.losses.weakZoneFt;
   if (!state.shoe.broken && hole.layers.some((r) => r.lossBblPerMin > 0 && r.lossDepthFt <= weakBase)) breakShoe(state, stringPpgOf(col));
 
-  // 8. Drilling.
+  // 8. Drilling. Past the rig's top weight on bit the bit founders: more
+  // weight drills no faster (and wears it, in drillAhead).
   const rock = layerAt(well, depth).rock;
+  const founder = rig.wobKlb[1];
+  const cutting = state.mode === 'drilling' && gpm >= drill.rop.minGpmToDrill;
+  // The bit feels the true pore pressure: drilling breaks come from the truth.
+  const overPsi = bhp - trueLayerAt(state.truth.layers, depth).porePpg * wellTuning.psiPerFtPerPpg * depth;
+  const ropAt = (w: number): number =>
+    cutting
+      ? ropFtPerHr({
+          rock,
+          bit: state.bit.type,
+          wobKlb: Math.min(w, founder),
+          rpm,
+          bitLifePct: state.bit.lifePct,
+          overbalancePsi: overPsi,
+          holePct: holePct(state),
+        })
+      : 0;
+  const freeKlb = freeWeightKlb(depth, averagePpg(col.annulus), well.rig, rig);
+  wob = moveString(state, inputs, wob, { rig, depth, dt, freeKlb, founder, ropAt });
   let rop = 0;
-  if (state.mode === 'drilling' && gpm >= drill.rop.minGpmToDrill) {
-    // The bit feels the true pore pressure: drilling breaks come from the truth.
-    const overPsi = bhp - trueLayerAt(state.truth.layers, depth).porePpg * wellTuning.psiPerFtPerPpg * depth;
-    rop = ropFtPerHr({
-      rock,
-      bit: state.bit.type,
-      wobKlb: wob,
-      rpm,
-      bitLifePct: state.bit.lifePct,
-      overbalancePsi: overPsi,
-      holePct: holePct(state),
-    });
-    if (rop > 0) drillAhead(state, well, rop, { wob, rpm, gpm }, dt);
+  if (cutting) {
+    rop = ropAt(wob);
+    if (rop > 0) drillAhead(state, well, rop, { wob, rpm, gpm, founder }, dt);
   }
   updateRopAverage(state, rop, dt);
   if (state.mode === 'drilling') arrivals(state, well);
@@ -708,6 +745,9 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     shoeFt: state.shoe.ft,
     ...forecastWindow(well, state.shoe, depth),
     spm: strokesFor(gpm / 42),
+    hookLoadKlb: hookLoadKlb({ blockKlb: blockKlb(well.rig), freeKlb: stringHangingKlb(state, freeKlb), wobKlb: wob, dragPct: dragPct(state), motion: stringMotion(state, rpm, inputs) }),
+    offBottomKlb: blockKlb(well.rig) + freeKlb,
+    bitOffBottomFt: state.string.offBottomFt,
     killTargetPsi: state.kill && state.killSheet ? scheduleTargetPsi(state.killSheet, state.kill) : null,
     killStrokes: state.kill?.strokes ?? 0,
   };
@@ -868,6 +908,79 @@ export function dragPct(state: TourState): number {
   return h.baseDragPct + h.cuttingsDragPctPer100Ft * state.hole.cuttingsPct + h.dragPerSwellPct * state.hole.swellPct;
 }
 
+/**
+ * Weight on bit for this step. With the brake in charge (inputs.brakeRelease
+ * set) the block comes down at the handle's feed and the weight follows the
+ * string's stretch (hookload.ts); otherwise the fader sets it straight. Off
+ * drilling, or stopped, the crew has picked the bit up off bottom.
+ */
+function moveString(
+  state: TourState,
+  inputs: Inputs,
+  faderWob: number,
+  p: { rig: RigSpec; depth: number; dt: number; freeKlb: number; founder: number; ropAt: (w: number) => number },
+): number {
+  if (state.mode !== 'drilling' || stoppedWork(state)) {
+    state.string = pickedUp();
+    return 0;
+  }
+  if (inputs.brakeRelease === undefined) {
+    // The fader: weight on means on bottom; no weight leaves the bit where it was.
+    state.string = { offBottomFt: faderWob > 0 ? 0 : state.string.offBottomFt, wobKlb: faderWob };
+    return faderWob;
+  }
+  state.string = brakeStep(state.string, {
+    release: inputs.brakeRelease,
+    dt: p.dt,
+    stiffKlbPerFt: stretchKlbPerFt(p.depth, p.rig),
+    freeKlb: p.freeKlb,
+    ropFtPerSec: (w) => p.ropAt(w) / 3600,
+    founderKlb: p.founder,
+  });
+  return state.string.wobKlb;
+}
+
+/**
+ * The string weight hanging from the hook, klb in mud. On a trip it shortens
+ * on the way out and grows on the way back in; while casing is run and
+ * cemented the bit is out of the hole.
+ */
+function stringHangingKlb(state: TourState, freeKlb: number): number {
+  if (state.mode === 'casing' || state.mode === 'done') return 0;
+  if (state.mode !== 'trip') return freeKlb;
+  const done = tripDone(state);
+  return freeKlb * (done < 0.5 ? 1 - 2 * done : 2 * done - 1);
+}
+
+/** How far through the trip the crew is, 0 to 1. */
+function tripDone(state: TourState): number {
+  const total = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * 3600;
+  return total > 0 ? clamp(1 - state.modeSecondsLeft / total, 0, 1) : 1;
+}
+
+/** What the string is doing, for the weight indicator. */
+function stringMotion(state: TourState, rpm: number, inputs: Inputs): StringMotion {
+  switch (state.mode) {
+    case 'connection': {
+      const total = rigOf(state).connectionMinutes * 60;
+      return connectionMotion(total > 0 ? 1 - state.modeSecondsLeft / total : 1);
+    }
+    case 'trip':
+      return tripDone(state) < 0.5 ? 'pickUp' : 'slackOff';
+    case 'casing':
+    case 'done':
+    case 'lost':
+      return 'slips';
+    case 'drilling':
+      if (rpm > 0) return 'rotating';
+      // Sliding down without turning: the brake letting the block down.
+      if (inputs.brakeRelease !== undefined && inputs.brakeRelease > 0) return 'slackOff';
+      return 'still';
+    default:
+      return 'still';
+  }
+}
+
 export function getWell(id: string): WellSpec {
   const well = wellById(id);
   if (!well) throw new Error(`Unknown well ${id}`);
@@ -959,7 +1072,7 @@ function drillAhead(
   state: TourState,
   well: WellSpec,
   rop: number,
-  c: { wob: number; rpm: number; gpm: number },
+  c: { wob: number; rpm: number; gpm: number; founder: number },
   dt: number,
 ): void {
   let stop = Math.min(state.nextConnectionFt, well.tdFt, nextCasingFt(state, well));
@@ -973,7 +1086,9 @@ function drillAhead(
   state.bit.ftDrilled += ft;
   state.bit.lifePct = Math.max(
     0,
-    state.bit.lifePct - bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft, bounceScale: bounceFactor(state.kit) }),
+    state.bit.lifePct -
+      bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft, bounceScale: bounceFactor(state.kit) }) -
+      overloadWearPct(c.wob, c.founder, ft),
   );
   // Drilled solids creep the mud weight up (less with better shakers).
   state.mud.ppg += (mudDriftPpgPer1000Ft(state.kit, drill.mud.driftPpgPer1000Ft) * ft) / 1000;
@@ -1190,6 +1305,8 @@ function crewCalls(state: TourState): void {
   if (gas >= at.gasUnits) say(state.radio, t, 'mudLogger', 'radio.gas', 'warn', { units: Math.round(gas) });
   if (state.bit.lifePct <= at.bitPct && state.mode === 'drilling') say(state.radio, t, 'derrickhand', 'radio.bitWorn', 'warn', { pct: Math.round(state.bit.lifePct) });
   if (live.bitBouncing) say(state.radio, t, 'floorhand', 'radio.bitBounce', 'warn');
+  const topWob = rigOf(state).wobKlb[1];
+  if (state.mode === 'drilling' && overloaded(live.wobKlb, topWob)) say(state.radio, t, 'floorhand', 'radio.overload', 'warn', { klb: Math.round(live.wobKlb), maxKlb: topWob });
   // The toolpush only knows the forecast (and the shoe test), so the warning comes from that.
   const toldFracMargin = live.windowFracPpg === null ? NO_MARGIN : live.windowFracPpg - live.ecdPpg;
   if (live.gpm > 0 && toldFracMargin < a.fracMarginPpg && toldFracMargin > 0) say(state.radio, t, 'toolpush', 'radio.nearFrac', 'warn', { ppg: round2(live.ecdPpg) });
@@ -1593,6 +1710,9 @@ function emptyLive(well: WellSpec, shoe: Shoe): Live {
     spm: 0,
     killTargetPsi: null,
     killStrokes: 0,
+    hookLoadKlb: 0,
+    offBottomKlb: 0,
+    bitOffBottomFt: 0,
   };
 }
 

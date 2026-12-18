@@ -30,6 +30,8 @@ const NOT_VOICED = [
   'radio.freshCrew',
   'radio.crewChange',
   'radio.washout',
+  // Milestone 9's brake call: waits for the next voice batch.
+  'radio.overload',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */

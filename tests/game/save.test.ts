@@ -21,6 +21,9 @@
 //   v9.json        the first save with the crew and the cold: a career well
 //                  on esker-08 in December, an hour in, then twenty minutes
 //                  with the pumps off (ice in the lines) and a near miss
+//   v10.json       the first save with the string under the brake: the
+//                  practice well 25 minutes in, drilled on the brake handle,
+//                  on bottom with 15 klb on the bit
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -214,6 +217,28 @@ describe('the depth log (version 7)', () => {
     // Pumping melts the ice.
     for (let i = 0; i < 600; i++) step(session.tour, { ...GOOD, wobKlb: 0, rpm: 0, mudTargetPpg: save.tour.mud.targetPpg }, 1);
     expect(session.tour.freeze.ice).toBe(0);
+  });
+
+  it('brings v9.json up with the bit where the fader left it', () => {
+    const raw = JSON.parse(fixture('v9.json'));
+    const save = migrate(raw);
+    const wob = raw.tour.live.wobKlb as number;
+    if (raw.tour.mode === 'drilling' && wob > 0) expect(save.tour.string).toEqual({ offBottomFt: 0, wobKlb: wob });
+    else expect(save.tour.string.wobKlb).toBe(raw.tour.mode === 'drilling' ? wob : 0);
+    expect(save.tour.live.hookLoadKlb).toBe(0);
+  });
+
+  it('loads v10.json on bottom under the brake, and the brake drives it on', () => {
+    const save = migrate(JSON.parse(fixture('v10.json')));
+    expect(save.tour.string.offBottomFt).toBe(0);
+    expect(save.tour.string.wobKlb).toBeGreaterThan(10);
+    const session = sessionFromSave(save, settings());
+    const depth = session.tour.holeDepthFt;
+    const wob = session.tour.string.wobKlb;
+    // Set the brake: the bit drills the weight off and the hole still deepens a little.
+    for (let i = 0; i < 30; i++) step(session.tour, { ...GOOD, mudTargetPpg: save.tour.mud.targetPpg, brakeRelease: 0 }, 1);
+    expect(session.tour.live.wobKlb).toBeLessThan(wob / 2);
+    expect(session.tour.holeDepthFt).toBeGreaterThan(depth);
   });
 
   it('refuses a save with unknown kit or a bent career', () => {

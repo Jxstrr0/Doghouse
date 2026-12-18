@@ -25,6 +25,7 @@ import { KIT } from '../../sim/kit';
 import { drawWeather, newCrew, newFreeze } from '../../sim/crew';
 import { REGIONS } from '../../sim/data';
 import { Rng } from '../../sim/rng';
+import { pickedUp } from '../../sim/hookload';
 
 const KIT_IDS: readonly string[] = KIT;
 
@@ -181,6 +182,30 @@ export const MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    // 0.9.0.0 (milestone 9): the string under the brake and the weight
+    // indicator. The bit sits where the fader left it: on bottom with the
+    // fader's weight while drilling, picked up off bottom otherwise. The
+    // weight indicator reads again on the next step.
+    from: 9,
+    to: 10,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.live)) throw new SaveFormatError('v9 tour');
+      const wob = isNumber(tour.live.wobKlb) ? tour.live.wobKlb : 0;
+      const drilling = tour.mode === 'drilling';
+      const string = drilling ? { offBottomFt: wob > 0 ? 0 : pickedUp().offBottomFt, wobKlb: wob } : pickedUp();
+      return {
+        ...raw,
+        tour: {
+          ...tour,
+          version: 10,
+          string,
+          live: { ...tour.live, hookLoadKlb: 0, offBottomKlb: 0, bitOffBottomFt: string.offBottomFt },
+        },
+      };
+    },
+  },
 ];
 
 /**
@@ -233,7 +258,7 @@ function check(raw: Raw): SaveData {
   for (const key of ['seconds', 'holeDepthFt'] as const) {
     if (!isNumber(tour[key]) || (tour[key] as number) < 0) throw new SaveFormatError(`tour ${key}`);
   }
-  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan', 'assists', 'gas', 'flowCheck', 'crew', 'freeze', 'weather', 'water'] as const) {
+  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan', 'assists', 'gas', 'flowCheck', 'crew', 'freeze', 'weather', 'water', 'string'] as const) {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
   }
   if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');

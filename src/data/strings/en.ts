@@ -208,6 +208,7 @@ export const en = {
   'radio.gas': 'Gas is up, {units} units at the shakers.',
   'radio.bitWorn': 'Bit\u2019s about done, {pct} left by the feel of it.',
   'radio.bitBounce': 'She\u2019s bouncing on that dolomite. More weight, less rpm.',
+  'radio.overload': 'Easy on the brake! {klb} on a bit good for {maxKlb}. More weight won\u2019t drill faster, it just chews the bit.',
   'radio.nearFrac': 'ECD\u2019s {ppg}. That\u2019s close to what the shoe will take.',
   'radio.losses': 'Losing returns! Ease off the pumps or cut the weight.',
   'radio.sticking': 'Pipe\u2019s been sitting with a lot of overbalance. Keep it turning.',

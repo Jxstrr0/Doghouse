@@ -273,6 +273,8 @@ export const en = {
   'radio.h2sGo': 'Scavenger\u2019s holding it. Go ahead and drill.',
   'radio.h2sTreat': 'Mixing scavenger into the pits. About {minutes} minutes.',
   'radio.h2sTreated': 'Scavenger\u2019s in the mud.',
+  'radio.h2sOnAir': 'Crew\u2019s on air. Go ahead.',
+  'radio.h2sBriefing': 'Morning. This one\u2019s sour, around {depthFt}. Masks are checked and the sensor\u2019s on. If the H2S lamp comes on, treat the mud early.',
   'radio.h2sExposure': 'A hand at the shakers breathed H2S before they got their air on. The medic\u2019s checking them over; they\u2019re off the floor for the tour.',
   'radio.waterCut': 'Water\u2019s coming back in the returns. Mud weight\u2019s dropping in the pits.',
   'radio.washout': 'That water\u2019s washing out the cement at the shoe. It\u2019ll hold less now.',

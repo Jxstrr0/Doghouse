@@ -1,6 +1,8 @@
-# Where Doghouse stands
+# Where Flare Stack stands
 
-Updated 18 Dec 2026. The plan of record is "Doghouse build plan v2.1" (v2
+Updated 18 Dec 2026. The game was called Doghouse until 18 Dec 2026 (Kelbo
+renamed it for a Steam name clash; entries below keep the names of their day).
+The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
 milestones in four phases, depth first, so Esker Plains reaches release
 quality before a second region is built. Each milestone ends with a release
@@ -20,7 +22,8 @@ Kelbo can test on his phone.
 - [x] Line the sim up with plan v2: standpipe pressure formula (2,705 psi
       test), clock speeds per rig state, the eleven-lamp table, pipe and
       annulus volumes, and the kill sheet and MAASP maths as tested formulas
-- [x] GitHub Pages deploy and a phone test link: https://doghouse.longlight.games/
+- [x] GitHub Pages deploy and a phone test link: https://flarestack.longlight.games/ (was
+      doghouse.longlight.games, which now forwards here)
       (every merge into `main` redeploys it)
 - [x] Early studio wire-up: DNS line, Pages domain, release workflow,
       catalogue entry (the rest of the wire-up waits for milestone 7)

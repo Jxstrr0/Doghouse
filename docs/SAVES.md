@@ -1,6 +1,6 @@
 # Saves
 
-How Doghouse keeps a tour. Milestone 3 builds this up in steps: the save code
+How Flare Stack keeps a tour. Milestone 3 builds this up in steps: the save code
 first, then three slots with autosave, then save safety.
 
 ## The save code (`FLR1:`, and `DOG1:` from before the rename)

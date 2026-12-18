@@ -26,14 +26,16 @@
     "kit": 0.5
   },
   "tasks": {
-    "about": "Each crew task: what can happen (drawn from the incident stream) and the kit it touches. casingJointFt is one joint of casing. sourGas never rolls: an H2S exposure comes from the reading (src/sim/h2s.ts).",
+    "about": "Each crew task: what can happen (drawn from the incident stream) and the kit it touches. casingJointFt is one joint of casing. sourGas never rolls: an H2S exposure comes from the reading (src/sim/h2s.ts). craneLift (offshore, docs/rules/GREYBANKS.md section 4) is a load swung aboard from the supply boat: every casing job and every craneLiftBbl of new mud; its chance goes up with the sea (× 1 + Hs / sea.json craneSeaFt).",
     "connection": { "what": ["pinchedHand", "slipOnFloor"], "kit": "ironRoughneck" },
     "tripStand": { "what": ["struckByPipe", "slipOnFloor"], "kit": "ironRoughneck" },
     "casingJoint": { "what": ["backStrain", "slipOnFloor"], "kit": null },
     "mixMud": { "what": ["chemicalSplash", "backStrain"], "kit": null },
     "steamLines": { "what": ["slipOnFloor"], "kit": "heatedFloor" },
     "sourGas": { "what": ["gasExposure"], "kit": null },
+    "craneLift": { "what": ["struckByLoad", "pinchedHand"], "kit": null },
     "casingJointFt": 40,
+    "craneLiftBbl": 300,
     "mixAbovePpg": 0.1
   },
   "crewChangeHours": [6, 18],

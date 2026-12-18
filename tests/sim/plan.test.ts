@@ -183,3 +183,21 @@ describe('kick tolerance', () => {
     expect(deep!.mudPpg).toBeCloseTo(11.3 + economy.par.mudOverbalancePpg, 5);
   });
 });
+
+describe('the weather in an offshore price', () => {
+  it('raises a jackup footage price by the month\u2019s expected weather, more in winter, and not daywork or a land well', async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    const { weatherShare } = await import('../../src/sim/plan');
+    const base = generateWell(templateById('greybanks-01')!, 'price');
+    const winter = { ...base, start: { ...base.start, month: 12 } };
+    const summer = { ...base, start: { ...base.start, month: 7 } };
+    expect(weatherShare(winter)).toBeGreaterThan(weatherShare(summer));
+    expect(weatherShare(summer)).toBeGreaterThanOrEqual(0);
+    expect(weatherShare(winter)).toBeLessThan(0.2);
+    const footage = (w: typeof base) => makePlan(w, { ...defaultChoices(w), contract: 'footage' });
+    const cost = makePlan(winter, { ...defaultChoices(winter), contract: 'footage' }).parCost;
+    const m = economy.contracts.footageMarkup;
+    expect(footage(winter).budget).toBeCloseTo(cost * (1 + weatherShare(winter)) * (1 + m * markupScale(winter)), 0);
+    expect(weatherShare(WELLS.practice!)).toBe(0);
+  });
+});

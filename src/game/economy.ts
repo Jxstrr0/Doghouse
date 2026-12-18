@@ -50,6 +50,7 @@ export function settle(tour: TourState): Settlement {
   const c = economy.contracts;
   const outcome = tour.lost ? 'lost' : tour.mode === 'done' ? 'handedOver' : 'drilling';
   const hours = tour.seconds / 3600;
+  const weatherHours = (tour.sea?.waitSeconds ?? 0) / 3600;
   // A blowout's fire damages the rig: Sundog pays the repairs on any contract.
   const repairs = outcome === 'lost' ? rigOf(tour).price * economy.blowout.repairShare : 0;
   const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: 0 };
@@ -65,14 +66,23 @@ export function settle(tour: TourState): Settlement {
       // Sundog's own rig cost past it, so slow trouble never pays better than
       // a clean well. The bonus needs the well at TD inside the operator's
       // budget with no lost-time incident.
+      // Offshore, hours waiting on weather are paid at the rig's cost with no
+      // markup, and don't count against the budget (docs/rules/GREYBANKS.md,
+      // section 4).
       {
         const budgetHours = plan.parHours * (1 + c.dayworkBudgetSlack);
         // plan.rate is the rig cost with the (region-scaled) markup: take it back off.
         const m = markupScale(well);
-        const overtimeRate = (plan.rate / (1 + c.dayworkMarkup * m)) * (1 + c.dayworkOvertimeMarkup * m);
-        fee = Math.min(hours, budgetHours) * plan.rate + Math.max(0, hours - budgetHours) * overtimeRate;
+        const costRate = plan.rate / (1 + c.dayworkMarkup * m);
+        const overtimeRate = costRate * (1 + c.dayworkOvertimeMarkup * m);
+        const worked = hours - weatherHours;
+        const workFee = Math.min(worked, budgetHours) * plan.rate + Math.max(0, worked - budgetHours) * overtimeRate;
+        const weatherCost = weatherHours * costRate;
+        fee = workFee + weatherCost * economy.weather.standbyShare;
+        if (outcome === 'handedOver' && wellCost - weatherCost <= plan.budget && !incidentsOf(tour, 'lostTime')) {
+          bonus = workFee * c.bonusShare * m;
+        }
       }
-      if (outcome === 'handedOver' && wellCost <= plan.budget && !incidentsOf(tour, 'lostTime')) bonus = fee * c.bonusShare * markupScale(well);
       break;
     case 'footage':
       // Paid by the foot drilled; a lost hole isn't paid for.
@@ -111,7 +121,9 @@ function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlem
   const grades = tour.kicks.map((k) => kickGrade(k));
   if (outcome === 'handedOver') {
     if (!grades.includes('writeUp')) reasons.push({ id: 'cleanWell', change: r.cleanWell });
-    if (tour.seconds / 3600 <= tour.plan.parHours) reasons.push({ id: 'underPar', change: r.underPar });
+    // On daywork the weather's hours don't count against par (the operator's sea, not the crew's pace).
+    const weather = tour.plan.contract === 'daywork' ? (tour.sea?.waitSeconds ?? 0) : 0;
+    if ((tour.seconds - weather) / 3600 <= tour.plan.parHours) reasons.push({ id: 'underPar', change: r.underPar });
     // A horizontal well: how much of the lateral stayed in the target zone.
     const zone = inZonePct(tour);
     if (zone !== null && zone >= r.inZoneAtPct) reasons.push({ id: 'inZone', change: r.inZone });

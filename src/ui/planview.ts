@@ -8,8 +8,12 @@
 import { t, tDynamic } from '../data/strings';
 import economy from '../data/tuning/economy.json';
 import drilling from '../data/tuning/drilling.json';
-import type { BitType, WellSpec } from '../sim/data';
+import { REGIONS, RIGS, type BitType, type WellSpec } from '../sim/data';
 import { daysSinceLostTime, type Career } from '../game/career';
+import seaTuning from '../data/tuning/sea.json';
+import { casingLimitFt, expectedJackHours } from '../sim/sea';
+import { seaNowFt, seaOutlook } from '../sim/seatour';
+import type { TourState } from '../sim/tour';
 import {
   casingRange,
   defaultChoices,
@@ -232,4 +236,44 @@ export function safetyLine(career: Career | null): string | null {
   const lead =
     days === null ? t('plan.safety.noLostTime') : days === 1 ? t('plan.safety.oneDay') : t('plan.safety.days', { days: num(days) });
   return t('plan.safety.line', { lead, recordables: num(recordables), nearMisses: num(nearMisses) });
+}
+
+/**
+ * The sea on the plan screen for a well offshore (docs/rules/GREYBANKS.md,
+ * section 3): the water depth, the sea now and the three-day outlook's
+ * range, and the wave height casing and mud wait for. On the jackup, the
+ * wait to expect to jack up on this location in this month too (paid when
+ * the well is done, at most jackMaxHours). Null on land.
+ */
+export function seaLines(tour: TourState, well: WellSpec, units: Units): string[] | null {
+  const region = REGIONS[well.region];
+  if (!tour.sea || !region?.sea || well.waterDepthFt === undefined) return null;
+  const f = formatter(units);
+  const ahead = seaOutlook(tour, well, region) ?? [];
+  const low = Math.min(...ahead.map((b) => b.lowFt));
+  const high = Math.max(...ahead.map((b) => b.highFt));
+  const limit = casingLimitFt(well.rig);
+  const lines = [
+    t('plan.sea', {
+      water: f.full(f.depth, well.waterDepthFt),
+      now: f.full(f.depth, seaNowFt(tour, well, region)),
+      low: f.full(f.depth, low),
+      high: f.full(f.depth, high),
+    }),
+  ];
+  if (limit !== null) lines.push(t('plan.seaLimit', { limit: f.full(f.depth, limit) }));
+  if (well.rig === 'jackup') {
+    const jackHours = Math.round(expectedJackHours(region.sea, well.start.month));
+    const perDay = RIGS[well.rig].dayRate * seaTuning.moveShare;
+    lines.push(
+      jackHours > 0
+        ? t('plan.jack', {
+            hours: num(jackHours),
+            most: num(seaTuning.jackMaxHours),
+            dollars: f.money(Math.round((jackHours / 24) * perDay)),
+          })
+        : t('plan.jackCalm'),
+    );
+  }
+  return lines;
 }

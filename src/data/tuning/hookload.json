@@ -9,13 +9,15 @@
     "default": { "ft": 930, "odIn": 6.5, "idIn": 2.8125 },
     "single": { "ft": 780, "odIn": 6.25, "idIn": 2.25 },
     "double": { "ft": 930, "odIn": 6.5, "idIn": 2.8125 },
-    "triple": { "ft": 900, "odIn": 8, "idIn": 2.8125 }
+    "triple": { "ft": 900, "odIn": 8, "idIn": 2.8125 },
+    "jackup": { "ft": 900, "odIn": 8, "idIn": 2.8125 }
   },
   "blockKlb": {
     "default": 35,
     "single": 12,
     "double": 35,
-    "triple": 60
+    "triple": 60,
+    "jackup": 80
   },
   "brake": {
     "maxFeedFtPerMin": 60,

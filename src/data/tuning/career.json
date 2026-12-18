@@ -17,12 +17,12 @@
     "manager": ["daywork", "footage", "turnkey"]
   },
   "rigs": {
-    "about": "The rigs each rank may own (plan v2.1: the double from Driller, the triple pad rig from Senior driller).",
+    "about": "The rigs each rank may own (plan v2.1: the double from Driller, the triple pad rig from Senior driller; the jackup from Toolpush, which plan v2.1 says unlocks heavy and offshore rigs, docs/rules/GREYBANKS.md section 2).",
     "relief": ["single"],
     "driller": ["single", "double"],
     "senior": ["single", "double", "triple"],
-    "toolpush": ["single", "double", "triple"],
-    "manager": ["single", "double", "triple"]
+    "toolpush": ["single", "double", "triple", "jackup"],
+    "manager": ["single", "double", "triple", "jackup"]
   },
   "tradeInShare": 0.5,
   "board": {

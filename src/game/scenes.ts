@@ -10,6 +10,10 @@
 //                      moment after the scene opens (the 3D blowout scene)
 //   ?scene=lateral     a Fireweed horizontal, sliding round the curve on the
 //                      directional driller's call (the section gauges)
+//   ?scene=seaPlan     the plan screen for a Grey Banks well on the jackup
+//                      in December (the sea, the outlook, the jack-up wait)
+//   ?scene=weather     the same well at its casing point, waiting on weather
+//                      to bring the casing aboard
 //
 // A scene is played the honest way: the sim runs from a fixed seed with the
 // controls a driller would use, nothing set by hand. A scene never saves, so
@@ -25,7 +29,7 @@ import { act, createTour, step, type Inputs, type TourState } from '../sim/tour'
 import { newCareer } from './career';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -69,9 +73,32 @@ function playLateral(): { tour: TourState; inputs: Inputs } {
   return { tour, inputs: drill };
 }
 
+/**
+ * Grey Banks' first jackup well in a December sea (the seed is picked for
+ * its storm). The weather scene picks it up just above the casing point,
+ * drills down to it and asks for casing: the sea is over the crane's limit,
+ * so the crew waits on weather.
+ */
+function playSea(id: 'seaPlan' | 'weather'): { tour: TourState; inputs: Inputs } {
+  const well = generateWell(templateById('greybanks-01')!, 'scene-2');
+  const casingFt = well.casingPoints[0] ?? well.tdFt;
+  const drill: Inputs = { wobKlb: 30, rpm: 140, gpm: 900, mudTargetPpg: 9.6, chokeOpen: 0 };
+  const idle: Inputs = { ...drill, wobKlb: 0, rpm: 0, gpm: 400 };
+  if (id === 'seaPlan') {
+    useSavedWell({ ...well, id: 'scene-sea' });
+    return { tour: createTour('scene-sea', 'scene'), inputs: drill };
+  }
+  useSavedWell({ ...well, id: 'scene-sea', startDepthFt: casingFt - 30, startMudPpg: 9.6, truthIsForecast: true });
+  const tour = createTour('scene-sea', 'scene');
+  runUntil(tour, () => (tour.mode === 'connection' ? idle : drill), () => tour.mode === 'casingPoint');
+  act(tour, 'runCasing');
+  return { tour, inputs: idle };
+}
+
 /** The guided well, played by the book up to the scene's moment. */
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'lateral') return playLateral();
+  if (id === 'seaPlan' || id === 'weather') return playSea(id);
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
   if (id === 'incident') {
@@ -135,12 +162,23 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
 /** A session at the scene's moment, on the Kill tab for the kill scenes and the Rig tab for the blowout. */
 export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
+  const offshore = id === 'seaPlan' || id === 'weather';
   return {
     tour,
-    // A Senior driller's career, so the player fills in the kill sheet (src/ui/killform.ts).
-    career: id === 'seniorSheet' ? { ...newCareer('scene'), rank: 'senior' } : null,
+    // A Senior driller's career, so the player fills in the kill sheet (src/ui/killform.ts);
+    // a Toolpush on the jackup offshore.
+    career:
+      id === 'seniorSheet'
+        ? { ...newCareer('scene'), rank: 'senior' }
+        : offshore
+          ? { ...newCareer('scene'), rank: 'toolpush', rig: 'jackup', reputation: 75 }
+          : null,
     faders: positionsFor(tour, inputs),
-    settings: { ...settings, view: id === 'done' || id === 'lateral' ? settings.view : id === 'blowout' ? 'rig' : 'kill' },
+    settings: {
+      ...settings,
+      view: id === 'done' || id === 'lateral' || offshore ? settings.view : id === 'blowout' ? 'rig' : 'kill',
+    },
+    planning: id === 'seaPlan',
     guide: null,
     tips: null,
     scene: id,

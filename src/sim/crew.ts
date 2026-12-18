@@ -195,7 +195,7 @@ export function crewTroubles(well: WellSpec): boolean {
  * happen is drawn first, so the heated floor can make a slip less likely;
  * then one roll picks the kind, if any. Returns what happened, or null.
  */
-export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: Rng): Incident | null {
+export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: Rng, seaFactor = 1): Incident | null {
   if (!crewTroubles(well)) return null;
   const m = safety.multipliers;
   const whats = safety.tasks[task].what as IncidentWhat[];
@@ -216,6 +216,8 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
     noBreathingAir: 1,
     // A desert afternoon over 104 °F: the heat rule.
     heat: state.heat.crewHot ? heatTuning.crewIncidentFactor : 1,
+    // A crane lift in a big sea (Grey Banks): the load swings as the boat rolls.
+    heavySea: seaFactor,
   };
   let kit = 1;
   const touched = what === 'slipOnFloor' && task !== 'steamLines' ? ['heatedFloor' as KitId, taskKit(task)] : [taskKit(task)];

@@ -73,6 +73,11 @@ export function timeScale(state: TourState, speed: Speed): number {
       return warningSign(state) ? time.played : time.crew.trip;
     case 'casing':
       return warningSign(state) ? time.played : time.crew.casing;
+    case 'casingPoint':
+      // Offshore, waiting on weather to bring the casing aboard: a day in a minute.
+      if (state.sea?.waitingFor && !warningSign(state)) return time.crew.waitOnWeather;
+      if (speed === 'fast' && !warningSign(state) && !recentCrewCall(state)) return time.fast;
+      return time.played;
     case 'leakOff':
       return warningSign(state) ? time.played : time.crew.leakOff;
     default:
@@ -96,7 +101,7 @@ export function killCirculationScale(state: TourState): number {
 
 /** True while the crew is running the clock fast (for the screen to say so). */
 export function crewClock(state: TourState): boolean {
-  const crewWork = state.mode === 'connection' || state.mode === 'trip' || state.mode === 'casing' || state.mode === 'leakOff';
+  const crewWork = state.mode === 'connection' || state.mode === 'trip' || state.mode === 'casing' || state.mode === 'leakOff' || !!state.sea?.waitingFor;
   return crewWork && !warningSign(state);
 }
 

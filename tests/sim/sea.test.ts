@@ -5,6 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../../src/sim/rng';
 import {
   advanceSea,
+  casingAllowed,
+  casingLimitFt,
+  craneFactor,
+  expectedWeatherShare,
+  hoursUntilUnder,
   blockAt,
   heaveFt,
   heaveWearFactor,
@@ -173,5 +178,40 @@ describe('heave', () => {
     expect(surgeAt(amp, 3)).toBeCloseTo(amp, 9);
     expect(surgeAt(amp, 9)).toBeCloseTo(-amp, 9);
     expect(surgeAmplitudePsi(12, 0, 15000, 8.5, 5.5)).toBe(0);
+  });
+});
+
+describe('what the tour asks of the sea', () => {
+  const climate = { monthMeanHsFt: [13, 12, 11, 9, 7, 6, 5, 6, 8, 10, 12, 13], spread: 0.35, persistence: 0.8 };
+
+  it('brings casing aboard on the jackup only under the crane limit, and on the semi under the casing limit too', () => {
+    expect(casingAllowed('jackup', 9.9)).toBe(true);
+    expect(casingAllowed('jackup', 10.5)).toBe(false);
+    expect(casingLimitFt('jackup')).toBe(10);
+    expect(casingLimitFt('semi')).toBe(10);
+    expect(casingLimitFt('triple')).toBeNull();
+    expect(casingAllowed('triple', 40)).toBe(true);
+  });
+
+  it('nearly doubles a crane lift\'s risk at 9 ft', () => {
+    expect(craneFactor(0)).toBe(1);
+    expect(craneFactor(9)).toBeCloseTo(1.9);
+  });
+
+  it('prices a winter well for more weather than a summer one, and a land well for none', () => {
+    const winterJack = expectedWeatherShare('jackup', climate, 1);
+    const summerJack = expectedWeatherShare('jackup', climate, 7);
+    expect(winterJack).toBeGreaterThan(summerJack);
+    // The jackup only stops for crane work: a fifth of the month's share over 10 ft.
+    expect(winterJack).toBeCloseTo(0.2 * shareOver(climate, 1, 10), 6);
+    expect(expectedWeatherShare('semi', climate, 1)).toBeCloseTo(shareOver(climate, 1, 20), 6);
+    expect(expectedWeatherShare('double', climate, 1)).toBe(0);
+  });
+
+  it('says how long until the forecast drops under a limit', () => {
+    const blocks = [14, 12, 9, 8].map((c, i) => ({ block: i, centreFt: c, lowFt: c, highFt: c, sure: true }));
+    expect(hoursUntilUnder(blocks, 10)).toBe(12);
+    expect(hoursUntilUnder(blocks, 15)).toBe(0);
+    expect(hoursUntilUnder(blocks, 5)).toBeNull();
   });
 });

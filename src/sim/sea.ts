@@ -22,7 +22,7 @@
 // Pure: no DOM, no clock, no Math.random.
 
 import tuning from '../data/tuning/sea.json';
-import type { Rng } from './rng';
+import { Rng } from './rng';
 
 /** A region's sea (regions.json `sea`). */
 export interface SeaClimate {
@@ -175,9 +175,9 @@ export function shareOver(climate: SeaClimate, month: number, limit: number | nu
 /**
  * Hours a jackup waits for its move: from a sea drawn fresh for the month,
  * the hours until jackHoldHours in a row sit under the jacking limit, at
- * most maxHours (rules page, section 4).
+ * most jackMaxHours (rules page, section 4).
  */
-export function jackWaitHours(climate: SeaClimate, month: number, rng: Rng, maxHours = 720): number {
+export function jackWaitHours(climate: SeaClimate, month: number, rng: Rng, maxHours = tuning.jackMaxHours): number {
   const limit = limitFt('jackup', 'jack');
   if (limit === null) return 0;
   const need = Math.ceil(tuning.jackHoldHours / tuning.blockHours);
@@ -190,6 +190,23 @@ export function jackWaitHours(climate: SeaClimate, month: number, rng: Rng, maxH
     x = nextX(x, climate, rng);
   }
   return maxHours;
+}
+
+const expectedJack = new Map<string, number>();
+
+/**
+ * The wait to jack up a month should expect, hours: the mean of 200 fixed
+ * draws (the same every time, so the plan screen shows a steady number).
+ */
+export function expectedJackHours(climate: SeaClimate, month: number): number {
+  const key = `${month}:${climate.monthMeanHsFt.join(',')}:${climate.spread}:${climate.persistence}`;
+  const known = expectedJack.get(key);
+  if (known !== undefined) return known;
+  let sum = 0;
+  for (let i = 0; i < 200; i++) sum += jackWaitHours(climate, month, Rng.fromSeed(`expect:${i}`));
+  const hours = sum / 200;
+  expectedJack.set(key, hours);
+  return hours;
 }
 
 /** The rig's heave, crest to trough, ft: only the semi-submersible floats. */
@@ -225,4 +242,46 @@ export function surgeAmplitudePsi(mudPpg: number, heave: number, depthFt: number
 /** The surge at a moment: the amplitude on the heave's cycle (positive pushes down, negative swabs). */
 export function surgeAt(amplitudePsi: number, seconds: number): number {
   return amplitudePsi * Math.sin((2 * Math.PI * seconds) / tuning.heavePeriodS);
+}
+
+// ---------------------------------------------------------------- the tour
+// What the tour asks of the sea (milestone 11): the weather waits, the crane
+// lifts and the price of the weather.
+
+/** Casing can come aboard and be run: the crane's limit and the casing limit both hold. */
+export function casingAllowed(rig: string, hs: number): boolean {
+  return seaAllows(rig, 'crane', hs) && seaAllows(rig, 'casing', hs);
+}
+
+/** The lowest of the limits casing needs, ft (null: the sea never stops it). */
+export function casingLimitFt(rig: string): number | null {
+  const limits = [limitFt(rig, 'crane'), limitFt(rig, 'casing')].filter((x): x is number => x !== null);
+  return limits.length > 0 ? Math.min(...limits) : null;
+}
+
+/** A crane lift's incident multiplier in a sea of hs ft (rules page, section 4). */
+export function craneFactor(hs: number): number {
+  return 1 + Math.max(0, hs) / tuning.craneSeaFt;
+}
+
+/**
+ * The share of a well's time the weather should take, for the footage and
+ * turnkey prices: the month's share over the limit of the rig's pricing
+ * operation, times how much of the well that operation is (rules page,
+ * section 4). 0 for a land rig.
+ */
+export function expectedWeatherShare(rig: string, climate: SeaClimate, month: number): number {
+  const p = (tuning.pricing as Record<string, { op: SeaOperation; exposure: number }>)[rig];
+  if (!p) return 0;
+  return shareOver(climate, month, limitFt(rig, p.op)) * p.exposure;
+}
+
+/**
+ * Hours until the outlook's centre first sits at or under a limit, from the
+ * start of this block (null if not inside the three days). Used by the
+ * radio to say how long a wait might be: the forecast, not the truth.
+ */
+export function hoursUntilUnder(blocks: readonly OutlookBlock[], limit: number): number | null {
+  const i = blocks.findIndex((b) => b.centreFt <= limit);
+  return i < 0 ? null : i * tuning.blockHours;
 }

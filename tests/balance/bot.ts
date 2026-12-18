@@ -13,6 +13,7 @@
 //   killer    the careful driver on light mud: takes kicks on purpose and
 //             kills every one by the book
 
+import drillTuning from '../../src/data/tuning/drilling.json';
 import wellTuning from '../../src/data/tuning/well.json';
 import { lamps } from '../../src/sim/alarms';
 import { setAssists } from '../../src/sim/assists';
@@ -53,6 +54,10 @@ interface Style {
   chokeGain: number;
   /** Sour gas: treats the mud when the H2S lamp lights ('early'), or only once drilling has stopped at 50 ppm. */
   treatH2s: 'early' | 'atStop';
+  /** On a kill, holds the drillpipe this much over the schedule, psi (a careful hand's safety margin, so a dip doesn't let more gas in). */
+  killMarginPsi: number;
+  /** After a kill, carries this much over the sheet's kill mud, ppg (a trip margin). */
+  tripMarginPpg: number;
   /** Stuck pipe: jar hits before calling it and fishing. */
   jarHits: number;
   /** Circulates the hole clean (HOLE % back to 80, at most an hour) off bottom before a bit trip. */
@@ -60,10 +65,10 @@ interface Style {
 }
 
 const STYLES: Record<Driver, Style> = {
-  careful: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', jarHits: 4, cleanBeforeTrip: true },
-  greedy: { speed: 'fast', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop', jarHits: 8, cleanBeforeTrip: false },
-  beginner: { speed: 'normal', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop', jarHits: 2, cleanBeforeTrip: false },
-  killer: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', jarHits: 4, cleanBeforeTrip: true },
+  careful: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
+  greedy: { speed: 'fast', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 8, cleanBeforeTrip: false },
+  beginner: { speed: 'normal', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 2, cleanBeforeTrip: false },
+  killer: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
 };
 
 /** What one well came to, for the report. */
@@ -92,11 +97,25 @@ export interface WellRun {
   /** The mud was treated before the first 50 ppm stop (true when there was no stop). */
   treatedBeforeStop: boolean;
   peakPpm: number;
+  /** Real seconds by what the rig was doing (shut-in split into reading, waiting on mud and circulating), to see where a long well's time goes. */
+  realByMode: Record<string, number>;
   settlement: Settlement;
   tour: TourState;
 }
 
 const TICK = 0.25; // real seconds between looks at the cab
+
+/** The bot's real clock, with the time split by what the rig was doing. */
+interface Clock {
+  real: number;
+  byMode: Record<string, number>;
+}
+
+function tally(clock: Clock, tour: TourState, real: number): void {
+  let key: string = tour.mode;
+  if (tour.mode === 'shutIn') key = tour.live.gpm > 0 ? 'killCirculating' : tour.live.shutInSettled ? 'shutInWaiting' : 'shutInReading';
+  clock.byMode[key] = (clock.byMode[key] ?? 0) + real;
+}
 
 /** The mud the driver wants for the hole the bit is in. */
 function mudFor(tour: TourState, well: WellSpec, style: Style, killMud: number | null): number {
@@ -108,10 +127,12 @@ function mudFor(tour: TourState, well: WellSpec, style: Style, killMud: number |
 }
 
 /** Runs a kill by the book from a fresh shut-in. Returns the kill mud weight it ended on. */
-function kill(tour: TourState, style: Style, mud: number, clock: { real: number }): number {
+function kill(tour: TourState, style: Style, mud: number, clock: Clock): number {
   const still = (mudPpg: number, chokeOpen = 0): Inputs => ({ wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: mudPpg, chokeOpen });
   const tick = (inputs: Inputs): void => {
-    clock.real += 1 / timeScale(tour, style.speed);
+    const real = 1 / timeScale(tour, style.speed);
+    clock.real += real;
+    tally(clock, tour, real);
     step(tour, inputs, 1);
   };
   // Wait for the pressures to settle and this shut-in's kill sheet (an old
@@ -140,19 +161,26 @@ function kill(tour: TourState, style: Style, mud: number, clock: { real: number 
     for (let i = 0; i < 12 * 3600 && tour.kill?.phase !== 'check' && tour.kill?.phase !== 'dead' && !ended(tour); i++) {
       if (linesFrozen(tour)) act(tour, 'steamLines');
       tick({ wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: sheet.mixPpg, chokeOpen: choke });
-      const target = tour.live.killTargetPsi;
+      const target = tour.live.killTargetPsi === null ? null : tour.live.killTargetPsi + style.killMarginPsi;
       if (target !== null && i > 5 && i % wait === 0) choke = Math.min(1, Math.max(0, choke + style.chokeGain * 4 * (tour.live.sppPsi - target)));
     }
     // Stop and read; bleed trapped pressure if the toolpush calls it.
     for (let i = 0; i < 600 && !ended(tour); i++) tick(still(sheet.mixPpg));
-    if (tour.radio.calls.some((c) => c.key === 'radio.trapped' && c.atSeconds > tour.seconds - 700)) {
+    // Trapped pressure (the choke shut on the margin held over the schedule):
+    // bleed in short goes until both gauges read nothing.
+    for (let go = 0; go < 12 && !ended(tour) && tour.radio.calls.some((c) => c.key === 'radio.trapped' && c.atSeconds > tour.seconds - 700); go++) {
+      if (tour.live.sidppPsi + tour.live.sicpPsi <= drillTuning.shutIn.deadWithinPsi) break;
       for (let i = 0; i < 30; i++) tick(still(sheet.mixPpg, 0.1));
-      for (let i = 0; i < 600 && !ended(tour); i++) tick(still(sheet.mixPpg));
+      for (let i = 0; i < 120 && !ended(tour); i++) tick(still(sheet.mixPpg));
     }
+    for (let i = 0; i < 600 && !ended(tour) && tour.kill?.phase !== 'dead'; i++) tick(still(sheet.mixPpg));
     if (tour.kill?.phase === 'dead' || tour.radio.calls.some((c) => c.key === 'radio.wellDead' && c.atSeconds > tour.seconds - 700)) break;
   }
   if (tour.mode === 'shutIn') act(tour, 'openUp');
-  return killMud;
+  // The sheet's kill mud only balances the well standing still; a careful
+  // driver carries a little more (a trip margin) so the next trip's swab
+  // doesn't bring in another kick.
+  return killMud + style.tripMarginPpg;
 }
 
 function ended(tour: TourState): boolean {
@@ -169,7 +197,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
   // slides, so the bot tests the well rather than its own steering.
   if (well.path) setAssists(tour, { ...tour.assists, ddSlides: true });
   const rig = rigOf(tour);
-  const clock = { real: 0 };
+  const clock: Clock = { real: 0, byMode: {} };
   let killMud: number | null = null;
   let signAt: number | null = null; // real time the current sign was first seen
   let sawSign = false;
@@ -244,6 +272,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
       chokeOpen: 0,
     };
     clock.real += TICK;
+    tally(clock, tour, TICK);
     advance(tour, inputs, TICK, style.speed);
     if (tour.h2s.stopped && !wasStopped) {
       h2sStops += 1;
@@ -275,6 +304,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     h2sExposures: tour.crew.incidents.filter((i) => i.what === 'gasExposure').length,
     treatedBeforeStop,
     peakPpm: tour.h2s.peakPpm,
+    realByMode: clock.byMode,
     settlement,
     tour,
   };

@@ -207,12 +207,19 @@ voice thread.
 | Target | Value |
 | --- | --- |
 | Careful driver | finishes every Coldspring template over 50 seeds with no blowout and no H2S exposure |
-| Greedy driver | at least one H2S exposure in 20 sour wells (the warnings are real) |
+| Greedy driver | at least one H2S exposure in 20 sour wells (the warnings are real); 0.9 accepted (Kelbo, 18 Dec 2026) |
 | H2S | a careful driver treats the mud before the first 50 ppm stop on at least 4 of 5 sour wells |
 | Kicks | still 10 bbl in 30 to 90 real seconds from the first sign (left until the newcomer playtest, Kelbo, 18 Dec 2026) |
 | Money | a Coldspring well pays two to four Esker wells' profit; the triple pays back in 5 to 8 Coldspring wells |
 | Reputation | Senior driller by about well 8 for a careful player (as now) |
-| Time | a 13,000 ft well plays in 25 to 40 real minutes for a careful driver |
+| Time | a 13,000 ft well plays in 25 to 40 real minutes for a careful driver, aiming nearer 25 (Kelbo, 18 Dec 2026) |
+
+To get there (18 Dec 2026): quiet drilling runs twice as fast in Coldspring
+(regions.json `quietDrillingScale`, back to the played clock on any warning
+sign or crew call), one kill circulation takes at most 4 real minutes there
+(`killCirculationMaxRealMinutes`), and the shut-in reading waits up to 20
+game minutes (drilling.json `shutIn.maxSettleMinutes`) so a deep kill is done
+in one circulation instead of two or three.
 
 ## 9. Save
 

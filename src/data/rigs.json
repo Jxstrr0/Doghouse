@@ -1,5 +1,5 @@
 {
-  "about": "Rig styles. Fader ranges, pumps, day rates and connections. standFt is what one connection adds: a single connects every joint (about 31 ft), a double every 2 joints (62 ft), a triple every 3 (93 ft) (Kelbo, 17 Dec 2026). The starter single and, from Driller (rank 2), the double: a top drive, two pumps, two joints a stand and a 5,000 psi BOP (plan v2, Rig styles). From Senior driller (rank 3), the triple pad rig for Coldspring Foothills' deep gas: 20,000 ft, 750 klb, three pumps, three joints a stand and a 10,000 psi BOP (docs/rules/COLDSPRING.md, section 2). comesWith lists upgrades built into a rig (the triple's autodriller): Sundog gets them new when it moves to that rig. Hole and pipe sizes are in inches (plan v2): the single rig drills a 9.875 in surface hole and a 7.875 in main hole with 4.5 in drill pipe (3.826 in inside). The triple drills a third size between them (intermediateHoleIn: 17.5 in, then 12.25 in down to the intermediate casing, then 8.75 in): the annulus is the size of the hole the bit is in, since each casing's inside is close to the next hole size down. The bottomhole assembly counts as drill pipe until milestone 5. bopPsi is the blowout preventer's rating: more surface pressure than that and the well is lost. price is what the rig costs to buy, dollars: a new career owns the single; moving to a new rig trades the old one in for tradeInShare of what was spent on it (its price plus the rig kit bolted to it), from career.json.",
+  "about": "Rig styles. Fader ranges, pumps, day rates and connections. standFt is what one connection adds: a single connects every joint (about 31 ft), a double every 2 joints (62 ft), a triple every 3 (93 ft) (Kelbo, 17 Dec 2026). The starter single and, from Driller (rank 2), the double: a top drive, two pumps, two joints a stand and a 5,000 psi BOP (plan v2, Rig styles). From Senior driller (rank 3), the triple pad rig for Coldspring Foothills' deep gas: 20,000 ft, 750 klb, three pumps, three joints a stand and a 10,000 psi BOP (docs/rules/COLDSPRING.md, section 2). comesWith lists upgrades built into a rig (the triple's autodriller): Sundog gets them new when it moves to that rig. Hole and pipe sizes are in inches (plan v2): the single rig drills a 9.875 in surface hole and a 7.875 in main hole with 4.5 in drill pipe (3.826 in inside). The triple drills a third size between them (intermediateHoleIn: 17.5 in, then 12.25 in down to the intermediate casing, then 8.75 in): the annulus is the size of the hole the bit is in, since each casing's inside is close to the next hole size down. The bottomhole assembly counts as drill pipe until milestone 5. bopPsi is the blowout preventer's rating: more surface pressure than that and the well is lost. price is what the rig costs to buy, dollars: a new career owns the single; moving to a new rig trades the old one in for tradeInShare of what was spent on it (its price plus the rig kit bolted to it), from career.json. The heavy desert rig (milestone 10, docs/rules/OSSARA.md section 2): a Toolpush's rig for Ossara's 15,000 to 20,000 ft wells, 5.5 in pipe, a 15k BOP and a 50 kft-lb top drive; its price and day rate are my picks.",
   "single": {
     "maxDepthFt": 6000,
     "hookLoadKlb": 150,
@@ -90,6 +90,39 @@
     "pipeIdIn": 4.276,
     "bopPsi": 10000,
     "price": 1200000,
+    "comesWith": ["autodriller"]
+  },
+  "heavy": {
+    "maxDepthFt": 25000,
+    "hookLoadKlb": 1000,
+    "pumps": 4,
+    "wobKlb": [
+      0,
+      100
+    ],
+    "rpm": [
+      0,
+      180
+    ],
+    "gpm": [
+      0,
+      1600
+    ],
+    "mudPpg": [
+      9.0,
+      19.0
+    ],
+    "dayRate": 48000,
+    "standFt": 93,
+    "connectionMinutes": 3,
+    "surfaceHoleIn": 17.5,
+    "intermediateHoleIn": 12.25,
+    "holeIn": 8.5,
+    "pipeOdIn": 5.5,
+    "pipeIdIn": 4.778,
+    "bopPsi": 15000,
+    "torqueLimitKftLb": 50,
+    "price": 2600000,
     "comesWith": ["autodriller"]
   }
 }

@@ -1,5 +1,5 @@
 {
-  "about": "The hook-load model and the brake handle (plan v2.1, milestone 9). The string is drill pipe from the surface down to the bottomhole assembly (BHA: drill collars) at the bit. Steel weighs steelLbPerFtPerSqIn lb per ft for each square inch of steel (490 lb per cubic ft / 144); drill pipe adds toolJointFactor for its tool joints. In mud the string weighs less by the buoyancy factor 1 - MW / steelPpg. The pipe stretches like a spring: weight changes by E x A / L for every foot the block moves that the bit does not (E youngsModulusPsi, A the pipe's steel area, L the string length, never less than minStretchFt), which is how weight builds when the brake lets the block down faster than the bit drills, and drills off when it doesn't. bha and blockKlb are per rig id, with a default for any rig not listed: the BHA (whole 30 ft collars) is sized so the rig's top weight on bit stays inside 85% of its weight in 10 ppg mud. At its deepest the single nears its 150 klb hook load: picking up with drag can pass it. The triple (milestone 8) runs 8 in collars in its 12.25 in hole and a heavier block; it comes with the autodriller, so its brake shows only on the weight indicator. The brake handle lets the block down at maxFeedFtPerMin x release^feedExponent (release 0 = brake set, 1 = fully off), so most of the handle's travel sits in drilling speeds. pickUpFt is how far the bit sits off bottom after a connection, a flow check or a trip. slackOffDragShare is how much of the drag shows when the pipe slides down without turning (picking up shows all of it). Weight past the rig's top weight on bit gains no drilling rate (the bit founders) and costs overload.wearPctPer10FtPerKlb of bit life per 10 ft for each klb over; the floorhand calls it past callOverKlb.",
+  "about": "The hook-load model and the brake handle (plan v2.1, milestone 9). The string is drill pipe from the surface down to the bottomhole assembly (BHA: drill collars) at the bit. Steel weighs steelLbPerFtPerSqIn lb per ft for each square inch of steel (490 lb per cubic ft / 144); drill pipe adds toolJointFactor for its tool joints. In mud the string weighs less by the buoyancy factor 1 - MW / steelPpg. The pipe stretches like a spring: weight changes by E x A / L for every foot the block moves that the bit does not (E youngsModulusPsi, A the pipe's steel area, L the string length, never less than minStretchFt), which is how weight builds when the brake lets the block down faster than the bit drills, and drills off when it doesn't. bha and blockKlb are per rig id, with a default for any rig not listed: the BHA (whole 30 ft collars) is sized so the rig's top weight on bit stays inside 85% of its weight in 10 ppg mud. At its deepest the single nears its 150 klb hook load: picking up with drag can pass it. The triple (milestone 8) runs 8 in collars in its 12.25 in hole and a heavier block; it comes with the autodriller, so its brake shows only on the weight indicator. The heavy desert rig (milestone 10) runs 1,500 ft of 6.75 in collars, which fit its 8.5 in hole, and a 75 klb block. The brake handle lets the block down at maxFeedFtPerMin x release^feedExponent (release 0 = brake set, 1 = fully off), so most of the handle's travel sits in drilling speeds. pickUpFt is how far the bit sits off bottom after a connection, a flow check or a trip. slackOffDragShare is how much of the drag shows when the pipe slides down without turning (picking up shows all of it). Weight past the rig's top weight on bit gains no drilling rate (the bit founders) and costs overload.wearPctPer10FtPerKlb of bit life per 10 ft for each klb over; the floorhand calls it past callOverKlb.",
   "steelPpg": 65.5,
   "steelLbPerFtPerSqIn": 3.4,
   "toolJointFactor": 1.08,
@@ -9,13 +9,15 @@
     "default": { "ft": 930, "odIn": 6.5, "idIn": 2.8125 },
     "single": { "ft": 780, "odIn": 6.25, "idIn": 2.25 },
     "double": { "ft": 930, "odIn": 6.5, "idIn": 2.8125 },
-    "triple": { "ft": 900, "odIn": 8, "idIn": 2.8125 }
+    "triple": { "ft": 900, "odIn": 8, "idIn": 2.8125 },
+    "heavy": { "ft": 1500, "odIn": 6.75, "idIn": 2.8125 }
   },
   "blockKlb": {
     "default": 35,
     "single": 12,
     "double": 35,
-    "triple": 60
+    "triple": 60,
+    "heavy": 75
   },
   "brake": {
     "maxFeedFtPerMin": 60,

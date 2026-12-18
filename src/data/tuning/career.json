@@ -17,12 +17,12 @@
     "manager": ["daywork", "footage", "turnkey"]
   },
   "rigs": {
-    "about": "The rigs each rank may own (plan v2.1: the double from Driller, the triple pad rig from Senior driller).",
+    "about": "The rigs each rank may own (plan v2.1: the double from Driller, the triple pad rig from Senior driller, the heavy desert rig from Toolpush).",
     "relief": ["single"],
     "driller": ["single", "double"],
     "senior": ["single", "double", "triple"],
-    "toolpush": ["single", "double", "triple"],
-    "manager": ["single", "double", "triple"]
+    "toolpush": ["single", "double", "triple", "heavy"],
+    "manager": ["single", "double", "triple", "heavy"]
   },
   "tradeInShare": 0.5,
   "board": {

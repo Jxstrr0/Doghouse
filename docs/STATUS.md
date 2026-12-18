@@ -260,7 +260,7 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
 - [x] Toolpush, crew skill and the Crew card
 - [x] Oil-based mud on the plan screen (Kelbo, 18 Dec 2026), salt creep
       and washout, heat and the MWD going dark (save version 14)
-- [ ] The heavy desert rig and the high-temperature MWD
+- [x] The heavy desert rig and the high-temperature MWD
 - [ ] Ossara Dunes region
 - [ ] Templates for both regions, the balance bot on them
 - [ ] Release 0.9.0.0

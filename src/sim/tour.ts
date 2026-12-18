@@ -29,6 +29,7 @@ import {
   RIGS,
   wellById,
   layerAt,
+  tempGradientOf,
   toPressureLayer,
   type BitType,
   type FormationFluid,
@@ -558,7 +559,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     mud: { ppg: well.startMudPpg, targetPpg: well.startMudPpg },
     hole: { cuttingsPct: well.tutorial?.startCuttingsPct ?? 0, swellPct: 0 },
     salt: newSalt(),
-    heat: newHeat(staticF(well.startDepthFt, regionOf(well).tempGradientPer100Ft)),
+    heat: newHeat(staticF(well.startDepthFt, tempGradientOf(well))),
     // The true dip comes from its own stream, so steering never shifts the kicks.
     path: well.path
       ? createPath(well.startDepthFt, well.truthIsForecast ? 0 : streams.steer.range(-pathTuning.dipMaxDeg, pathTuning.dipMaxDeg))
@@ -809,7 +810,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // 9. Hole condition: shale swells in water-based mud; good flow cleans.
   updateHole(state, well, gpm, rpm, minutes);
   // Salt creeps and washes out; the bottom of the hole heats and cools; the crew feels the air.
-  updateSaltAndHeat(state, well, region, { gpm, rpm, minutes, airF, saltDrilledFt });
+  updateSaltAndHeat(state, well, { gpm, rpm, minutes, airF, saltDrilledFt });
   // Sliding moves the pipe along the hole, so it isn't sitting still.
   state.stillSeconds = rpm > 0 || (sliding && rop > 0) ? 0 : state.stillSeconds + dt;
 
@@ -875,7 +876,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     fracMarginPpg: margin(hole.fracMarginPpg),
     poreMarginPpg: openPermeable.length ? margin(hole.poreMarginPpg) : NO_MARGIN,
     staticMarginPpg: openPermeable.length ? annulusPpg - maxPore : NO_MARGIN,
-    temperatureF: temperatureF(tvd, regionOf(well).tempGradientPer100Ft),
+    temperatureF: temperatureF(tvd, tempGradientOf(well)),
     airTempF: airF,
     dragPct: dragPct(state),
     rock,
@@ -1436,12 +1437,11 @@ function bottomsUpSeconds(state: TourState): number {
 function updateSaltAndHeat(
   state: TourState,
   well: WellSpec,
-  region: RegionSpec,
   p: { gpm: number; rpm: number; minutes: number; airF: number; saltDrilledFt: number },
 ): void {
   const hours = p.minutes / 60;
   const t = state.seconds;
-  const gradient = region.tempGradientPer100Ft;
+  const gradient = tempGradientOf(well);
   updateSalt(state.salt, well, {
     shoeFt: state.shoe.ft,
     deepestOpenFt: deepestOpenTvd(state, profileNow(state)),
@@ -1455,7 +1455,7 @@ function updateSaltAndHeat(
   });
   const heat = state.heat;
   stepBottomF(heat, staticF(bitTvd(state), gradient), p.gpm, hours);
-  const mwd = updateMwd(heat, mwdLimitF(false));
+  const mwd = updateMwd(heat, mwdLimitF(hasKit(state.kit, 'hiTempMwd')));
   if (mwd === 'dark') say(state.radio, t, 'directional', 'radio.mwdDark', 'warn', { tempF: Math.round(heat.bottomF) }, 0);
   if (mwd === 'back') say(state.radio, t, 'directional', 'radio.mwdBack', 'info', {}, 0);
   if (heat.lateBreak && t >= heat.lateBreak.atSeconds) {
@@ -2221,7 +2221,7 @@ function emptyLive(well: WellSpec, shoe: Shoe): Live {
     fracMarginPpg: NO_MARGIN,
     poreMarginPpg: NO_MARGIN,
     staticMarginPpg: NO_MARGIN,
-    temperatureF: temperatureF(well.startDepthFt, regionOf(well).tempGradientPer100Ft),
+    temperatureF: temperatureF(well.startDepthFt, tempGradientOf(well)),
     airTempF: 50,
     dragPct: drill.hole.baseDragPct,
     rock: layerAt(well, well.startDepthFt).rock,

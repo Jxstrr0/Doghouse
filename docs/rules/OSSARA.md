@@ -247,8 +247,20 @@ an older save loads with open salt untouched and the tool alive.
   hour 6. No well before Ossara is that hot, so nothing changes yet.
 - Oil-based mud doesn't hide kicks the way real gas-in-oil-mud can (gas
   dissolves and comes out near surface): a simplification for now.
-- The high-temperature MWD upgrade comes with the heavy desert rig.
+- The high-temperature MWD upgrade: $120,000, fits the triple and the
+  heavy rig only (`upgrades.json` `rigs`), rated 350 °F.
 - Save version 14 carries it (`tour.salt`, `tour.heat`, `plan.mud`).
+
+## As built (the heavy desert rig)
+
+- `rigs.json` `heavy` as section 2, from Toolpush (`career.json` rigs),
+  traded in like the triple and coming with its autodriller. Its own
+  `hookload.json` row: 1,500 ft of 6.75 in collars (they fit the 8.5 in
+  hole) and a 75 klb block (my
+  picks). Its 3D look is the single's bake, like every rig so far.
+- A well may carry its own `tempGradientPer100Ft` (a hot Ossara template);
+  otherwise the region's is used (`tempGradientOf` in `src/sim/data.ts`).
+- The Ossara region and its templates come in the next change.
 
 ## Picks for Kelbo to check
 

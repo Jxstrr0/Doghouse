@@ -90,7 +90,7 @@ import {
   type FreezeState,
   type WeatherState,
 } from './crew';
-import { h2sStopped, newH2s, startTreating, updateH2s, type H2sState } from './h2s';
+import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sState } from './h2s';
 import upgrades from '../data/upgrades.json';
 import {
   advanceKill,
@@ -573,6 +573,9 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
   if (flagged) {
     say(state.radio, 0, 'toolpush', 'radio.transitionFlag', 'info', { topFt: flagged.topFt, baseFt: flagged.baseFt }, 0);
   }
+  // A sour well: the toolpush says where the H2S zone is and to treat early.
+  const sourFt = firstSourFt(well);
+  if (sourFt !== null) say(state.radio, 0, 'toolpush', 'radio.h2sBriefing', 'info', { depthFt: Math.round(sourFt / 100) * 100 }, 0);
   return state;
 }
 

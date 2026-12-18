@@ -205,8 +205,9 @@ plan asks. The work, in the order it lands:
       when the well opens up dead) and a red DRAG held the casing job on
       the played clock (DRAG and HOLE rest while running casing)
 - [ ] The kill sheet the player fills in, from Senior driller
-- [ ] H2S siren (synth) and the radio calls as text; recorded voices only
-      after a quote and Kelbo's yes
+- [x] H2S siren (synth) and the radio calls as text, plus the crew-on-air
+      call and a sour-well briefing; Kelbo said yes to the voice quote and
+      the Coldspring voice pack is recorded
 - [ ] Balance bot run on Coldspring against the targets
 - [ ] Release 0.8.0.0
 

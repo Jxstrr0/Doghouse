@@ -85,6 +85,12 @@ export function drilledSourness(well: WellSpec, shoeFt: number, depthFt: number)
   return ppmPerUnit;
 }
 
+/** The top of the shallowest sour layer, ft, or null on a sweet well (the toolpush's briefing names it). */
+export function firstSourFt(well: WellSpec): number | null {
+  const layer = well.layers.find((l) => (l.sour ?? 0) > 0);
+  return layer ? layer.topFt : null;
+}
+
 /** True when any layer of the well is sour (the H2S gauge and lamp have something to watch). */
 export function sourWell(well: WellSpec): boolean {
   return well.layers.some((l) => (l.sour ?? 0) > 0);
@@ -158,7 +164,10 @@ export function updateH2s(state: TourState, well: WellSpec, p: { gpm: number; dt
     h.clearSince = null;
     say(state.radio, t, 'toolpush', 'radio.h2sMasks', 'danger', { ppm: Math.round(h.ppm) }, 0);
   }
-  if (h.masks === 'donning' && t >= h.maskAt) h.masks = 'on';
+  if (h.masks === 'donning' && t >= h.maskAt) {
+    h.masks = 'on';
+    say(state.radio, t, 'floorhand', 'radio.h2sOnAir', 'info', {}, 0);
+  }
   if (h.masks === 'on') {
     if (h.ppm >= a.warnPpm) h.clearSince = null;
     else if (h.clearSince === null) h.clearSince = t;

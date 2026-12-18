@@ -29,6 +29,9 @@ const NOT_VOICED = [
   'radio.steamDone',
   'radio.freshCrew',
   'radio.crewChange',
+  // Milestone 8's crew on-air and sour-well briefing: wait for the next voice batch.
+  'radio.h2sOnAir',
+  'radio.h2sBriefing',
   // Milestone 10's directional calls: text with the radio crackle until the
   // Fireweed voice batch is quoted and Kelbo says yes.
   'radio.stall',

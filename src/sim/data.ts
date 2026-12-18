@@ -113,6 +113,8 @@ export interface WellLayer {
   cLoss?: number;
   /** A special trouble this layer may bring (docs/rules/ESKER.md). */
   hazard?: Hazard;
+  /** Sour gas: ppm of H2S at the shakers for each gas unit, once the bit opens it (docs/rules/COLDSPRING.md, section 3). */
+  sour?: number;
 }
 
 /** The three lessons a Relief driller plays after the guided first tour. */

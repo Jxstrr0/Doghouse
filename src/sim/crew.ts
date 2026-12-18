@@ -11,6 +11,7 @@
 // Pure: no DOM, no clock, no Math.random.
 
 import safety from '../data/tuning/safety.json';
+import h2sTuning from '../data/tuning/h2s.json';
 import type { RegionSpec, WellSpec } from './data';
 import type { Incident, CrewTask, IncidentCause, IncidentKind, IncidentWhat } from './incidents';
 import { hasKit, freezeFactor, secondHandKit, type KitId } from './kit';
@@ -204,6 +205,9 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
     ignoredFreezeUp: freezeWarning(state) ? m.freeze : 1,
     tiredCrew: tired,
     secondHandKit: 1,
+    // On breathing air (Coldspring's sour gas): heavy gear, hard to hear.
+    breathingAir: state.h2s.masks === 'on' ? h2sTuning.maskIncidentFactor : 1,
+    noBreathingAir: 1,
   };
   let kit = 1;
   const touched = what === 'slipOnFloor' && task !== 'steamLines' ? ['heatedFloor' as KitId, taskKit(task)] : [taskKit(task)];
@@ -235,7 +239,7 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
 }
 
 /** What an incident does on the tour (rules page, section 4). */
-function applyIncident(state: TourState, well: WellSpec, incident: Incident): void {
+export function applyIncident(state: TourState, well: WellSpec, incident: Incident): void {
   const t = state.seconds;
   const crew = state.crew;
   crew.incidents.push(incident);
@@ -246,7 +250,8 @@ function applyIncident(state: TourState, well: WellSpec, incident: Incident): vo
       break;
     case 'recordable':
       crew.downUntil = nextCrewChange(well, t);
-      say(state.radio, t, 'toolpush', 'radio.recordable', 'warn', params, 0);
+      // An H2S exposure has its own call: the hand is off to be checked over.
+      say(state.radio, t, 'toolpush', incident.what === 'gasExposure' ? 'radio.h2sExposure' : 'radio.recordable', 'warn', params, 0);
       break;
     case 'lostTime':
       crew.stopUntil = nextCrewChange(well, t);
@@ -283,6 +288,8 @@ export function crewWork(state: TourState, well: WellSpec, rng: Rng, targetPpg: 
       crew.work = { mode, rolls, done: 0, seconds };
       // A crew member short: connections take longer until the crew change.
       if (mode === 'connection' && crew.downUntil !== null) state.modeSecondsLeft *= safety.recordableSlowdown;
+      // On breathing air every connection takes longer.
+      if (mode === 'connection' && state.h2s.masks === 'on') state.modeSecondsLeft *= h2sTuning.maskConnectionFactor;
     }
     const work = crew.work;
     const task: CrewTask = mode === 'connection' ? 'connection' : mode === 'trip' ? 'tripStand' : 'casingJoint';

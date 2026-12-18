@@ -26,6 +26,7 @@ import { drawWeather, newCrew, newFreeze } from '../../sim/crew';
 import { REGIONS } from '../../sim/data';
 import { Rng } from '../../sim/rng';
 import { pickedUp } from '../../sim/hookload';
+import { newH2s } from '../../sim/h2s';
 
 const KIT_IDS: readonly string[] = KIT;
 
@@ -206,6 +207,18 @@ export const MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    // 0.8.0.0 (milestone 8): sour gas on Coldspring Foothills. Every older
+    // save is on a sweet well (Esker Plains), so its H2S reads nothing, the
+    // mud holds no scavenger and the crew is off air.
+    from: 10,
+    to: 11,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v10 tour');
+      return { ...raw, tour: { ...tour, version: 11, h2s: newH2s() } };
+    },
+  },
 ];
 
 /**
@@ -258,7 +271,7 @@ function check(raw: Raw): SaveData {
   for (const key of ['seconds', 'holeDepthFt'] as const) {
     if (!isNumber(tour[key]) || (tour[key] as number) < 0) throw new SaveFormatError(`tour ${key}`);
   }
-  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan', 'assists', 'gas', 'flowCheck', 'crew', 'freeze', 'weather', 'water', 'string'] as const) {
+  for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan', 'assists', 'gas', 'flowCheck', 'crew', 'freeze', 'weather', 'water', 'string', 'h2s'] as const) {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
   }
   if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');

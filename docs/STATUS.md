@@ -192,9 +192,9 @@ plan asks. The work, in the order it lands:
 
 - [x] Rules page: sour gas, hard dolomite, high pressure, the triple, Senior
       driller, the bot's targets
-- [ ] Region and triple pad rig data, a third hole size, Senior driller
+- [x] Region and triple pad rig data, a third hole size, Senior driller
       playable
-- [ ] Sour gas (H2S) in the sim: the H2S lamp, masks, the 50 ppm stop,
+- [x] Sour gas (H2S) in the sim: the H2S lamp, masks, the 50 ppm stop,
       scavenger, exposure incidents (save version 11)
 - [ ] Eight Coldspring well templates, through the template checker
 - [ ] The kill sheet the player fills in, from Senior driller

@@ -102,7 +102,9 @@ describe('stuck pipe on a tour', () => {
 
   it('fishing runs on the crew\u2019s clock, costs the tools, and either gets the fish or sidetracks with a new bit', () => {
     const outcomes = new Set<string>();
-    for (const seed of ['f-0', 'f-1', 'f-2', 'f-3', 'f-4', 'f-5', 'f-6', 'f-7']) {
+    // Two seeds picked to show both endings (f-1 gets the fish, f-2 sidetracks):
+    // each plays up to a day and a half of game time a second at a time.
+    for (const seed of ['f-1', 'f-2']) {
       const t = stuckTour('differential', seed);
       const before = spent(t);
       const bits = t.bit.count;

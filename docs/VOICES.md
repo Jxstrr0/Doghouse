@@ -122,6 +122,7 @@ says one).
 - **In the game:** `public/packs/voice-coldspring/`, encoded like Esker's (mono,
   24 kHz, 48 kbps). `src/data/voice/coldspring.json` has the same shape as
   `esker.json`; `src/audio/voice.ts` reads both packs (`VOICE_PACKS`), and a
-  call is voiced in one pack only. The 14 lines whose calls the game already
-  makes are wired; the briefing, on-air and kill sheet lines join the pack
-  (and get their ledger rows) once the build adds those calls.
+  call is voiced in one pack only. 18 lines are wired (PR 75, then the
+  briefing and on-air lines once milestone 8 added those calls); the three
+  kill sheet calls' 4 lines join the pack (and get their ledger rows) once the
+  build adds them.

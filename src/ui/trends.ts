@@ -76,3 +76,44 @@ export function trendPoints(
     })
     .join(' ');
 }
+
+/**
+ * The range a track is drawn over: its own recent low and high, like a
+ * sparkline, so a slow climb shows; but never narrower than `least`, so
+ * ordinary wobble stays a nearly flat line.
+ */
+export function trendRange(samples: readonly number[], least: number): [number, number] {
+  if (samples.length === 0) return [0, least];
+  let lo = Math.min(...samples);
+  let hi = Math.max(...samples);
+  if (hi - lo < least) {
+    const mid = (hi + lo) / 2;
+    lo = mid - least / 2;
+    hi = mid + least / 2;
+  }
+  return [lo, hi];
+}
+
+/**
+ * SVG polyline points for a standing track, the way a rig's trend screen
+ * draws one: time runs down the `height` (now at the top, half an hour ago
+ * at the bottom) and the reading runs across the `width`, `min` on the left.
+ * A short track hangs from the top.
+ */
+export function columnPoints(
+  samples: readonly number[],
+  min: number,
+  max: number,
+  width: number,
+  height: number,
+): string {
+  if (samples.length < 2 || max <= min) return '';
+  const step = height / (TREND_SAMPLES - 1);
+  const last = samples.length - 1;
+  return samples
+    .map((v, i) => {
+      const f = Math.min(1, Math.max(0, (v - min) / (max - min)));
+      return `${(f * width).toFixed(1)},${((last - i) * step).toFixed(1)}`;
+    })
+    .join(' ');
+}

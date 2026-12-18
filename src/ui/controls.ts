@@ -97,6 +97,38 @@ export function keyCommand(code: string, down: boolean, repeat: boolean): Comman
   return null;
 }
 
+/** The controls that show a key hint on a computer (src/ui/screen.ts). */
+export type HintTarget = Lever | 'setBrake' | 'flowCheck' | 'casing' | 'shutIn' | 'bitTrip';
+
+/**
+ * The keys that work each control, by physical key code, the "up" key first.
+ * Read from the same map keyCommand uses, so a hint can't drift from the keys.
+ */
+export function hintKeys(target: HintTarget): string[] {
+  // The WOB fader answers to the brake's keys when it holds the weight.
+  const lever = target === 'wob' ? 'brake' : target;
+  const nudges = Object.entries(NUDGE_KEYS)
+    .filter(([, [l]]) => l === lever)
+    .sort(([, [, a]], [, [, b]]) => b - a)
+    .map(([code]) => code);
+  if (nudges.length) return nudges;
+  const single: Partial<Record<HintTarget, string>> = {
+    setBrake: 'Space',
+    flowCheck: 'KeyC',
+    casing: 'KeyV',
+    shutIn: 'KeyX',
+    bitTrip: 'KeyB',
+  };
+  const code = single[target];
+  return code ? [code] : [];
+}
+
+/** A key code as printed on the key: "KeyQ" is Q, "Digit1" is 1. Space comes from the string table. */
+export function keyCap(code: string, space: string): string {
+  if (code === 'Space') return space;
+  return code.replace(/^(Key|Digit)/, '');
+}
+
 /** What the gamepad mapper needs from a browser Gamepad. */
 export interface PadReading {
   axes: readonly number[];

@@ -21,6 +21,9 @@ export interface WeightView {
   wob: string;
   /** The line under the digits: the unit and the hook load ("klb · hook 76"). */
   hook: string;
+  /** The hook load alone and its unit, for the computer cab's trend track. */
+  hookValue: string;
+  unit: string;
   /** 'warn' past the bit's top weight. */
   level: 'off' | 'warn' | 'danger';
   spoken: string;

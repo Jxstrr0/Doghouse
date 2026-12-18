@@ -121,6 +121,11 @@ export const en = {
   'gauge.page.2': 'Mud and flow gauges',
   'gauge.page.3': 'Hole, bit and H2S gauges',
   'gauge.page.4': 'Section gauges',
+  // Trend tracks beside the window in the computer cab (src/ui/trendpanel.ts)
+  'trend.title': 'Trends',
+  'trend.hook': 'Hook',
+  'trend.now': 'now',
+  'trend.span': '30 min',
   'unit.gasUnits': 'u',
   'unit.pct': '%',
   'unit.ppm': 'ppm',
@@ -194,6 +199,7 @@ export const en = {
   // Keyboard and gamepad (src/ui/controls.ts), on the pause card.
   'keys.title': 'Keyboard and gamepad',
   'keys.keyboard': 'Keyboard',
+  'keys.space': 'Space',
   'keys.k.brake': 'W / S: brake handle up and down (the WOB fader when it holds the weight)',
   'keys.k.setBrake': 'Space: Set brake',
   'keys.k.faders': 'Q / A rotary, E / D pumps, R / F mud, T / G choke',

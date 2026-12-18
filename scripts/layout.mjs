@@ -48,6 +48,18 @@ const VIEWPORTS = [
   { name: 'phone', width: 360, height: 560 },
   { name: 'phone on its side', width: 740, height: 300, landscape: true, skip: ['lamps, page 2'] },
   { name: 'computer', width: 1280, height: 720, landscape: true, skip: ['lamps, page 2'] },
+  // The computer cab with a mouse, so the key hints show (src/ui/layout.ts
+  // DESK_QUERY). Only at normal text: with bigger text the window is too small
+  // in lines for the computer cab, and the plain landscape cab above is checked.
+  {
+    name: 'computer with a mouse',
+    width: 1280,
+    height: 720,
+    landscape: true,
+    mouse: true,
+    scales: [1],
+    only: ['cab, rig view', 'cab, rig view, metric', 'mid-kill', 'mid-kill, metric', 'section gauges, metric', 'kill sheet open'],
+  },
 ];
 const PORT = 4174;
 const URL = `http://localhost:${PORT}/`;
@@ -304,15 +316,17 @@ async function main() {
   try {
     const only = process.env.LAYOUT_ONLY;
     for (const viewport of VIEWPORTS.filter((v) => !only || v.name === only)) for (const { scale, strict } of TEXT_SIZES) {
+      if (viewport.scales && !viewport.scales.includes(scale)) continue;
       for (const scene of SCENES) {
         if (viewport.skip?.includes(scene.name)) continue;
+        if (viewport.only && !viewport.only.includes(scene.name)) continue;
         // LAYOUT_SCENE=section checks only the scenes whose name holds that word.
         if (process.env.LAYOUT_SCENE && !scene.name.includes(process.env.LAYOUT_SCENE)) continue;
         const context = await browser.newContext({
           viewport: { width: viewport.width, height: viewport.height },
           deviceScaleFactor: SHOTS ? 2 : 1,
-          hasTouch: true,
-          isMobile: true,
+          hasTouch: !viewport.mouse,
+          isMobile: !viewport.mouse,
           reducedMotion: 'reduce',
         });
         const page = await context.newPage();
@@ -371,7 +385,7 @@ async function main() {
     process.exit(1);
   }
   const note = reported ? ` (${reported} report-only problem(s) at sizes not checked strictly yet)` : '';
-  const sizes = VIEWPORTS.map((v) => `${v.width} x ${v.height}`).join(', ');
+  const sizes = [...new Set(VIEWPORTS.map((v) => `${v.width} x ${v.height}`))].join(', ');
   console.log(`\nLayout check passed: nothing clipped at ${sizes}, at 100%, 150% and 200% text${note}.`);
 }
 

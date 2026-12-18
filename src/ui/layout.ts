@@ -26,3 +26,15 @@ export function watchLayout(onChange: (layout: Layout) => void): () => void {
   query.addEventListener('change', listener);
   return () => query.removeEventListener('change', listener);
 }
+
+// The computer cab: the same landscape cab, laid out for a big window
+// (at least 68.75 by 40 lines of text, so 1100 x 640 at normal text). The
+// levers stop stretching to the full height, the trend tracks stand beside
+// the window, and a mouse and keyboard get key hints. Keep this in step with
+// the `.screen[data-desk='true']` rules in style.css.
+export const DESK_QUERY = `${CAB_QUERY} and (min-width: 68.75em) and (min-height: 40em)`;
+
+/** True when the screen is big enough for the computer cab. */
+export function isDesk(): boolean {
+  return window.matchMedia(DESK_QUERY).matches;
+}

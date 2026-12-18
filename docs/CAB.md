@@ -11,6 +11,11 @@ sit around the chair in a real doghouse.
 The same parts as the portrait screen, moved into columns (`arrange()` in
 `src/ui/screen.ts`), so nothing is built twice.
 
+On a big window (at least 1100 x 640 at normal text, `DESK_QUERY` in
+`src/ui/layout.ts`) the screen also gets `data-desk="true"`: the window and
+the standing trend tracks share the front row, the levers stop at a sensible
+height, and with a mouse the controls show their keys. See `docs/LOOK.md`.
+
 ## When the cab layout is on
 
 `CAB_QUERY` in `src/ui/layout.ts`: the screen is wider than it is tall, at
@@ -21,7 +26,8 @@ never clips (the same rule as portrait at big text, Kelbo 17 Dec 2026).
 
 The layout check (`scripts/layout.mjs`) tests every screen at 360 x 560
 (portrait), 740 x 300 (a phone on its side with the browser's bars showing)
-and 1280 x 720 (a computer), at 100%, 150% and 200% text. At normal text the
+and 1280 x 720 (a computer), at 100%, 150% and 200% text, plus the computer
+cab with a mouse (key hints showing) at normal text. At normal text the
 cab must fit with no scrolling. `LAYOUT_ONLY=computer npm run layout` checks
 one size.
 

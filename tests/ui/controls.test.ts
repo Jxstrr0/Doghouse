@@ -2,7 +2,7 @@
 // commands a finger on the controls gives.
 
 import { describe, expect, it } from 'vitest';
-import { keyCommand, padCommands, type PadReading } from '../../src/ui/controls';
+import { hintKeys, keyCap, keyCommand, padCommands, type HintTarget, type PadReading } from '../../src/ui/controls';
 import tuning from '../../src/data/tuning/controls.json';
 
 /** A gamepad at rest with 17 buttons (the standard layout), changed as given. */
@@ -73,5 +73,37 @@ describe('the gamepad', () => {
   it('looks around with the right stick', () => {
     const [c] = padCommands(pad([0, 0, 1, 0]), pad(), 0.1, tuning);
     expect(c).toEqual({ kind: 'look', yawDeg: tuning.lookDegPerSecond * 0.1, pitchDeg: -0 });
+  });
+});
+
+describe('the key hints on a computer', () => {
+  it('show the keys that really work each control', () => {
+    expect(hintKeys('rotary')).toEqual(['KeyQ', 'KeyA']);
+    expect(hintKeys('choke')).toEqual(['KeyT', 'KeyG']);
+    expect(hintKeys('wob')).toEqual(['KeyW', 'KeyS']);
+    const commands: Record<HintTarget, string> = {
+      brake: 'nudge',
+      wob: 'nudge',
+      rotary: 'nudge',
+      pumps: 'nudge',
+      mud: 'nudge',
+      choke: 'nudge',
+      setBrake: 'setBrake',
+      flowCheck: 'press',
+      casing: 'press',
+      shutIn: 'hold',
+      bitTrip: 'hold',
+    };
+    for (const [target, kind] of Object.entries(commands) as [HintTarget, string][]) {
+      const keys = hintKeys(target);
+      expect(keys.length, target).toBeGreaterThan(0);
+      for (const code of keys) expect(keyCommand(code, true, false)?.kind, `${target} ${code}`).toBe(kind);
+    }
+  });
+
+  it('print keys as they look on the keyboard', () => {
+    expect(keyCap('KeyQ', 'Space')).toBe('Q');
+    expect(keyCap('Digit2', 'Space')).toBe('2');
+    expect(keyCap('Space', 'Space bar')).toBe('Space bar');
   });
 });

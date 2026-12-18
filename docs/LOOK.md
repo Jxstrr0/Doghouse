@@ -23,6 +23,16 @@ screens look like the touch screens in a modern driller's chair:
 Every colour lives in the `:root` block at the top of `src/style.css`. A new
 screen uses those variables and no new hex values.
 
-Still to come (paused until Kelbo says go): trend tracks (hook load, standpipe, pit, gas over
-time), a rebuilt computer cab, and two-column menus on wide screens. The
+- **Trend tracks:** every gauge keeps its last half hour of readings
+  (`src/ui/trends.ts`, one sample per 20 s of well time, kept by the screen
+  and never saved) and draws them faintly behind its bar.
+- **The computer cab** (`DESK_QUERY` in `src/ui/layout.ts`, a window of at
+  least 68.75 by 40 lines of text, so 1100 x 640 at normal text): standing
+  trend tracks for hook load, pump pressure, pit and gas beside the window
+  (`src/ui/trendpanel.ts`, now at the top), levers that stop at a sensible
+  height and sit low near the buttons, taller lamp tiles, and key caps on the
+  controls when there is a mouse (`hintKeys()` in `src/ui/controls.ts`, read
+  from the same map the keyboard uses).
+
+Still to come: two-column menus on wide screens. The
 directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1

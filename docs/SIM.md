@@ -7,7 +7,7 @@ read it and send it inputs. Every number it uses lives in
 ## Random numbers (`rng.ts`)
 
 sfc32 seeded by cyrb128, one named stream per system (`rock`, `kick`, `gas`,
-`noise`, `radio`, `bit`). A well's seed plus a stream name gives that stream,
+`noise`, `radio`, `bit`, `weather`, `incident`, `steer`, `sea`). A well's seed plus a stream name gives that stream,
 so the same seed always plays the same well, and extra draws in one system
 never change another. Each stream's state is four numbers, saved with the game.
 
@@ -297,6 +297,30 @@ gauge, no new DD calls, drilling breaks called a bottoms-up late. Air over
 104 °F puts the crew on the heat rule. Rules: docs/rules/OSSARA.md, sections 3
 and 4.
 
+## The sea offshore (`sea.ts`, `seatour.ts`)
+
+A well on an offshore rig (`rigs.json` `offshore`) in a region with a sea
+(`regions.json` `sea`, Grey Banks) carries `tour.sea`: the significant wave
+height per 6-hour block from its own `sea` stream, drawn three days ahead
+for the outlook (the formulas are on `docs/rules/GREYBANKS.md`, section 3).
+On land `tour.sea` is null and nothing below happens.
+
+- **Casing waits for the sea.** `act('runCasing')` asks `casingMayStart`:
+  over the crane or casing limit the crew waits on weather
+  (`sea.waitingFor = 'casing'`, the toolpush says how long the outlook
+  gives it, the clock runs 1,440x). `updateSea` starts the casing job by
+  itself once the sea drops; anything that changes the mode (a shut-in)
+  ends the wait. The wait's seconds are kept for the pay (`waitSeconds`).
+- **Crane lifts.** The casing job and every 300 bbl of new mud bring a
+  `craneLift` crew task, its chance × (1 + Hs / 10).
+- **The cold seabed.** Below the mudline the rock warms from the seabed's
+  temperature, not the air's (`wellTempF`).
+- **Pay** (`economy.ts`): on daywork the operator pays weather hours at cost
+  (`economy.json` `weather.standbyShare`), outside par, the budget and the
+  bonus. The jackup's wait to jack up on a new location
+  (`jackupMoveWait`, at most 72 hours, half the day rate) is paid by Sundog
+  when the well is done, in `finishWell`.
+
 ## Known simplifications
 
 - Directional wells bend in one plane (no azimuth or turn), and the curve
@@ -400,6 +424,7 @@ Game seconds per real second, by rig state (plan v2):
 | Fast button | 240x, back to 60x on any early sign or a crew warning call in the last 5 game minutes |
 | Routine connection, trip, leak-off test (crew clock) | 240x |
 | Running and cementing casing (crew clock) | 1,440x: about 15 game hours in 40 real seconds |
+| Waiting on weather offshore (crew clock) | 1,440x: a day in a minute |
 | Played connection (a warning sign showed) | 15x: a 4-minute connection plays in 16 real seconds |
 | Flow check | 15x |
 | Shut in, pressures building | 10x |

@@ -2618,7 +2618,8 @@ a.studio__link {
   }
 
   .screen:not([data-layout='cab']) .readout__value {
-    font-size: 0.94rem;
+    /* Small enough for the longest rig state at 200% text ("Casing point"). */
+    font-size: 0.88rem;
   }
 
   .screen:not([data-layout='cab']) .radio__text {

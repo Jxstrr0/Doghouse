@@ -117,8 +117,8 @@ describe('the career screen', () => {
 
   it('offers the double from Driller, less the single as a trade-in', () => {
     const relief = careerView(newCareer('test'), formatter('oilfield'));
-    expect(relief.shop.rigs.map((r) => r.rig)).toEqual(['double', 'triple', 'heavy']);
-    const [double, triple, heavy] = relief.shop.rigs;
+    expect(relief.shop.rigs.map((r) => r.rig)).toEqual(['double', 'triple', 'heavy', 'jackup']);
+    const [double, triple, heavy, jackup] = relief.shop.rigs;
     expect(double?.rig).toBe('double');
     expect(double?.facts).toBe('$600,000, less $150,000 for the single: $450,000 to pay.');
     // A relief driller can't own the double yet, and the screen says when.
@@ -128,6 +128,8 @@ describe('the career screen', () => {
     expect(triple?.note).toBe('Opens at Senior driller. Comes with its own autodriller, new.');
     // The heavy desert rig is the Toolpush's (docs/rules/OSSARA.md, section 2).
     expect(heavy?.note).toBe('Opens at Toolpush. Comes with its own autodriller, new.');
+    // The jackup (Grey Banks) opens at Toolpush, fitted out.
+    expect(jackup?.note).toMatch(/^Opens at Toolpush\./);
 
     const driller = careerView({ ...newCareer('test'), rank: 'driller', money: 500000 }, formatter('oilfield'));
     expect(driller.shop.rigs[0]?.buy).toEqual({ label: 'Move to the double', price: 450000, affordable: true });

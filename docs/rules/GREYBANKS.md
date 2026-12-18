@@ -126,7 +126,7 @@ the rock. The formulas are in `src/sim/sea.ts`, the rigs' numbers in
 | Drilling, tripping, circulating | 20 ft | semi | the heave compensator's stroke |
 | Running casing, cementing, the BOP test | 13 ft | semi | long strings hanging off the rig |
 | Crane lifts (casing and mud aboard) | 10 ft | both | the supply boat alongside |
-| Jacking up or down, moving | 6 ft, for 24 hours | jackup | legs landing on the seabed |
+| Jacking up or down, moving | 8 ft, for 12 hours | jackup | legs landing on the seabed |
 | Staying latched to the BOP | 30 ft | semi | over this the riser must come off (section 6) |
 
 Starting values in `src/data/tuning/sea.json` `limitsFt` (they belong to
@@ -164,9 +164,19 @@ storm means a weather wait. The plan screen's outlook lets the player time
 it: drill slower, or circulate the hole clean while the sea drops.
 
 **The jackup's move.** The rig move day (`career.json` `rigMoveDays`)
-becomes, for a jackup, the move plus the wait for 24 hours of sea under the
-jacking limit, at `moveShare` (0.5) of the day rate, paid by Sundog. The
-plan screen shows the expected wait for the month.
+becomes, for a jackup, the move plus the wait for 12 hours of sea under the
+jacking limit, at most 72 hours (`jackMaxHours`; past that Skarholt takes
+over the standby), at `moveShare` (0.5) of the day rate, paid by Sundog
+when the well is done. The plan screen shows the wait to expect in the
+well's month (the mean of 200 fixed draws): next to nothing in summer,
+about two and a half days in December.
+
+*As built (18 Dec 2026):* the first numbers (6 ft for 24 hours, no cap) had
+a winter jackup waiting a month to move, $2.25M of standby. The jackup
+stops for nothing else but crane work, so on its wells only casing points
+wait on weather, and its footage price allows for the crane's share
+(`sea.json` `pricing`: the month's share over 10 ft × 0.2, about a fifth
+of a well being crane work).
 
 **Crane lifts.** Every casing job and every 300 bbl of new mud brings a
 crane lift, a new crew task (`craneLift`, rolling `struckByLoad` or
@@ -386,8 +396,9 @@ call-out leaves it to the roll, with the crew's stars.
 
 ## 12. Save
 
-Grey Banks and the fleet are save version 14 (claimed between threads,
-18 Dec 2026). The saved well gains the rig's `bop` kind, `waterDepthFt` and
+Grey Banks and the fleet were planned as save version 14; the jackup's
+sea lands as version 15 (milestone 10's salt and heat took 14 first) and
+the semi and the fleet take the next free numbers. The saved well gains the rig's `bop` kind, `waterDepthFt` and
 `airGapFt`, and any shallow gas sand. The tour gains `tour.sea` (the
 current block, the stream's carry-over value and the outlook), the heave,
 the riser state (latched, disconnected, re-latching), the diverter, and the
@@ -401,7 +412,8 @@ riser and a fleet of one.
 Every number above is my pick unless it says "plan v2.1". The ones that
 change how the game feels: the jackup's $9M and the semi's $18M (game
 money); the sea's monthly wave heights and the weather limits (20 ft to
-drill, 13 ft for casing, 30 ft to stay latched); daywork paying weather
+drill, 13 ft for casing, 30 ft to stay latched, 8 ft for 12 hours to
+jack up, at most 72 hours' wait); daywork paying weather
 hours at cost; the riser unloading rule and the Divert button; pulling off
 location as the semi's answer to shallow gas; the spill cost and the
 doubled reputation hit offshore; the fleet's off-screen roll and the

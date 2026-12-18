@@ -11,6 +11,7 @@
 //   - each layer's forecast pore and fracture pressure (± ppg);
 //   - the month (from `months`), the day, and the lease location;
 //   - a sour or hard layer's value, from its (low, high) range;
+//   - an offshore well's water depth, from its (low, high) range;
 //   - a horizontal well's lateral length, from its (low, high) range. The
 //     kickoff point is then set so the planned curve lands on the target
 //     layer's centre line, and TD is the end of the lateral (MD).
@@ -53,6 +54,11 @@ import ossara05 from '../data/templates/ossara/ossara-05.json';
 import ossara06 from '../data/templates/ossara/ossara-06.json';
 import ossara07 from '../data/templates/ossara/ossara-07.json';
 import ossara08 from '../data/templates/ossara/ossara-08.json';
+import greybanks01 from '../data/templates/greybanks/greybanks-01.json';
+import greybanks02 from '../data/templates/greybanks/greybanks-02.json';
+import greybanks03 from '../data/templates/greybanks/greybanks-03.json';
+import greybanks04 from '../data/templates/greybanks/greybanks-04.json';
+import greybanks05 from '../data/templates/greybanks/greybanks-05.json';
 import type { WellLayer, WellSpec } from './data';
 import { curveRadiusFt, plannedTdFt } from './path';
 import { Rng } from './rng';
@@ -72,10 +78,12 @@ export interface TemplatePath {
   lateralFt: [number, number];
 }
 
-export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 'template' | 'lease' | 'layers' | 'path'> {
+export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 'template' | 'lease' | 'layers' | 'path' | 'waterDepthFt'> {
   layers: TemplateLayer[];
   /** A horizontal well (Fireweed). Its tdFt is the longest TD a seed can give, for the job board. */
   path?: TemplatePath;
+  /** An offshore well (Grey Banks): the (low, high) range of water depths a seed draws from, ft. */
+  waterDepthFt?: [number, number];
   /** What the well is like and why, for whoever tunes it. */
   about: string;
   /** Casing goes casingClearFt above the top of each of these layers (indices into `layers`). */
@@ -110,6 +118,7 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
   ] as WellTemplate[],
   fireweed: [fireweed01, fireweed02, fireweed03, fireweed04, fireweed05, fireweed06, fireweed07, fireweed08] as WellTemplate[],
   ossara: [ossara01, ossara02, ossara03, ossara04, ossara05, ossara06, ossara07, ossara08] as WellTemplate[],
+  greyBanks: [greybanks01, greybanks02, greybanks03, greybanks04, greybanks05] as WellTemplate[],
 };
 
 /** One template by id. */
@@ -174,11 +183,14 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
     const kopFt = round((zone.topFt + zone.baseFt) / 2 - curveRadiusFt(template.path.burPer100Ft), t.depthStepFt);
     path = { kopFt, burPer100Ft: template.path.burPer100Ft, lateralFt };
   }
+  // An offshore well's water depth (Grey Banks): drawn last of all, so the
+  // land templates keep the wells they always made.
+  const waterDepthFt = template.waterDepthFt ? round(rng.range(template.waterDepthFt[0], template.waterDepthFt[1]), t.depthStepFt) : undefined;
   const shoeFt = at(template.shoeFt);
   const casingPoints = template.casingAboveLayer.map((i) =>
     round((layers[i] as WellLayer).topFt - t.casingClearFt, t.depthStepFt),
   );
-  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, path: _path, ...spec } = template;
+  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, path: _path, waterDepthFt: _water, ...spec } = template;
   return {
     ...spec,
     id: `${template.id}~${seed}`,
@@ -186,6 +198,7 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
     lease,
     tdFt: path ? round(plannedTdFt(path), t.depthStepFt) : at(template.tdFt),
     ...(path ? { path } : {}),
+    ...(waterDepthFt !== undefined ? { waterDepthFt } : {}),
     shoeFt,
     startDepthFt: shoeFt,
     casingPoints,

@@ -212,6 +212,7 @@ export const en = {
   'action.openUp': 'Open up',
   'action.casing': 'Casing',
   'action.runCasing': 'Run casing',
+  'action.weatherWait': 'Weather wait: seas {sea}',
   'action.steamLines': 'Steam lines',
   'action.treatMud': 'Treat mud',
   'action.bitTrip': 'Bit trip',
@@ -284,6 +285,7 @@ export const en = {
   'radio.nearMiss.gasExposure': 'Gas sensor at the shakers chirped. Everyone stand back till it settles.',
   'radio.nearMiss.chemicalSplash': 'Caustic splashed at the hopper. Missed their face. Goggles on.',
   'radio.nearMiss.backStrain': 'Nearly put their back out on that one. Lift with the legs.',
+  'radio.nearMiss.struckByLoad': 'Load swung off the crane as the boat rolled. Missed everyone. Tag lines, people.',
   'radio.recordable': 'We\u2019ve got a hand hurt on the floor. They\u2019re off for the rest of the tour, so connections will be slower.',
   'radio.stopWork': 'Stop work. Hand hurt on the floor. Secure the well; we\u2019re standing down until the next crew.',
   'radio.freshCrew': 'Fresh crew\u2019s on and the report\u2019s filed. Back to work, carefully.',
@@ -314,6 +316,10 @@ export const en = {
   'radio.transitionFlag': 'Offset wells show a possible transition zone between {topFt} and {baseFt}. Watch the gas and the drilling rate through there.',
   'radio.casingPoint': 'That\u2019s the casing point at {depthFt}. Circulate it clean, then we run casing.',
   'radio.casingStart': 'Running casing. Trip out, run it, cement it, trip back in: about {hours} hours.',
+  // Grey Banks: waiting on weather (docs/rules/GREYBANKS.md, section 4).
+  'radio.weatherWait': 'Seas are running {hsFt}. Casing can\u2019t come aboard over {limitFt}, so we wait on weather. Outlook says about {waitHours} hours.',
+  'radio.weatherWaitLong': 'Seas are running {hsFt} and the outlook doesn\u2019t see them under {limitFt} for three days. We wait on weather.',
+  'radio.weatherClear': 'Seas are down to {hsFt}. Casing\u2019s coming aboard.',
   'radio.casingDone': 'Casing\u2019s cemented at {depthFt}. Drill out {newFt} and we\u2019ll test the shoe.',
   'radio.stall': 'Top drive\u2019s stalled out. Take some weight off and let her turn again.',
   // The directional driller (docs/rules/FIREWEED.md, section 3).
@@ -502,6 +508,7 @@ export const en = {
   'region.coldspring': 'Coldspring Foothills',
   'region.fireweed': 'Fireweed Basin',
   'region.ossara': 'Ossara Dunes',
+  'region.greyBanks': 'Grey Banks',
 
   // The plan screen, before spud (src/ui/plan.ts)
   'plan.title': 'Well plan',
@@ -509,6 +516,10 @@ export const en = {
   'plan.facts': 'TD {td}. Surface casing set at {shoe}. Starting mud {mud}.',
   'plan.factsHorizontal':
     'Horizontal well: kick off at {kop}, then a {lateral} lateral to TD at {td} along the hole. Surface casing set at {shoe}. Starting mud {mud}.',
+  'plan.sea': 'Offshore in {water} of water. Seas are {now} now, {low} to {high} over the next three days.',
+  'plan.seaLimit': 'The crane stops over {limit}: casing and mud wait for the sea to drop.',
+  'plan.jack': 'Jacking up here this month means about {hours} hours waiting on weather (at most {most}), about {dollars} of standby pay when the well is done.',
+  'plan.jackCalm': 'Jacking up here this month: calm seas, no wait to expect.',
   'plan.safety.line': 'Safety record: {lead} Recordable injuries: {recordables}. Near misses: {nearMisses}.',
   'plan.safety.noLostTime': 'no lost-time incidents.',
   'plan.safety.oneDay': '1 day since the last lost-time incident.',
@@ -581,6 +592,7 @@ export const en = {
   'rig.single': 'Single',
   'rig.double': 'Double',
   'rig.triple': 'Triple',
+  'rig.jackup': 'Jackup',
   // Career names (src/game/career.ts)
   'career.rank.relief': 'Relief driller',
   'career.rank.driller': 'Driller',
@@ -613,12 +625,14 @@ export const en = {
   'incident.task.mixMud': 'mixing mud',
   'incident.task.steamLines': 'steaming the lines',
   'incident.task.sourGas': 'work at the shakers in sour gas',
+  'incident.task.craneLift': 'a crane lift from the supply boat',
   'incident.what.pinchedHand': 'A pinched hand in the tongs',
   'incident.what.slipOnFloor': 'A slip on the rig floor',
   'incident.what.struckByPipe': 'Struck by swinging pipe',
   'incident.what.chemicalSplash': 'A splash while mixing mud chemicals',
   'incident.what.backStrain': 'A strained back',
   'incident.what.gasExposure': 'A breath of H2S',
+  'incident.what.struckByLoad': 'Struck by a load off the crane',
   'incident.cause.fastMode': 'Fast mode: the crew was rushing',
   'incident.cause.ignoredFreezeUp': 'A freeze-up warning was left too long',
   'incident.cause.tiredCrew': 'A tired crew late in the tour',
@@ -626,6 +640,7 @@ export const en = {
   'incident.cause.breathingAir': 'Working on breathing air',
   'incident.cause.noBreathingAir': 'H2S climbed before the crew was on air',
   'incident.cause.heat': 'Working in the heat',
+  'incident.cause.heavySea': 'A crane lift in a heavy sea',
   'incident.cause.none': 'Nothing the driller controlled: it happens',
   'contract.daywork': 'Daywork',
   'contract.footage': 'Footage',
@@ -733,6 +748,7 @@ export const en = {
   'report.rig.double': 'Double rig',
   'report.rig.triple': 'Triple rig',
   'report.rig.heavy': 'Heavy desert rig',
+  'report.rig.jackup': 'Jackup',
   'report.title.clean': 'Clean well',
   'report.title.handedOver': 'Well handed over',
   'report.title.writeUp': 'Handed over, with a write-up',
@@ -834,6 +850,7 @@ export const en = {
   'safety.card.why.breathingAir': 'The crew was working in breathing air: heavy gear, hard to hear each other.',
   'safety.card.why.noBreathingAir': 'The H2S climbed past 100 ppm before the crew had their air on.',
   'safety.card.why.heat': 'It was over 40 \u00b0C (104 \u00b0F) on the floor: hot crews make mistakes.',
+  'safety.card.why.heavySea': 'The supply boat was rolling in a big sea, so the load swung as it came aboard.',
   'safety.card.why.none': 'Nothing you did. Even a careful rig has the odd incident.',
   'safety.card.prevent.fastMode': 'Ease off fast mode for connections and trips: it doubles the risk on every crew task.',
   'safety.card.prevent.ignoredFreezeUp': 'Deal with a freeze-up when the crew calls it, or buy the heated floor.',
@@ -842,6 +859,7 @@ export const en = {
   'safety.card.prevent.breathingAir': 'Treat the mud early so the crew spends less time on air.',
   'safety.card.prevent.noBreathingAir': 'Treat the mud with scavenger when the H2S lamp goes amber, and shut in a sour kick early: through the choke, the gas goes to the flare.',
   'safety.card.prevent.heat': 'Go easy through the hottest afternoons: skip fast mode, and leave casing runs and trips for the night tour where you can.',
+  'safety.card.prevent.heavySea': 'Time the casing for a calmer sea: the outlook shows when it drops, and circulating while you wait costs less than a hurt hand.',
   'safety.card.prevent.none': 'A steady pace and the right kit keep the odds low.',
   'safety.card.cost.recordable': 'Reputation {change} on this well. One hand short until the crew change, so connections are slower.',
   'safety.card.cost.lostTime': 'Reputation {change} on this well. Work stops until the next crew change, and the count toward your next promotion starts again.',
@@ -933,6 +951,7 @@ export const en = {
   'career.rig.double': 'the double',
   'career.rig.triple': 'the triple',
   'career.rig.heavy': 'the heavy desert rig',
+  'career.rig.jackup': 'the jackup',
 } as const;
 
 export type StringKey = keyof typeof en;

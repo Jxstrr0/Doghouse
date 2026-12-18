@@ -11,7 +11,8 @@ import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
 import { NO_MARGIN, bitTvd, budgetLeft, getWell, holePct, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
-import { layerAt } from '../sim/data';
+import { layerAt, REGIONS } from '../sim/data';
+import { seaNowFt } from '../sim/seatour';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
 import { buildReport } from '../game/report';
 import { settle } from '../game/economy';
@@ -233,7 +234,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     faders: faderViews(state, f, faders),
     weight: weightView(state, f),
     brake: brakeView(state, f, faders.brakeRelease ?? 0),
-    actions: actionViews(state, well.tdFt),
+    actions: actionViews(state, well.tdFt, f),
     done: state.mode === 'done' || state.mode === 'lost' ? finishedReport(state, f) : null,
     hole: holeLabels(state, f),
   };
@@ -624,6 +625,12 @@ export function brakeView(state: TourState, f: Formatter, release: number): Fade
   };
 }
 
+/** The sea's wave height now, ft (0 on land). */
+function seaNow(state: TourState): number {
+  const well = getWell(state.wellId);
+  return seaNowFt(state, well, REGIONS[well.region]!);
+}
+
 /** True when the crew can steam the lines (a freeze-up warning is up and they aren't at it yet). */
 export function steamDue(state: TourState): boolean {
   return freezeWarning(state) && state.freeze.steamLeft === 0;
@@ -639,7 +646,7 @@ export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'run
   return 'runCasing';
 }
 
-function actionViews(state: TourState, tdFt: number): CabView['actions'] {
+function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['actions'] {
   const m = state.mode;
   const atTd = state.holeDepthFt >= tdFt;
   return {
@@ -652,11 +659,14 @@ function actionViews(state: TourState, tdFt: number): CabView['actions'] {
     // are clear; H2S with no scavenger in the mud turns it into Treat mud.
     casing: casingAction(state) !== 'runCasing'
       ? { label: t(casingAction(state) === 'steamLines' ? 'action.steamLines' : 'action.treatMud'), enabled: m !== 'done' && m !== 'lost', hold: false }
-      : {
-          label: atTd || m === 'casingPoint' ? t('action.runCasing') : t('action.casing'),
-          enabled: m === 'td' || m === 'casingPoint',
-          hold: false,
-        },
+      : state.sea?.waitingFor
+        ? // Offshore, the crew is waiting on weather to bring the casing aboard: the sea now.
+          { label: t('action.weatherWait', { sea: f.full(f.depth, Math.round(seaNow(state))) }), enabled: false, hold: false }
+        : {
+            label: atTd || m === 'casingPoint' ? t('action.runCasing') : t('action.casing'),
+            enabled: m === 'td' || m === 'casingPoint',
+            hold: false,
+          },
     bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td' || m === 'casingPoint', hold: true },
   };
 }

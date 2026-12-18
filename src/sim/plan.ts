@@ -14,6 +14,7 @@ import drill from '../data/tuning/drilling.json';
 import economy from '../data/tuning/economy.json';
 import { REGIONS, RIGS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
 import { bitWearPct, ropFtPerHr } from './drilling';
+import { expectedWeatherShare } from './sea';
 import { annulusCapacityBblPerFt, hydrostaticPsi, maaspPsi } from './well';
 
 export const CONTRACTS = ['daywork', 'footage', 'turnkey'] as const;
@@ -311,6 +312,12 @@ export function markupScale(well: WellSpec): number {
   return REGIONS[well.region]?.markupScale ?? 1;
 }
 
+/** The share of a well's time the weather should take offshore (0 on land). */
+export function weatherShare(well: WellSpec): number {
+  const sea = REGIONS[well.region]?.sea;
+  return sea ? expectedWeatherShare(well.rig, sea, well.start.month) : 0;
+}
+
 /** The plan priced: par, what Sundog is paid and the budget. */
 export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   const c = economy.contracts;
@@ -322,7 +329,9 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   // The operator prices footage and turnkey on a water-based plan: oil-based
   // mud is Sundog's choice and Sundog's cost there (on daywork the operator
   // pays the mud, so the daywork budget follows the plan as picked).
-  const priced = tidy.mud === 'oil' ? parCost(parFor(well, { ...tidy, mud: 'water' })) : cost;
+  // Offshore, the operator's footage and turnkey prices also allow for the
+  // weather the month should bring (docs/rules/GREYBANKS.md, section 4).
+  const priced = (tidy.mud === 'oil' ? parCost(parFor(well, { ...tidy, mud: 'water' })) : cost) * (1 + weatherShare(well));
   const footageFt = Math.max(1, well.tdFt - well.startDepthFt);
   let rate: number;
   let budget: number;

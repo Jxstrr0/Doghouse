@@ -23,6 +23,7 @@
     "hard": [1, 2],
     "sectionMarginPpg": 0.3,
     "burPer100Ft": [4, 12],
-    "targetFt": [20, 80]
+    "targetFt": [20, 80],
+    "offshoreShoeBelowSeabedFt": 500
   }
 }

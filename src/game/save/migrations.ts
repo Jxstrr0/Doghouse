@@ -285,6 +285,20 @@ export const MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    // 0.10.0.0 (milestone 11): Grey Banks and the sea. Every older save is
+    // a land well, so it has no sea (and no water depth). Its new random
+    // stream (sea) starts from its seed as a new tour's would.
+    from: 14,
+    to: 15,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.rng)) throw new SaveFormatError('v14 tour');
+      if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string') throw new SaveFormatError('v14 tour');
+      const sea = Rng.fromSeed(`${tour.wellId}:${tour.seed}:sea`);
+      return { ...raw, tour: { ...tour, version: 15, rng: { ...tour.rng, sea: sea.getState() }, sea: null } };
+    },
+  },
 ];
 
 /**
@@ -352,6 +366,16 @@ function check(raw: Raw): SaveData {
   }
   if (tour.path !== null && !(isRecord(well) && isRecord(well.path))) throw new SaveFormatError('tour path without a planned path');
   if (!Array.isArray(tour.kit) || !tour.kit.every((k) => isRecord(k) && KIT_IDS.includes(k.id as string))) throw new SaveFormatError('tour kit');
+  // Offshore (Grey Banks): the sea's blocks and the weather wait, only on a well with water under it.
+  const sea = tour.sea;
+  if (sea !== null) {
+    if (!isRecord(sea) || !isRecord(sea.sea) || !Array.isArray(sea.sea.x) || !Array.isArray(sea.sea.fc) || !isNumber(sea.sea.block) || !isNumber(sea.waitSeconds) || !isNumber(sea.craneBbl)) {
+      throw new SaveFormatError('tour sea');
+    }
+    if (sea.waitingFor !== null && sea.waitingFor !== 'casing') throw new SaveFormatError('tour sea wait');
+    if (!(isRecord(well) && isNumber(well.waterDepthFt))) throw new SaveFormatError('tour sea without water');
+  }
+  if (!isRecord(tour.rng) || !Array.isArray(tour.rng.sea)) throw new SaveFormatError('tour rng sea');
   if (career !== null && career !== undefined) {
     if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {
       throw new SaveFormatError('career');

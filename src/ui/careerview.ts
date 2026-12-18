@@ -186,11 +186,17 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
         : null,
       note: [
         allowed || !opensAt ? t('career.rig.kitNote') : t('career.rig.opensAt', { rank: tDynamic(`career.rank.${opensAt}`) }),
-        ...(RIGS[rig].comesWith ?? []).map((id) => t('career.rig.comesWith', { kit: tDynamic(`upgrade.${id}.name`).toLowerCase() })),
+        // One sentence for everything built in: "Comes with its own autodriller, iron roughneck and gas detector, new."
+        ...(RIGS[rig].comesWith?.length
+          ? [t('career.rig.comesWith', { kit: KIT_LIST.format(RIGS[rig].comesWith!.map((id) => tDynamic(`upgrade.${id}.name`).toLowerCase())) })]
+          : []),
       ].join(' '),
     };
   });
 }
+
+/** Joins kit names the Canadian English way: "a, b and c". */
+const KIT_LIST = new Intl.ListFormat('en-CA', { style: 'long', type: 'conjunction' });
 
 function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
   const well = wellForOffer(career, offer);

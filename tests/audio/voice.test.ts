@@ -21,6 +21,11 @@ const packDir = (pack: string) => join(root, 'public', pack);
 
 /** Radio calls with no recorded line yet. They click (and beep if urgent) and show on the strip. */
 const NOT_VOICED = [
+  // Grey Banks (milestone 11): routine radio, kept as text (Kelbo, 18 Dec 2026: voice stays modest).
+  'radio.nearMiss.struckByLoad',
+  'radio.weatherWait',
+  'radio.weatherWaitLong',
+  'radio.weatherClear',
   'radio.pitCallSteady',
   'radio.pitCallUp',
   'radio.pitCallDown',

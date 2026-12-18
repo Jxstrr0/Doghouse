@@ -399,3 +399,19 @@ describe('a Toolpush\'s crew', () => {
     expect(hired.day).toBe(1);
   });
 });
+
+describe('the jackup moves and waits to jack up (docs/rules/GREYBANKS.md, section 4)', () => {
+  it('charges half the day rate for each day of the wait, the same on a replay, and nothing on land', async () => {
+    const { jackupMoveWait } = await import('../../src/game/career');
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    const { useSavedWell, forgetSavedWells, RIGS } = await import('../../src/sim/data');
+    const winter = { ...generateWell(templateById('greybanks-01')!, 'move'), start: { month: 1, day: 5, minute: 360 } };
+    useSavedWell(winter);
+    const a = jackupMoveWait('jackup', winter.id);
+    expect(a).toEqual(jackupMoveWait('jackup', winter.id));
+    expect(a.dollars).toBe(Math.round((a.hours / 24) * RIGS.jackup.dayRate * 0.5));
+    expect(jackupMoveWait('triple', winter.id)).toEqual({ hours: 0, dollars: 0 });
+    expect(jackupMoveWait('single', 'practice')).toEqual({ hours: 0, dollars: 0 });
+    forgetSavedWells();
+  });
+});

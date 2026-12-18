@@ -1,5 +1,5 @@
 {
-  "about": "The sea at Grey Banks (docs/rules/GREYBANKS.md, sections 3 to 5), read by src/sim/sea.ts. The region's own sea (monthly mean wave height, spread, persistence) is in regions.json; these numbers belong to the rigs and the forecast. The sea state is drawn per blockHours block and eases from one block to the next over blendHours. The outlook covers outlookBlocks blocks (three days): the first sureBlocks are the truth, then each block's centre is the truth blurred by a fixed draw (forecastSigma per day after the first) and shown with a band of ± bandShare per day. limitsFt is the significant wave height each operation is allowed up to, by rig: drill (drilling, tripping, circulating), casing (running casing, cementing, the BOP test), crane (lifts from the supply boat), jack (jacking the jackup up or down, held for jackHoldHours) and latch (the semi staying latched to its subsea BOP). A null limit means the rig doesn't stop for that sea. raoHeave is the semi's heave (crest to trough, ft) per ft of wave height, on a heavePeriodS cycle. With the heave compensator, weight on bit swings by compResidualKlbPerFt for each ft of heave and the bit wears heaveWearPerFt faster per ft of heave. With the string in the slips it moves with the rig: surgeK sets the surge and swab pressure on bottom (surgeK × MW × pipe speed ft/min × MD/1000 / (hole − pipe OD), psi).",
+  "about": "The sea at Grey Banks (docs/rules/GREYBANKS.md, sections 3 to 5), read by src/sim/sea.ts. The region's own sea (monthly mean wave height, spread, persistence) is in regions.json; these numbers belong to the rigs and the forecast. The sea state is drawn per blockHours block and eases from one block to the next over blendHours. The outlook covers outlookBlocks blocks (three days): the first sureBlocks are the truth, then each block's centre is the truth blurred by a fixed draw (forecastSigma per day after the first) and shown with a band of ± bandShare per day. limitsFt is the significant wave height each operation is allowed up to, by rig: drill (drilling, tripping, circulating), casing (running casing, cementing, the BOP test), crane (lifts from the supply boat), jack (jacking the jackup up or down: it waits for jackHoldHours in a row under the limit, at most jackMaxHours, after which Skarholt takes over the standby) and latch (the semi staying latched to its subsea BOP). A null limit means the rig doesn't stop for that sea. raoHeave is the semi's heave (crest to trough, ft) per ft of wave height, on a heavePeriodS cycle. With the heave compensator, weight on bit swings by compResidualKlbPerFt for each ft of heave and the bit wears heaveWearPerFt faster per ft of heave. With the string in the slips it moves with the rig: surgeK sets the surge and swab pressure on bottom (surgeK × MW × pipe speed ft/min × MD/1000 / (hole − pipe OD), psi). A crane lift's incident chance goes up by × (1 + Hs / craneSeaFt). The footage and turnkey prices allow for the weather the well should expect: the share of the month's time over the limit of the rig's pricing op, times its exposure (the jackup only stops for crane work, about a fifth of a well; the semi stops drilling). moveShare is the share of the day rate Sundog pays while a jackup waits to jack up on a new location.",
   "blockHours": 6,
   "blendHours": 1,
   "outlookBlocks": 12,
@@ -7,13 +7,20 @@
   "forecastSigma": [0.15, 0.25],
   "bandShare": [0.3, 0.5],
   "limitsFt": {
-    "jackup": { "drill": null, "casing": null, "crane": 10, "jack": 6, "latch": null },
+    "jackup": { "drill": null, "casing": null, "crane": 10, "jack": 8, "latch": null },
     "semi": { "drill": 20, "casing": 13, "crane": 10, "jack": null, "latch": 30 }
   },
-  "jackHoldHours": 24,
+  "jackHoldHours": 12,
+  "jackMaxHours": 72,
   "raoHeave": 0.35,
   "heavePeriodS": 12,
   "compResidualKlbPerFt": 0.8,
   "heaveWearPerFt": 0.03,
-  "surgeK": 0.014
+  "surgeK": 0.014,
+  "craneSeaFt": 10,
+  "pricing": {
+    "jackup": { "op": "crane", "exposure": 0.2 },
+    "semi": { "op": "drill", "exposure": 1 }
+  },
+  "moveShare": 0.5
 }

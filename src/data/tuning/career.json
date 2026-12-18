@@ -17,12 +17,12 @@
     "manager": ["daywork", "footage", "turnkey"]
   },
   "rigs": {
-    "about": "The rigs each rank may own (plan v2.1: the double from Driller, the triple pad rig from Senior driller, the heavy desert rig from Toolpush).",
+    "about": "The rigs each rank may own (plan v2.1: the double from Driller, the triple pad rig from Senior driller; from Toolpush, which plan v2.1 says unlocks heavy and offshore rigs, the heavy desert rig (docs/rules/OSSARA.md section 2) and the jackup (docs/rules/GREYBANKS.md section 2)).",
     "relief": ["single"],
     "driller": ["single", "double"],
     "senior": ["single", "double", "triple"],
-    "toolpush": ["single", "double", "triple", "heavy"],
-    "manager": ["single", "double", "triple", "heavy"]
+    "toolpush": ["single", "double", "triple", "heavy", "jackup"],
+    "manager": ["single", "double", "triple", "heavy", "jackup"]
   },
   "tradeInShare": 0.5,
   "board": {

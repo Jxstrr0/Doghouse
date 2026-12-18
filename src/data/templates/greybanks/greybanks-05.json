@@ -1,0 +1,142 @@
+{
+  "about": "Skarholt's deep high-pressure test: two intermediate strings, one in the chalk and one in the tight anhydrite at about 13,000 ft, before a 14.2 ppg gas sand. The heaviest mud the jackup carries and the narrowest window offshore.",
+  "id": "greybanks-05",
+  "region": "greyBanks",
+  "operator": "skarholt",
+  "rig": "jackup",
+  "bit": "pdc",
+  "tdFt": 16600,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.0,
+  "casingAboveLayer": [
+    6,
+    9
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 82
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ]
+  },
+  "waterDepthFt": [
+    150,
+    350
+  ],
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1700,
+      "porePpg": 8.6,
+      "fracPpg": 11.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1700,
+      "baseFt": 1900,
+      "porePpg": 8.7,
+      "fracPpg": 11.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1900,
+      "baseFt": 4800,
+      "porePpg": 8.8,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 4800,
+      "baseFt": 5100,
+      "porePpg": 9.0,
+      "fracPpg": 13.0,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 5100,
+      "baseFt": 8300,
+      "porePpg": 9.1,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 8300,
+      "baseFt": 8800,
+      "porePpg": 9.2,
+      "fracPpg": 17.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 8800,
+      "baseFt": 12900,
+      "porePpg": 11.8,
+      "fracPpg": 16.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 12900,
+      "baseFt": 13300,
+      "porePpg": 12.4,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 13300,
+      "baseFt": 15400,
+      "porePpg": 13.4,
+      "fracPpg": 16.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 15400,
+      "baseFt": 15900,
+      "porePpg": 14.2,
+      "fracPpg": 17.2,
+      "cPerm": 0.02,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 15900,
+      "baseFt": 17500,
+      "porePpg": 14.0,
+      "fracPpg": 17.4,
+      "cPerm": 0
+    }
+  ]
+}

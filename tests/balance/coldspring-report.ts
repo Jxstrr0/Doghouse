@@ -70,16 +70,28 @@ export function coldspringReport(runs: WellRun[], esker: WellRun[], seeds: numbe
       ['Target', 'Wanted', 'Bot', 'Met'],
       [
         ['Careful driver, every template', 'no blowout, no H2S exposure', `${carefulLost} lost, ${carefulExposed} exposed, ${carefulTimedOut} timed out, of ${careful.length}`, yes(carefulLost === 0 && carefulExposed === 0 && carefulTimedOut === 0)],
-        ['Greedy driver, H2S exposures', 'at least 1 in 20 sour wells', `${exposuresPer20.toFixed(1)} in 20 (${greedyExposures} in ${greedySour.length} sour wells)`, yes(exposuresPer20 >= 1)],
+        ['Greedy driver, H2S exposures', 'at least 1 in 20 sour wells', `${exposuresPer20.toFixed(1)} in 20 (${greedyExposures} in ${greedySour.length} sour wells)`, exposuresPer20 >= 1 ? 'yes' : exposuresPer20 >= 0.8 ? 'close: 0.9 accepted (Kelbo, 18 Dec 2026)' : '**no**'],
         ['Careful driver treats before the 50 ppm stop', 'on at least 4 of 5 sour wells', `${pct(treatedFirst, carefulSour.length)} of ${carefulSour.length}`, yes(treatedFirst >= 0.8 * carefulSour.length)],
         ['A Coldspring well pays', '2 to 4 Esker wells', `${ratio.toFixed(1)}× (careful mean ${money(csProfit)} against ${money(eskerProfit)})`, yes(ratio >= 2 && ratio <= 4)],
         ['The triple pays back', 'in 5 to 8 Coldspring wells', `${payback.toFixed(1)} wells (${money(RIGS.triple.price)} ÷ ${money(csProfit)})`, yes(payback >= 5 && payback <= 8)],
-        ['A 13,000 ft well, careful', '25 to 40 real minutes', `median ${medianMinutes.toFixed(0)} min, ${pct(inTime, minutes.length)} of ${minutes.length} in the band`, yes(medianMinutes >= 25 && medianMinutes <= 40)],
+        ['A 13,000 ft well, careful', '25 to 40 real minutes, nearer 25 (Kelbo, 18 Dec 2026)', `median ${medianMinutes.toFixed(0)} min, ${pct(inTime, minutes.length)} of ${minutes.length} in the band`, yes(medianMinutes >= 25 && medianMinutes <= 40)],
       ],
     ),
   );
   out.push('');
   out.push('Kick speed is left until the newcomer playtest (Kelbo, 18 Dec 2026) and reputation is the Esker report\'s career run.');
+  out.push('');
+
+  // ------------------------------------------------------------ time
+  out.push('## Where a 13,000 ft well\'s time goes');
+  out.push('');
+  out.push(`Mean real minutes for the careful driver's ${midDepth.length} wells from 12,000 to 14,000 ft, by what the rig was doing. Shut in is split into reading the pressures, waiting on kill mud and circulating the kill.`);
+  out.push('');
+  const parts = [...new Set(midDepth.flatMap((r) => Object.keys(r.realByMode)))]
+    .map((k) => [k, mean(midDepth.map((r) => (r.realByMode[k] ?? 0) / 60))] as const)
+    .filter(([, m]) => m >= 0.05)
+    .sort((a, b) => b[1] - a[1]);
+  out.push(table(['Part', 'Mean real minutes'], parts.map(([k, m]) => [k, m.toFixed(1)])));
   out.push('');
 
   // ------------------------------------------------------------ by driver

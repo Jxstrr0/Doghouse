@@ -482,6 +482,26 @@ describe('game clock (plan v2 speeds)', () => {
     expect(timeScale(s, 'fast')).toBe(10);
   });
 
+  it('drills twice as fast in Coldspring while nothing is wrong, and caps a kill circulation at 4 real minutes', async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    const { useSavedWell, forgetSavedWells } = await import('../../src/sim/data');
+    const { killCirculationScale } = await import('../../src/sim/clock');
+    const well = generateWell(templateById('coldspring-04')!, 'pace');
+    useSavedWell(well);
+    const s = createTour(well.id, 'pace');
+    s.mode = 'drilling';
+    expect(timeScale(s, 'normal')).toBe(120);
+    expect(timeScale(s, 'fast')).toBe(240);
+    s.pit.shownBbl = 6; // a warning sign: back to the played clock
+    expect(timeScale(s, 'normal')).toBe(60);
+    s.killSheet = { strokesToBit: 3000, strokesBitToSurface: 9000, scrSpm: 40 } as typeof s.killSheet;
+    expect(killCirculationScale(s)).toBeCloseTo(300 * 60 / (4 * 60), 6); // a 300-minute circulation in 4 real minutes
+    forgetSavedWells();
+    const p = createTour('practice', 'pace');
+    p.mode = 'drilling';
+    expect(timeScale(p, 'normal')).toBe(60);
+  });
+
   it('runs routine connections at 240x, played ones at 15x on a warning sign', () => {
     const s = createTour('practice', 'crew');
     s.mode = 'connection';

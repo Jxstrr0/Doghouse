@@ -30,13 +30,13 @@
     "flowingBblPerMin": 0.02
   },
   "shutIn": {
-    "about": "Shut in, the pressures count as settled (readable for the kill sheet) once the drillpipe pressure has changed less than settledPsiPerMin for settledSeconds of game time with the pumps off, or after maxSettleMinutes whatever they are doing. Gas migrating up keeps them creeping, which is why the limit isn't zero: with more than gasInHoleBbl of gas in the hole the limit rises by migrationAllowance times the climb migration alone gives (a mud column's weight per gasMigrationFtPerHour), so the reading is taken when the build-up ends, not after migration has added to it.",
+    "about": "Shut in, the pressures count as settled (readable for the kill sheet) once the drillpipe pressure has changed less than settledPsiPerMin for settledSeconds of game time with the pumps off, or after maxSettleMinutes whatever they are doing. Gas migrating up keeps them creeping, which is why the limit isn't zero: with more than gasInHoleBbl of gas in the hole the limit rises by migrationAllowance times the climb migration alone gives (a mud column's weight per gasMigrationFtPerHour), so the reading is taken when the build-up ends, not after migration has added to it. maxSettleMinutes is 20 so a deep well's build-up finishes before the reading is taken: at 8 a 13,000 ft Coldspring well read short and needed two or three kill circulations (18 Dec 2026).",
     "settledPsiPerMin": 3,
     "settledSeconds": 30,
     "deadWithinPsi": 5,
     "kickInHoleBbl": 0.5,
     "kickInHoleAbout": "Kick fluid in the hole under kickInHoleBbl counts as none: the well is dead when both gauges read under deadWithinPsi and the kick is under it, and only then does opening up zero the pit totals. A shut-in that reads under deadWithinPsi with kickInHoleBbl or more in the hole still gets a kill sheet: a zone barely over the mud flows slowly when open but shows almost no pressure shut in, so the crew circulates the influx out on mud mixed up to the next step (balance bot, 18 Dec 2026: before this, a well creeping in while casing was run was shut in, called dead and opened again, over and over).",
-    "maxSettleMinutes": 8,
+    "maxSettleMinutes": 20,
     "gasInHoleBbl": 0.1,
     "migrationAllowance": 1
   },

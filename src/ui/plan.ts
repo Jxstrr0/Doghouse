@@ -18,7 +18,7 @@
 
 import { t } from '../data/strings';
 import { REGIONS, chartDepthFt, tvdOfMd, type WellSpec } from '../sim/data';
-import { defaultChoices, sectionsOf, type ContractType, type PlanChoices } from '../sim/plan';
+import { defaultChoices, sectionsOf, type ContractType, type MudSystem, type PlanChoices } from '../sim/plan';
 import { getWell } from '../sim/tour';
 import type { Session } from '../game/session';
 import { el, setAttr, setData, setText, svg } from './dom';
@@ -151,14 +151,20 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
 
   // --- Sections, cards, numbers ----------------------------------------------------------
   const sectionList = el('ul', { class: 'plan__sections' });
-  const card = (kind: 'bit' | 'contract', id: string): HTMLButtonElement => {
+  const card = (kind: 'bit' | 'mud' | 'contract', id: string): HTMLButtonElement => {
     const button = el('button', { class: 'choice plan-card', type: 'button', 'data-id': id }, [
       el('span', { class: 'plan-card__title' }),
       el('span', { class: 'plan-card__note' }),
       el('span', { class: 'plan-card__figure' }),
     ]);
     button.addEventListener('click', () =>
-      change(kind === 'bit' ? { bit: id as PlanChoices['bit'] } : { contract: id as ContractType }),
+      change(
+        kind === 'bit'
+          ? { bit: id as PlanChoices['bit'] }
+          : kind === 'mud'
+            ? { mud: id as MudSystem }
+            : { contract: id as ContractType },
+      ),
     );
     return button;
   };
@@ -167,6 +173,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     el('span', { class: 'choices__label' }, [t('plan.bit')]),
     ...bitCards,
   ]);
+  // Mud cards only where the region offers oil-based mud (Fireweed, Ossara).
+  let mudCards: HTMLButtonElement[] = [];
+  const mudGroup = el('div', { class: 'choices', role: 'group', 'aria-label': t('plan.mud'), hidden: true });
   let contractCards: HTMLButtonElement[] = [];
   const contractGroup = el('div', { class: 'choices', role: 'group', 'aria-label': t('plan.contract') });
   const rows = el('dl', { class: 'summary' });
@@ -195,6 +204,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         el('h3', { class: 'overlay__subtitle' }, [t('plan.sections')]),
         sectionList,
         bitGroup,
+        mudGroup,
         contractGroup,
         el('h3', { class: 'overlay__subtitle' }, [t('plan.numbers')]),
         rows,
@@ -303,6 +313,12 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       ),
     );
     v.bits.forEach((b, i) => fillCard(bitCards[i] as HTMLButtonElement, b));
+    mudGroup.hidden = v.muds.length === 0;
+    if (mudCards.length !== v.muds.length) {
+      mudCards = v.muds.map((m2) => card('mud', m2.id));
+      mudGroup.replaceChildren(el('span', { class: 'choices__label' }, [t('plan.mud')]), ...mudCards);
+    }
+    v.muds.forEach((m2, i) => fillCard(mudCards[i] as HTMLButtonElement, m2));
     if (contractCards.length !== v.contracts.length || contractCards.some((b, i) => b.dataset.id !== v.contracts[i]?.id)) {
       contractCards = v.contracts.map((c2) => card('contract', c2.id));
       contractGroup.replaceChildren(el('span', { class: 'choices__label' }, [t('plan.contract')]), ...contractCards);
@@ -329,8 +345,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         well = getWell(tour.wellId);
         // The tour already carries a plan (the default one, or the player's
         // own if the page closed just after spud): start from it.
-        const { contract, bit, casingPoints } = tour.plan;
-        choices = { contract, bit, casingPoints: [...casingPoints] };
+        const { contract, bit, casingPoints, mud } = tour.plan;
+        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water' };
         buildChart(well);
         drawnKey = '';
         requestAnimationFrame(() => title.focus());

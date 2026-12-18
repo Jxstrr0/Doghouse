@@ -335,6 +335,16 @@ function sectionGauges(
   const wrongSide = pending && s !== null && s.toolface !== call.toolface;
   const side = (tf: 'high' | 'low'): string => t(tf === 'high' ? 'gauge.tf.high' : 'gauge.tf.low');
   const ddUnit = !call ? t('gauge.dd.none') : pending ? `${f.depth.unit} ${side(call.toolface)}` : t('gauge.dd.rotate');
+  // The MWD over its temperature rating (docs/rules/OSSARA.md, section 4): no inclination, no gamma.
+  if (s?.dark) {
+    const blank = t('gauge.dark');
+    return {
+      inc: g('gauge.inc', 0, blank, t('unit.deg'), 'warn'),
+      zone: g('gauge.zone', 0, blank, f.depth.unit, 'warn'),
+      tf: g('gauge.tf', s.toolface === 'low' ? 0 : 1, side(s.toolface), t('gauge.tf.unit'), wrongSide ? 'warn' : 'off'),
+      dd: g('gauge.dd', pending ? call.leftFt : 0, pending ? f.depth.value(call.leftFt) : '0', ddUnit, 'off'),
+    };
+  }
   return {
     inc: g('gauge.inc', inc, num(inc, 1), t('unit.deg'), 'off'),
     zone: g('gauge.zone', off, `${off > 0 ? '+' : ''}${f.depth.value(off)}`, f.depth.unit, zoneLevel),
@@ -410,10 +420,12 @@ function helperLine(
     case 'h2s':
       return t(state.h2s.scavenger > 0 ? 'help.h2sTreated' : 'help.h2s', { ppm: full('h2s') });
     case 'inc':
+      if (state.heat.mwdDark) return t('help.mwdDark');
       return t('help.inc', { inc: gauges.inc.text });
     case 'zone': {
       const s = sectionReading(state);
       if (!s) return t('help.zone.none');
+      if (s.dark) return t('help.mwdDark');
       const away = f.full(f.depth, Math.abs(s.aboveCentreFt));
       return t(s.aboveCentreFt >= 0 ? 'help.zone.above' : 'help.zone.below', { away, half: f.full(f.depth, s.halfFt) });
     }

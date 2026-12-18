@@ -1,0 +1,11 @@
+{
+  "about": "Salt (docs/rules/OSSARA.md, section 3), read by src/sim/salt.ts. Open salt creeps into the hole unless the mud holds it: holdPpg = holdPpgAt200F + holdPpgPerF x (T_salt - 200), where T_salt is the static temperature at the deepest open salt; creep = creepPctPerHourPerPpg x (holdPpg - the hole's mud weight), when positive, added to tightPct every hour. Rotating at reamRpm or more with the pumps on reams reamPctPerHour back off. tightPct (0 to 100) lowers HOLE %, adds dragPerTightPct to the drag, and the floorhand calls it at the start of a connection past callTightPct. Water-based mud dissolves salt: every 100 ft drilled in salt adds washoutPctPer100Ft to washoutPct, which slows the cleaning flow in the hole (x (1 - washoutPct / 200)) and raises the poor-cement chance for the casing over it (x (1 + washoutPct / 50)). Oil-based mud doesn't wash salt out. Casing over the salt ends both.",
+  "holdPpgAt200F": 14.5,
+  "holdPpgPerF": 0.02,
+  "creepPctPerHourPerPpg": 2,
+  "reamRpm": 60,
+  "reamPctPerHour": 20,
+  "dragPerTightPct": 0.8,
+  "callTightPct": 10,
+  "washoutPctPer100Ft": 5
+}

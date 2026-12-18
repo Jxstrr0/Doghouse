@@ -33,9 +33,13 @@
 //   v13.json       the first save with pads and crew stars: a Senior
 //                  driller on the triple, on well 2 of a 3-well pad of
 //                  fireweed-01 (well 1 handed over), 20 minutes drilled
-//   v14.json       the first save offshore: a Toolpush on the jackup, a
-//                  greybanks-01 well at its casing point at 8,770 ft in
-//                  250 ft of water, waiting on weather with 12 ft seas
+//   v14.json       the first save with salt, heat and the mud system: the
+//                  salt test well (tests/sim/helpers/salt.ts) on oil-based
+//                  mud and turnkey, 250 ft into the salt, then 40 minutes
+//                  circulating with the rotary stopped (the salt closing in)
+//   v15.json       the first save offshore: a Toolpush on the jackup, a
+//                  greybanks-01 well at its casing point at 8,530 ft in
+//                  140 ft of water, waiting on weather with 11 ft seas
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -303,9 +307,45 @@ describe('the depth log (version 7)', () => {
     expect(jobBoard(save.career!)[0]?.wellSeed).toBe('fixture-v13-0-0-2');
   });
 
-  it('loads v14.json waiting on weather offshore, and the casing comes aboard when the sea drops', () => {
+  it('loads v14.json in closing salt on oil-based mud, and reaming opens the hole', async () => {
+    const { SALT } = await import('../sim/helpers/salt');
     const save = migrate(JSON.parse(fixture('v14.json')));
-    expect(save.well.waterDepthFt).toBe(250);
+    expect(save.well).toEqual(SALT);
+    expect(save.tour.plan.mud).toBe('oil');
+    expect(save.tour.salt.tightPct).toBeGreaterThan(3);
+    expect(save.tour.salt.washoutPct).toBe(0);
+    expect(save.tour.heat.mwdDark).toBe(false);
+    const session = sessionFromSave(save, settings());
+    const tight = session.tour.salt.tightPct;
+    for (let i = 0; i < 600; i++) step(session.tour, { wobKlb: 0, rpm: 80, gpm: 600, mudTargetPpg: 10, chokeOpen: 0 }, 1);
+    expect(session.tour.salt.tightPct).toBeLessThan(tight);
+  });
+
+  it('loads every older save with no salt closing, the MWD alive and water-based mud', () => {
+    for (const name of ['v8.json', 'v12.json', 'v13.json']) {
+      const raw = JSON.parse(fixture(name));
+      const save = migrate(raw);
+      expect(save.tour.salt).toEqual({ tightPct: 0, washoutPct: 0 });
+      expect(save.tour.heat).toEqual({ bottomF: raw.tour.live.temperatureF, mwdDark: false, lateBreak: null, crewHot: false });
+      expect(save.tour.plan.mud).toBeUndefined();
+    }
+  });
+
+  it('refuses bent salt, heat or mud', () => {
+    const salt = JSON.parse(fixture('v14.json'));
+    salt.tour.salt.tightPct = 'lots';
+    expect(() => migrate(salt)).toThrow(SaveFormatError);
+    const heat = JSON.parse(fixture('v14.json'));
+    heat.tour.heat.lateBreak = { atSeconds: 'soon' };
+    expect(() => migrate(heat)).toThrow(SaveFormatError);
+    const mud = JSON.parse(fixture('v14.json'));
+    mud.tour.plan.mud = 'diesel';
+    expect(() => migrate(mud)).toThrow(SaveFormatError);
+  });
+
+  it('loads v15.json waiting on weather offshore, and the casing comes aboard when the sea drops', () => {
+    const save = migrate(JSON.parse(fixture('v15.json')));
+    expect(save.well.waterDepthFt).toBe(140);
     expect(save.career).toMatchObject({ rank: 'toolpush', rig: 'jackup' });
     expect(save.tour.mode).toBe('casingPoint');
     expect(save.tour.sea?.waitingFor).toBe('casing');
@@ -321,18 +361,19 @@ describe('the depth log (version 7)', () => {
   });
 
   it('loads every older save on land, with no sea', () => {
+    expect(migrate(JSON.parse(fixture('v14.json'))).tour.sea).toBeNull();
     expect(migrate(JSON.parse(fixture('v13.json'))).tour.sea).toBeNull();
     expect(migrate(JSON.parse(fixture('v8.json'))).tour.sea).toBeNull();
   });
 
   it('refuses a bent sea, or a sea on a well with no water', () => {
-    const wait = JSON.parse(fixture('v14.json'));
+    const wait = JSON.parse(fixture('v15.json'));
     wait.tour.sea.waitingFor = 'lunch';
     expect(() => migrate(wait)).toThrow(SaveFormatError);
-    const dry = JSON.parse(fixture('v14.json'));
+    const dry = JSON.parse(fixture('v15.json'));
     delete dry.well.waterDepthFt;
     expect(() => migrate(dry)).toThrow(SaveFormatError);
-    const stream = JSON.parse(fixture('v14.json'));
+    const stream = JSON.parse(fixture('v15.json'));
     delete stream.tour.rng.sea;
     expect(() => migrate(stream)).toThrow(SaveFormatError);
   });

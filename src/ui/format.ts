@@ -170,6 +170,8 @@ export function radioValue(f: Formatter, name: string, value: number | string): 
     case 'klb':
     case 'maxKlb':
       return f.full(f.weight, value);
+    case 'tempF':
+      return f.full(f.temperature, value);
     case 'pct':
       return `${num(value)}%`;
     case 'hours':

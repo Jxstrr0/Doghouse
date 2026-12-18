@@ -14,17 +14,23 @@ import drill from '../data/tuning/drilling.json';
 import economy from '../data/tuning/economy.json';
 import { REGIONS, RIGS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
 import { bitWearPct, ropFtPerHr } from './drilling';
+import { expectedWeatherShare } from './sea';
 import { annulusCapacityBblPerFt, hydrostaticPsi, maaspPsi } from './well';
 
 export const CONTRACTS = ['daywork', 'footage', 'turnkey'] as const;
 export type ContractType = (typeof CONTRACTS)[number];
 
 /** What the player picks on the plan screen. */
+/** The mud system: water-based, or oil-based where the region offers it (regions.json oilMud). */
+export type MudSystem = 'water' | 'oil';
+
 export interface PlanChoices {
   contract: ContractType;
   bit: BitType;
   /** Intermediate casing points, ft, shallowest first (production casing at TD isn't one). */
   casingPoints: number[];
+  /** Oil-based or water-based mud (absent: water-based, as every plan before save version 14). */
+  mud?: MudSystem;
 }
 
 /** A plan as the tour carries it: the choices and what they were priced at. */
@@ -82,6 +88,11 @@ export interface Section {
 /** Rig time, dollars per game hour (Sundog's own cost of running the rig). */
 export function rigHourDollars(rig: RigSpec): number {
   return (rig.dayRate / 24) * economy.rigTime.scale;
+}
+
+/** The mud systems the plan screen offers on a well: oil-based only where its region has it. */
+export function mudChoices(well: WellSpec): MudSystem[] {
+  return REGIONS[well.region]?.oilMud ? ['water', 'oil'] : ['water'];
 }
 
 /** The plan the well file suggests: its first contract, its bit and its casing points. */
@@ -230,7 +241,10 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
   let depth = well.startDepthFt;
   let life = 100;
   let bits = 1;
-  let mudDollars = 0;
+  const oil = choices.mud === 'oil';
+  const oilMud = drill.mud.oil;
+  // An oil-based system is built whole at spud.
+  let mudDollars = oil ? drill.mud.activeSystemBbl * oilMud.systemDollarsPerBbl : 0;
   let casingDollars = 0;
   let mud = well.startMudPpg;
   let sinceStand = 0;
@@ -248,7 +262,7 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
       mark();
     }
     if (s.mudPpg > mud) {
-      mudDollars += (s.mudPpg - mud) * drill.mud.activeSystemBbl * drill.mud.weightUpDollarsPerPpgBbl;
+      mudDollars += (s.mudPpg - mud) * drill.mud.activeSystemBbl * drill.mud.weightUpDollarsPerPpgBbl * (oil ? oilMud.weightUpFactor : 1);
       mud = s.mudPpg;
     }
     while (depth < s.baseFt - 1e-6) {
@@ -298,13 +312,26 @@ export function markupScale(well: WellSpec): number {
   return REGIONS[well.region]?.markupScale ?? 1;
 }
 
+/** The share of a well's time the weather should take offshore (0 on land). */
+export function weatherShare(well: WellSpec): number {
+  const sea = REGIONS[well.region]?.sea;
+  return sea ? expectedWeatherShare(well.rig, sea, well.start.month) : 0;
+}
+
 /** The plan priced: par, what Sundog is paid and the budget. */
 export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   const c = economy.contracts;
   const m = markupScale(well);
-  const tidy: PlanChoices = { ...choices, casingPoints: tidyCasingPoints(well, choices.casingPoints) };
+  const mud: MudSystem = choices.mud === 'oil' && mudChoices(well).includes('oil') ? 'oil' : 'water';
+  const tidy: PlanChoices = { ...choices, casingPoints: tidyCasingPoints(well, choices.casingPoints), mud };
   const par = parFor(well, tidy);
   const cost = parCost(par);
+  // The operator prices footage and turnkey on a water-based plan: oil-based
+  // mud is Sundog's choice and Sundog's cost there (on daywork the operator
+  // pays the mud, so the daywork budget follows the plan as picked).
+  // Offshore, the operator's footage and turnkey prices also allow for the
+  // weather the month should bring (docs/rules/GREYBANKS.md, section 4).
+  const priced = (tidy.mud === 'oil' ? parCost(parFor(well, { ...tidy, mud: 'water' })) : cost) * (1 + weatherShare(well));
   const footageFt = Math.max(1, well.tdFt - well.startDepthFt);
   let rate: number;
   let budget: number;
@@ -314,11 +341,11 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
       budget = cost * (1 + (well.budgetSlack ?? c.dayworkBudgetSlack));
       break;
     case 'footage':
-      budget = cost * (1 + c.footageMarkup * m);
+      budget = priced * (1 + c.footageMarkup * m);
       rate = budget / footageFt;
       break;
     case 'turnkey':
-      rate = cost * (1 + c.turnkeyMarkup * m);
+      rate = priced * (1 + c.turnkeyMarkup * m);
       budget = rate;
       break;
   }

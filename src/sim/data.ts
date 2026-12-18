@@ -113,6 +113,8 @@ export interface RegionSpec {
   depthFt: [number, number];
   /** Directional regions (Fireweed): the range of lateral lengths, ft. */
   lateralFt?: [number, number];
+  /** The plan screen offers oil-based mud on this region's wells (drilling.json mud.oil). */
+  oilMud?: boolean;
   /** The air the sim feels (docs/rules/ESKER.md, section 1). */
   climate?: { monthMeanF: number[]; daySpreadF: number; swingF: number; warmestHour: number };
   /**

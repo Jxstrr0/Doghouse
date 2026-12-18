@@ -6,8 +6,8 @@ import { createColumn } from '../../src/sim/column';
 import { forgetSavedWells, useSavedWell } from '../../src/sim/data';
 import { LATERAL } from '../sim/helpers/lateral';
 import { act, createTour, geometryOf, step, type Inputs, type TourState } from '../../src/sim/tour';
-import type { Units } from '../../src/ui/format';
-import { GAUGES, cabView, type CabView } from '../../src/ui/view';
+import { formatter, type Units } from '../../src/ui/format';
+import { GAUGES, cabView, radioView, type CabView } from '../../src/ui/view';
 import { afterEach } from 'vitest';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
@@ -175,5 +175,22 @@ describe('the section gauge', () => {
     expect(flipped.gauges.tf.level).toBe('warn'); // the DD wants high side
     expect(flipped.helper).toContain('low side');
     for (const units of ['oilfield', 'metric'] as const) for (const g of GAUGES) checkWords(cabView(s, units, ROTATE, g), `section ${units} ${g}`);
+  });
+
+  it('blanks the inclination and zone while the MWD is too hot (docs/rules/OSSARA.md, section 4)', () => {
+    useSavedWell(LATERAL);
+    const s = createTour('lateral-test', 'section-dark');
+    s.heat.bottomF = 400;
+    step(s, ROTATE, 1);
+    const v = cabView(s, 'oilfield', ROTATE, 'zone');
+    expect(v.gauges.inc.text).toBe('--');
+    expect(v.gauges.zone.text).toBe('--');
+    expect(v.gauges.zone.level).toBe('warn');
+    expect(v.helper).toContain('too hot');
+    expect(cabView(s, 'oilfield', ROTATE, 'inc').helper).toContain('too hot');
+    // The radio's temperature follows the units switch.
+    const dark = s.radio.calls.find((c) => c.key === 'radio.mwdDark')!;
+    expect(radioView(dark, formatter('metric')).text).toContain('\u00b0C');
+    for (const g of GAUGES) checkWords(cabView(s, 'metric', ROTATE, g), `dark ${g}`);
   });
 });

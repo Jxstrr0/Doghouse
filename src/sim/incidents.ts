@@ -20,8 +20,9 @@ export type CrewTask = (typeof CREW_TASKS)[number];
  */
 // breathingAir: the crew was working on breathing air (heavy gear, hard to
 // hear). noBreathingAir: H2S passed the exposure line before the crew was on
-// air (src/sim/h2s.ts); it is the only cause of an H2S exposure.
-export const INCIDENT_CAUSES = ['fastMode', 'ignoredFreezeUp', 'tiredCrew', 'secondHandKit', 'breathingAir', 'noBreathingAir', 'heavySea', 'none'] as const;
+// air (src/sim/h2s.ts); it is the only cause of an H2S exposure. heat: the
+// crew was on the heat rule, the air over 104 °F (src/sim/heat.ts).
+export const INCIDENT_CAUSES = ['fastMode', 'ignoredFreezeUp', 'tiredCrew', 'secondHandKit', 'breathingAir', 'noBreathingAir', 'heat', 'heavySea', 'none'] as const;
 export type IncidentCause = (typeof INCIDENT_CAUSES)[number];
 
 /** What happened, in a few plain words on the card and the radio. */

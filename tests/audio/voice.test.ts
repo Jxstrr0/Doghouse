@@ -58,6 +58,14 @@ const NOT_VOICED = [
   'radio.ddLow',
   'radio.ddOutAbove',
   'radio.ddOutBelow',
+  // Ossara's salt and heat calls stay radio text: recorded voice is kept to key
+  // callouts and danger (Kelbo, 18 Dec 2026), and these are routine.
+  'radio.saltTight',
+  'radio.mwdDark',
+  'radio.mwdBack',
+  'radio.drillingBreakLate',
+  'radio.heatOn',
+  'radio.heatOff',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */

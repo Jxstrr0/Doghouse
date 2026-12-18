@@ -15,10 +15,15 @@
 // rises and speeds up near the surface. With the pumps off it also migrates
 // up through the mud by itself.
 //
-// Depths are true vertical feet (vertical wells only so far). Volumes are bbl.
+// Positions are measured depth, ft along the hole; a slug's weight acts only
+// over the true vertical depth it spans (`profile`, docs/rules/FIREWEED.md
+// section 2), so mud lying in a horizontal lateral weighs nothing on the
+// bottom. On a vertical well there is no profile and the two are the same.
+// Volumes are bbl.
 // Pure: no DOM, no clock, no Math.random.
 
 import tuning from '../data/tuning/well.json';
+import { incAt, tvdAt, type Profile } from './path';
 
 const PSI_PER_FT_PER_PPG = tuning.psiPerFtPerPpg;
 const ATMOSPHERIC_PSI = tuning.fluids.atmosphericPsi;
@@ -44,9 +49,12 @@ export interface Column {
 
 /** The hole's shape, from the rig's pipe and hole sizes. */
 export interface Geometry {
+  /** Measured depth of the bit, ft. */
   depthFt: number;
   stringBblPerFt: number;
   annulusBblPerFt: number;
+  /** The hole's path, on a directional well (null or missing: vertical). */
+  profile?: Profile | null;
 }
 
 /** A slug and where it sits in the annulus, ft (top can't go above the surface). */
@@ -136,12 +144,18 @@ export function fluidLevelFt(col: Column, geo: Geometry): number {
   return Math.max(0, geo.depthFt - volumeBbl(col.annulus) / geo.annulusBblPerFt);
 }
 
-/** Weight of the annulus fluid above a depth, psi: the sum of 0.052 x density x height. */
-export function annulusHydrostaticPsi(layout: readonly Placed[], depthFt: number): number {
+/**
+ * Weight of the annulus fluid above a (measured) depth, psi: the sum of
+ * 0.052 x density x vertical height, the height being the TVD the slug spans.
+ */
+export function annulusHydrostaticPsi(layout: readonly Placed[], depthFt: number, profile?: Profile | null): number {
   let psi = 0;
   for (const p of layout) {
-    const h = Math.min(p.baseFt, depthFt) - p.topFt;
-    if (h > 0) psi += PSI_PER_FT_PER_PPG * p.slug.ppg * h;
+    const base = Math.min(p.baseFt, depthFt);
+    if (base <= p.topFt) continue;
+    // Up-dip stretches of a lateral count against (h < 0): weight is TVD only.
+    const h = profile ? tvdAt(profile, base) - tvdAt(profile, p.topFt) : base - p.topFt;
+    psi += PSI_PER_FT_PER_PPG * p.slug.ppg * h;
   }
   return psi;
 }
@@ -157,9 +171,10 @@ export function annulusPsiAt(
   surfacePsi: number,
   frictionPsi: number,
   holeDepthFt: number,
+  profile?: Profile | null,
 ): number {
   const share = holeDepthFt > 0 ? Math.min(1, depthFt / holeDepthFt) : 0;
-  return surfacePsi + annulusHydrostaticPsi(layout, depthFt) + frictionPsi * share;
+  return surfacePsi + annulusHydrostaticPsi(layout, depthFt, profile) + frictionPsi * share;
 }
 
 /** Weight of everything in the drill string, psi. */
@@ -168,8 +183,14 @@ export function stringHydrostaticPsi(col: Column, geo: Geometry): number {
   let top = 0;
   for (const slug of col.string) {
     const base = top + slug.bbl / geo.stringBblPerFt;
-    const h = Math.min(base, geo.depthFt) - Math.min(top, geo.depthFt);
-    if (h > 0) psi += PSI_PER_FT_PER_PPG * slug.ppg * h;
+    const lo = Math.min(top, geo.depthFt);
+    const hi = Math.min(base, geo.depthFt);
+    if (hi <= lo) {
+      top = base;
+      continue;
+    }
+    const h = geo.profile ? tvdAt(geo.profile, hi) - tvdAt(geo.profile, lo) : hi - lo;
+    psi += PSI_PER_FT_PER_PPG * slug.ppg * h;
     top = base;
   }
   return psi;
@@ -282,11 +303,11 @@ export function loseAt(col: Column, geo: Geometry, depthFt: number, bbl: number)
  * worth of the liquid just above it. Worked from the bottom up, so a gas
  * slug that catches the one above joins it (a stream of bubbles rises as
  * one gas cut zone instead of a stack of thin slices). Gas at the top of the
- * fluid stays put.
+ * fluid stays put. Up a slanted hole gas climbs `ft` times cos(inclination)
+ * along it (Fireweed section 2): it sits still in a horizontal lateral.
  */
 export function migrate(col: Column, geo: Geometry, ft: number): void {
   if (ft <= 0) return;
-  const want = ft * geo.annulusBblPerFt;
   const a = col.annulus;
   let i = 0;
   while (i < a.length) {
@@ -295,7 +316,7 @@ export function migrate(col: Column, geo: Geometry, ft: number): void {
       continue;
     }
     const moved: Slug[] = [];
-    let need = want;
+    let need = ft * geo.annulusBblPerFt * slantFactor(a, i, geo);
     let j = i + 1;
     for (; j < a.length && need > 0; j++) {
       const above = a[j] as Slug;
@@ -323,6 +344,16 @@ export function migrate(col: Column, geo: Geometry, ft: number): void {
   normalize(a);
 }
 
+/** cos(inclination) where annulus slug `i` sits (1 on a vertical well). */
+function slantFactor(a: readonly Slug[], i: number, geo: Geometry): number {
+  if (!geo.profile) return 1;
+  let below = 0;
+  for (let k = 0; k < i; k++) below += (a[k] as Slug).bbl;
+  const base = geo.depthFt - below / geo.annulusBblPerFt;
+  const mid = base - (a[i] as Slug).bbl / geo.annulusBblPerFt / 2;
+  return Math.max(0, Math.cos((incAt(geo.profile, Math.max(0, mid)) * Math.PI) / 180));
+}
+
 /**
  * Sets every gas slug's volume from its pressure (Boyle's law). Two passes,
  * because a slug's size moves the depths and so the pressures.
@@ -334,7 +365,7 @@ export function expandGas(col: Column, geo: Geometry, surfacePsi: number, fricti
     for (const p of layout) {
       if (p.slug.fluid !== 'gas') continue;
       const mid = (p.topFt + p.baseFt) / 2;
-      const psi = annulusPsiAt(layout, mid, surfacePsi, frictionPsi, geo.depthFt);
+      const psi = annulusPsiAt(layout, mid, surfacePsi, frictionPsi, geo.depthFt, geo.profile);
       p.slug.bbl = p.slug.pv / (psi + ATMOSPHERIC_PSI);
     }
   }
@@ -381,7 +412,7 @@ export function solveClosedWell(
     .filter((p) => p.slug.fluid === 'gas')
     .map((p) => {
       const mid = (p.topFt + p.baseFt) / 2;
-      return { pv: p.slug.pv, below: annulusPsiAt(layout, mid, 0, frictionPsi, geo.depthFt) };
+      return { pv: p.slug.pv, below: annulusPsiAt(layout, mid, 0, frictionPsi, geo.depthFt, geo.profile) };
     });
   const topPpg = col.annulus[col.annulus.length - 1]?.ppg ?? 0;
   const excess = (psi: number): number => {

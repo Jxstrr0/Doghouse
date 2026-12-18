@@ -27,6 +27,9 @@
 //   v11.json       the first save with sour gas: the practice well with its
 //                  deep dolomite made sour (2 ppm a gas unit), 30 minutes
 //                  in, the crew on air and scavenger in the mud
+//   v12.json       the first save with a well path: the practice lateral
+//                  (tests/sim/helpers/lateral.ts) five minutes rotating,
+//                  then sliding round the curve to 24 degrees, mid-slide
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -268,6 +271,31 @@ describe('the depth log (version 7)', () => {
     // Scavenger catches nine tenths of what the sour dolomite gives.
     expect(session.tour.h2s.ppm).toBeCloseTo(session.tour.h2s.rawPpm * 0.1, 6);
     expect(session.tour.h2s.rawPpm).toBeGreaterThan(0);
+  });
+
+  it('loads v12.json mid-slide on its curve, and the slide goes on building angle', () => {
+    const save = migrate(JSON.parse(fixture('v12.json')));
+    expect(save.well.path).toBeDefined();
+    expect(save.tour.path?.slide).not.toBeNull();
+    const inc = save.tour.path?.incDeg ?? 0;
+    expect(inc).toBeGreaterThan(23);
+    const session = sessionFromSave(save, settings());
+    const slide: Inputs = { wobKlb: 40, rpm: 0, gpm: 600, mudTargetPpg: 11.2, chokeOpen: 0 };
+    for (let i = 0; i < 120; i++) step(session.tour, slide, 1);
+    expect(session.tour.live.sliding).toBe(true);
+    expect(session.tour.live.incDeg).toBeGreaterThan(inc);
+  });
+
+  it('loads every older save as a vertical well', () => {
+    const save = migrate(JSON.parse(fixture('v11.json')));
+    expect(save.tour.path).toBeNull();
+    expect(save.tour.stalled).toBe(false);
+  });
+
+  it('refuses a path on a well that has none', () => {
+    const save = JSON.parse(fixture('v12.json'));
+    delete save.well.path;
+    expect(() => migrate(save)).toThrow(SaveFormatError);
   });
 
   it('refuses a save with unknown kit or a bent career', () => {

@@ -42,6 +42,9 @@ const NOT_VOICED = [
   'radio.h2sTreat',
   'radio.h2sTreated',
   'radio.h2sExposure',
+  // Milestone 10's directional calls: text with the radio crackle until the
+  // Fireweed voice batch is quoted and Kelbo says yes.
+  'radio.stall',
   // Built from the incident list, never said: sour gas work doesn't roll for a near miss.
   'radio.nearMiss.gasExposure',
 ];

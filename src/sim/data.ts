@@ -11,6 +11,7 @@ import lossesWell from '../data/wells/losses.json';
 import rockJson from '../data/tuning/rock.json';
 import type { Layer } from './well';
 import type { ContractType } from './plan';
+import type { PathPlan } from './path';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
@@ -69,6 +70,8 @@ export interface RigSpec {
   pipeIdIn: number;
   /** Upgrades built into this rig (the triple's autodriller): Sundog gets them new when it moves to it. */
   comesWith?: string[];
+  /** The top drive's torque limit, kft-lb (path.json's default if not set; docs/rules/FIREWEED.md section 5). */
+  torqueLimitKftLb?: number;
 }
 
 export const RIGS = rigsJson as unknown as Record<RigId, RigSpec>;
@@ -115,6 +118,8 @@ export interface WellLayer {
   hazard?: Hazard;
   /** Sour gas: ppm of H2S at the shakers for each gas unit, once the bit opens it (docs/rules/COLDSPRING.md, section 3). */
   sour?: number;
+  /** The lateral's target zone on a directional well (docs/rules/FIREWEED.md, section 3). */
+  target?: boolean;
 }
 
 /** The three lessons a Relief driller plays after the guided first tour. */
@@ -167,6 +172,12 @@ export interface WellSpec {
   budgetSlack?: number;
   start: { month: number; day: number; minute: number };
   layers: WellLayer[];
+  /**
+   * A directional well's planned path (docs/rules/FIREWEED.md, section 2):
+   * kickoff, build rate and lateral. Depths in the layers are TVD; tdFt is
+   * measured depth. Casing points sit above the kickoff. None: a vertical well.
+   */
+  path?: PathPlan;
 }
 
 export const WELLS: Record<string, WellSpec> = {
@@ -199,9 +210,18 @@ export function wellById(id: string): WellSpec | undefined {
   return savedWells.get(id) ?? WELLS[id];
 }
 
+/**
+ * Whether fluid can flow from a layer into the hole. A lateral's target shale
+ * is fractured (that is why it is the target), so it gives gas and can kick
+ * like permeable rock (docs/rules/FIREWEED.md).
+ */
+export function canFlow(layer: WellLayer): boolean {
+  return (ROCKS[layer.rock]?.permeable === true || layer.target === true) && layer.cPerm > 0;
+}
+
 /** A well layer as the pressure model reads it. */
 export function toPressureLayer(layer: WellLayer): Layer {
-  const permeable = ROCKS[layer.rock].permeable && layer.cPerm > 0;
+  const permeable = canFlow(layer);
   return {
     topFt: layer.topFt,
     baseFt: layer.baseFt,

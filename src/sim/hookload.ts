@@ -30,6 +30,17 @@ function bhaOf(rigId: string): { ft: number; odIn: number; idIn: number } {
   return tuning.bha[(rigId in tuning.bha ? rigId : 'default') as Listed];
 }
 
+/** Length of the bottomhole assembly (the collars), ft. */
+export function bhaFt(rigId: string): number {
+  return bhaOf(rigId).ft;
+}
+
+/** The collars' weight in air, lb per ft. */
+export function collarLbPerFt(rigId: string): number {
+  const bha = bhaOf(rigId);
+  return tubeLbPerFt(bha.odIn, bha.idIn, false);
+}
+
 /** The travelling block (and top drive) the hook load always includes, klb. */
 export function blockKlb(rigId: string): number {
   const b = tuning.blockKlb as Record<string, number>;
@@ -187,15 +198,24 @@ export type StringMotion = 'rotating' | 'still' | 'pickUp' | 'slackOff' | 'slips
  * picking up and partly taken off sliding down, less the weight on bit.
  * In the slips the hook holds only the block.
  */
-export function hookLoadKlb(p: { blockKlb: number; freeKlb: number; wobKlb: number; dragPct: number; motion: StringMotion }): number {
+export function hookLoadKlb(p: {
+  blockKlb: number;
+  freeKlb: number;
+  wobKlb: number;
+  dragPct: number;
+  motion: StringMotion;
+  /** Friction along a slanted hole, klb (docs/rules/FIREWEED.md section 5): added picking up, taken off slacking off. */
+  frictionKlb?: number;
+}): number {
   const drag = Math.max(0, p.dragPct) / 100;
+  const friction = Math.max(0, p.frictionKlb ?? 0);
   switch (p.motion) {
     case 'slips':
       return p.blockKlb;
     case 'pickUp':
-      return p.blockKlb + p.freeKlb * (1 + drag);
+      return p.blockKlb + p.freeKlb * (1 + drag) + friction;
     case 'slackOff':
-      return p.blockKlb + Math.max(0, p.freeKlb * (1 - tuning.brake.slackOffDragShare * drag) - p.wobKlb);
+      return p.blockKlb + Math.max(0, p.freeKlb * (1 - tuning.brake.slackOffDragShare * drag) - friction - p.wobKlb);
     default:
       return p.blockKlb + Math.max(0, p.freeKlb - p.wobKlb);
   }

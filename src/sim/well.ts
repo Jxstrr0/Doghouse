@@ -232,12 +232,19 @@ export interface OpenHoleReading {
  *
  * The kick side is read at each layer's deepest open point; the loss side at
  * whichever end of the layer is worse.
+ *
+ * Depths here are TVD. On a directional well `openFt(top, base)` gives the
+ * feet of hole along the path inside a layer's open band (the influx cap
+ * included, docs/rules/FIREWEED.md section 2), and `holeDepthFt` is the
+ * deepest TVD the open hole reaches; on a vertical well the open feet are
+ * just base - top.
  */
 export function readOpenHole(
   layers: readonly Layer[],
   shoeFt: number,
   holeDepthFt: number,
   pressure: number | ((depthFt: number) => number),
+  openFt?: (topFt: number, baseFt: number) => number,
 ): OpenHoleReading {
   const psiAt = typeof pressure === 'number' ? (ft: number) => hydrostaticPsi(pressure, ft) : pressure;
   const out: LayerReading[] = [];
@@ -249,8 +256,8 @@ export function readOpenHole(
   for (const layer of layers) {
     const top = Math.max(layer.topFt, shoeFt);
     const base = Math.min(layer.baseFt, holeDepthFt);
-    const openFt = base - top;
-    if (openFt <= 0) continue;
+    if (base - top <= 0) continue;
+    const layerOpenFt = openFt ? openFt(top, base) : base - top;
 
     const atBase = psiAt(base);
     const underbalancePsi = hydrostaticPsi(layer.porePpg, base) - atBase;
@@ -267,8 +274,8 @@ export function readOpenHole(
       }
       fracMargin = Math.min(fracMargin, -over / (PSI_PER_FT_PER_PPG * ft));
     }
-    const layerInflux = layer.permeable ? influxBblPerMin(layer.cPerm, underbalancePsi, openFt) : 0;
-    const layerLoss = lossBblPerMin(layer.cLoss, overFracPsi, openFt);
+    const layerInflux = layer.permeable ? influxBblPerMin(layer.cPerm, underbalancePsi, layerOpenFt) : 0;
+    const layerLoss = lossBblPerMin(layer.cLoss, overFracPsi, layerOpenFt);
 
     influx += layerInflux;
     loss += layerLoss;
@@ -276,7 +283,7 @@ export function readOpenHole(
 
     out.push({
       layer,
-      openFt,
+      openFt: layerOpenFt,
       depthFt: base,
       underbalancePsi,
       overFracPsi,

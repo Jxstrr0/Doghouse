@@ -286,6 +286,7 @@ export const en = {
   'radio.casingPoint': 'That\u2019s the casing point at {depthFt}. Circulate it clean, then we run casing.',
   'radio.casingStart': 'Running casing. Trip out, run it, cement it, trip back in: about {hours} hours.',
   'radio.casingDone': 'Casing\u2019s cemented at {depthFt}. Drill out {newFt} and we\u2019ll test the shoe.',
+  'radio.stall': 'Top drive\u2019s stalled out. Take some weight off and let her turn again.',
   'radio.leakOffStart': 'Holding up for the leak-off test on the new shoe.',
   'radio.leakOff': 'Shoe tested to {ppg}. MAASP is {maasp} with this mud.',
   'radio.leakOffPoor': 'Shoe leaked off early at {ppg}, short of the {forecast} forecast. Poor cement job. MAASP is only {maasp}.',

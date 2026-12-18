@@ -1,0 +1,34 @@
+{
+  "about": "Directional wells (docs/rules/FIREWEED.md, sections 2 to 6). A well with a path is drilled straight down to the kickoff point, builds angle at burPer100Ft through the curve and lands in a lateral. The sim keeps the bit's inclination and TVD as it goes (average-angle method) and a survey every surveyEveryFt. A mud motor turns the bit from the flow: bit rpm = surface rpm + motorRevPerGal x gpm. Rotating holds angle in the curve and drops rotateDropPer100Ft in the lateral (over rotateDropAboveDeg); sliding (rotary at zero, drilling) builds or drops slideYieldPer100Ft, give or take slideYieldNoise drawn per slide. maxIncDeg stops a bit turning back on itself. dipMaxDeg: the true dip along the lateral is drawn from the steer stream within plus or minus this (Fireweed section 4); hole drilled at lateralFromDeg or more counts as lateral for the in-zone %. A directional bottomhole assembly is short (bhaFt of motor, MWD and collars, the weight coming from pipe higher up), so only that much of the string near the bit weighs as collars. Influx counts open hole along the hole, but only the influxOpenFtMax nearest the bit. Gas migrates at the usual speed times cos(inclination). Friction (soft string): mu by where the pipe lies, raised by a cuttings bed (x (1 + cuttings % / bedMuPct)); sliding loses all of it from the weight reaching the bit, rotating only rotateDragShare of it. Torque = friction x pipe radius + bitMu x WOB x bit diameter / 36. A top drive past its torque limit (rigs.json torqueLimitKftLb, else defaultTorqueLimitKftLb) stalls until the torque falls under unstallShare of it. Hole cleaning by inclination: minAvFtMin is the annular velocity below which a bed builds; at cleanAboveDeg and over, cleaning also needs cleanRpm; every 100 ft slid there adds slideBedPctPer100Ft to the bed.",
+  "surveyEveryFt": 93,
+  "motorRevPerGal": 0.25,
+  "rotateDropPer100Ft": 0.3,
+  "rotateDropAboveDeg": 60,
+  "slideYieldPer100Ft": 10,
+  "slideYieldNoise": 0.15,
+  "maxIncDeg": 100,
+  "dipMaxDeg": 0.6,
+  "lateralFromDeg": 80,
+  "influxOpenFtMax": 500,
+  "bhaFt": 150,
+  "friction": {
+    "muCased": 0.2,
+    "muWater": 0.3,
+    "muOil": 0.2,
+    "bedMuPct": 50,
+    "rotateDragShare": 0.1,
+    "bitMu": 0.25,
+    "defaultTorqueLimitKftLb": 30,
+    "unstallShare": 0.9
+  },
+  "cleaning": {
+    "minAvFtMin": [
+      { "fromDeg": 0, "ftMin": 120 },
+      { "fromDeg": 30, "ftMin": 200 },
+      { "fromDeg": 60, "ftMin": 180 }
+    ],
+    "cleanAboveDeg": 30,
+    "cleanRpm": 100,
+    "slideBedPctPer100Ft": 2
+  }
+}

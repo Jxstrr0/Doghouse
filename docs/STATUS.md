@@ -97,8 +97,10 @@ How the 3D rig is built and lit is in `docs/RIG.md`.
       `?scene=blowout` to watch it
 - [x] Phone budget in the PR check: under 50 draw calls and 6k triangles on
       every tier, particle sizes capped, rig pack 0.8 MB on phones
-- [ ] Frame rate on a real 2021 mid-range Android (the plan's target phone):
-      needs Kelbo's phone with `?perf=1`
+- [x] Frame rate on a real phone: about 60 fps on Kelbo's iPhone in the
+      blowout scene, the heaviest one (18 Dec 2026), well over the 30 fps goal
+- [ ] Frame rate on a 2021 mid-range Android (the plan's target phone), if
+      one turns up
 
 ## Milestone 5: plan and report (done, 0.5.0.0)
 
@@ -152,10 +154,12 @@ Esker's rules, targets and what was built in `docs/rules/ESKER.md`.
 - [x] The balance bot: four drivers over 1,000 wells and whole careers
       (`npm run balance`, report in `docs/BALANCE.md`). Its first run moved
       daywork overtime to rig cost and added rig repairs after a blowout
-- [ ] Targets the bot still misses, for Kelbo to weigh (in `docs/BALANCE.md`):
-      greedy crews' incidents at 2.8x careful (target 3x), half of kicks in
-      the 30 to 90 second band, the first upgrade affordable at once with
-      $250k to start
+- [x] Targets the bot missed, weighed by Kelbo (18 Dec 2026): greedy crews'
+      incidents at 2.8x careful and the beginner's warning sign on 99% of
+      wells are fine; kick speed waits for the newcomer playtest; the senior
+      bar waits for rank; a lost-time incident stays at -15 reputation. A new
+      career now starts with $15k (was $250k) and the extra mud pump costs
+      $110k (was $250k)
 - [ ] Water from a shallow flow barely changes the mud weight (the hopper
       puts it back): the radio and the washed-out shoe carry it for now
 
@@ -181,6 +185,24 @@ How the sound works is in `docs/SOUND.md`; the voices in `docs/VOICES.md`.
 - [x] The saves and account Workers uploaded to Cloudflare with Doghouse in
       them (17 December 2026), and cloud backup switched on
 
+## Milestone 8: Coldspring Foothills (in progress)
+
+The region's rules are in `docs/rules/COLDSPRING.md`, written first as the
+plan asks. The work, in the order it lands:
+
+- [x] Rules page: sour gas, hard dolomite, high pressure, the triple, Senior
+      driller, the bot's targets
+- [ ] Region and triple pad rig data, a third hole size, Senior driller
+      playable
+- [ ] Sour gas (H2S) in the sim: the H2S lamp, masks, the 50 ppm stop,
+      scavenger, exposure incidents (save version 11)
+- [ ] Eight Coldspring well templates, through the template checker
+- [ ] The kill sheet the player fills in, from Senior driller
+- [ ] H2S siren (synth) and the radio calls as text; recorded voices only
+      after a quote and Kelbo's yes
+- [ ] Balance bot run on Coldspring against the targets
+- [ ] Release 0.8.0.0
+
 ## Milestone 9: full 3D cab with the brake (in progress)
 
 How the landscape cab works is in `docs/CAB.md`; the hook-load model in
@@ -205,7 +227,7 @@ rig with the autodriller holds the weight for you. Portrait keeps the fader.
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
 and the newcomer catches a kick by their second tour.
 
-**The wider world**: 8 Coldspring Foothills, 10 Fireweed
+**The wider world**: 10 Fireweed
 Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
 
 **Release**: 12, version 1.0.

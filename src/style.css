@@ -31,6 +31,8 @@
   --danger-ink: #2a0503;
   --band: rgba(232, 238, 245, 0.16); /* the mud window on the hole view */
   --focus: #7cc4ff;      /* keyboard focus ring */
+  --ll-purple: #7b3fc4;  /* Longlight purple: the Supporter badge */
+  --ll-ivory: #faf9f5;   /* Longlight ivory: words on the badge */
 
   /* Rock colours on the hole view. */
   --rock-shale: #4a5563;

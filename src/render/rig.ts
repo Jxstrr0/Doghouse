@@ -51,6 +51,8 @@ export interface RigScene {
    * not under the chips and tabs, from -1 (bottom) to 1 (top).
    */
   resize(width: number, height: number, clear: { bottom: number; top: number }, pixelRatio: number): void;
+  /** The Longlight Supporter crew kit (looks only): purple hard hats and the pennant on the crown. */
+  setSupporter(yes: boolean): void;
   dispose(): void;
 }
 
@@ -406,6 +408,47 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   const fx = createBlowoutFx(small);
   scene.add(fx.group);
   owned.push(crew, snow, fx);
+
+  // --- The Supporter pennant on the derrick (render.json supporter) ----------
+  // A short staff clamped to the front left leg, in the driller's view, with
+  // a Longlight purple pennant and an ivory stripe streaming out to the left:
+  // one vertex-coloured mesh, hidden unless the player is a Supporter.
+  const S = tuning.supporter;
+  const pennant = new THREE.Group();
+  // The derrick narrows from mastBaseHalf at the floor to mastTopHalf at the crown.
+  const legHalf = R.mastBaseHalf - ((R.mastBaseHalf - R.mastTopHalf) * S.heightM) / R.mastHeight;
+  pennant.position.set(-legHalf - 0.08, S.heightM, legHalf);
+  pennant.rotation.y = Math.PI; // the flag is drawn along +x; this sends it out to the left
+  // The flag: a triangle from the staff out to the tip, and a thin ivory
+  // stripe along its middle; drawn from both sides.
+  const flagShape = (h: number, len: number, hex: string, z: number): THREE.BufferGeometry => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, h / 2, z, 0, -h / 2, z, len, 0, z], 3));
+    const c = colour(hex);
+    g.setAttribute('color', new THREE.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b], 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  // The staff, painted the same way so staff and flag are one draw call.
+  const staffGeometry = new THREE.BoxGeometry(0.06, S.staffM, 0.06).translate(0, S.staffM / 2, 0).toNonIndexed();
+  staffGeometry.deleteAttribute('uv'); // the flag has none, and merged parts must match
+  const staffColour = colour(S.staff);
+  staffGeometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: staffGeometry.getAttribute('position').count }, () => [staffColour.r, staffColour.g, staffColour.b]).flat(), 3));
+  // The stripe sits a hair off each face, so it shows from both sides.
+  const flagStripe = (z: number): THREE.BufferGeometry => flagShape(S.flagHighM * 0.22, S.flagM * 0.8, S.stripe, z);
+  const flagGeometry = own(mergeGeometries([flagShape(S.flagHighM, S.flagM, S.flag, 0), flagStripe(0.01), flagStripe(-0.01)]));
+  flagGeometry.translate(0, S.staffM - S.flagHighM / 2, 0);
+  // The flag turns about the staff, so it and the staff are separate pieces
+  // of one mesh: the staff's vertices sit on the turning axis and barely move.
+  const pennantGeometry = own(mergeGeometries([staffGeometry, flagGeometry]));
+  staffGeometry.dispose();
+  // Lit like the snow: by the sky, and the floods at night (set each frame),
+  // since the floods' lamps don't reach this high on the leg.
+  const flagMaterial = own(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const flag = new THREE.Mesh(pennantGeometry, flagMaterial);
+  pennant.add(flag);
+  pennant.visible = false;
+  scene.add(pennant);
   // ?weather=clear, cloud or snow forces the weather, for testing.
   const weatherPin = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('weather');
   const W = tuning.weather;
@@ -500,6 +543,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     snow.uniforms.uAmount!.value = w.snowfall;
     // Flakes catch the light brightly (they are lit from every side).
     (snow.uniforms.uColour!.value as THREE.Color).copy(snowColour).multiply(lit).multiplyScalar(1.8);
+    if (pennant.visible) flagMaterial.color.copy(lit).multiplyScalar(S.litGain);
   }
 
   function update(state: TourState, dt: number, still: boolean, sceneClock: number | null): void {
@@ -538,6 +582,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
 
     // The crew works the connection, or clears the rig.
     crew.update(dt, realClock, pose.slips, lost ? { crew: lost.crew, t: sceneT } : null, still);
+    // The pennant streams off the crown with a slow flutter (still with reduced motion).
+    if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
     // Reduced motion: the particles and the flicker hold still.
     fx.group.visible = !!blow;
     if (blow && state.lost) fx.update(flickerClock, blow.spray, blow.fire, blow.smoke, lit, state.lost.reason === 'bop');
@@ -597,6 +643,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     },
     update,
     resize,
+    setSupporter(yes) {
+      crew.setSupporter(yes);
+      pennant.visible = yes;
+    },
     dispose() {
       disposed = true;
       for (const o of owned) o.dispose();

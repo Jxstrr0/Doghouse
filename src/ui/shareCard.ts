@@ -10,6 +10,7 @@
 
 import { t } from '../data/strings';
 import { handOverFile, type FileResult } from '../game/save/safety';
+import { isSupporter } from '../game/supporter';
 import type { ReportLevel, ReportView } from './report';
 
 export const SHARE_W = 1080;
@@ -40,8 +41,11 @@ function rounded(x: CanvasRenderingContext2D, left: number, top: number, w: numb
   x.closePath();
 }
 
-/** Draws the report onto a new 1080 × 1350 canvas. */
-export function drawShareCard(view: ReportView): HTMLCanvasElement {
+/**
+ * Draws the report onto a new 1080 × 1350 canvas. `supporter` adds the
+ * Longlight Supporter badge to the chip row (Kelbo, 18 Dec 2026: looks only).
+ */
+export function drawShareCard(view: ReportView, supporter = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = SHARE_W;
   c.height = SHARE_H;
@@ -65,6 +69,8 @@ export function drawShareCard(view: ReportView): HTMLCanvasElement {
     warnInk: cssVar('--warn-ink', '#241500'),
     dangerInk: cssVar('--danger-ink', '#2a0503'),
     ground: cssVar('--ground', '#10161e'),
+    llPurple: cssVar('--ll-purple', '#7b3fc4'),
+    llIvory: cssVar('--ll-ivory', '#faf9f5'),
   };
   const font = cssVar('--font', 'system-ui, sans-serif');
   const accent = (level: ReportLevel, normal: string): string =>
@@ -115,6 +121,19 @@ export function drawShareCard(view: ReportView): HTMLCanvasElement {
   };
   chip(view.safety.chip, view.safety.level);
   if (view.assisted) chip(view.assisted, 'ok');
+  if (supporter) {
+    // The Supporter badge: Longlight purple with ivory words, the studio's colours.
+    const text = t('share.supporter');
+    const w = Math.min(x.measureText(text).width + 36, W - PAD - chipX);
+    if (w >= 80) {
+      rounded(x, chipX, y, w, 46, 23);
+      x.fillStyle = col.llPurple;
+      x.fill();
+      x.fillStyle = col.llIvory;
+      x.fillText(fit(x, text, w - 36), chipX + 18, y + 33);
+      chipX += w + 14;
+    }
+  }
   y += 62;
 
   // The hero panel: the big number, what it is, and the hours.
@@ -335,7 +354,7 @@ function drawDerrick(x: CanvasRenderingContext2D, cx: number, ground: number, h:
 export async function shareReport(view: ReportView, fileName: string): Promise<FileResult> {
   // The game's own font must be in before the canvas uses it.
   await document.fonts?.ready;
-  const canvas = drawShareCard(view);
+  const canvas = drawShareCard(view, isSupporter());
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return 'failed';
   return handOverFile(blob, fileName);

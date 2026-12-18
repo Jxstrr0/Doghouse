@@ -32,7 +32,7 @@
     },
     "extraPump": {
       "about": "Extra mud pump: the top of the pump range rises by gpmFactor (cleaner hole, higher ECD).",
-      "price": 250000,
+      "price": 110000,
       "kind": "rig",
       "gpmFactor": 1.5
     },

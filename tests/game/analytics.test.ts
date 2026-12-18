@@ -41,12 +41,12 @@ describe('play counts', () => {
   });
 
   it('counts only on the live address, never on itch.io, never once switched off', () => {
-    expect(countsOn('doghouse.longlight.games', true)).toBe(true);
-    expect(countsOn('doghouse.longlight.games', false)).toBe(false);
+    expect(countsOn('flarestack.longlight.games', true)).toBe(true);
+    expect(countsOn('flarestack.longlight.games', false)).toBe(false);
     expect(countsOn('localhost', true)).toBe(false);
     expect(countsOn('kelbo.itch.io', true)).toBe(false);
     expect(onItch('html-classic.itch.zone')).toBe(true);
-    expect(onItch('doghouse.longlight.games')).toBe(false);
+    expect(onItch('flarestack.longlight.games')).toBe(false);
   });
 
   it('stores "off" only while switched off, under doghouse.analytics', () => {

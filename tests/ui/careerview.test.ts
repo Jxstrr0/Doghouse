@@ -25,7 +25,7 @@ describe('the career screen', () => {
     checkWords(v);
     expect(v.title).toBe('Relief driller at Sundog Drilling');
     expect(v.promotion).toBe('To Driller: 0 of 3 wells handed over.');
-    expect(v.money).toEqual({ label: 'Money on hand', value: '$250,000', level: 'ok' });
+    expect(v.money).toEqual({ label: 'Money on hand', value: '$15,000', level: 'ok' });
     expect(v.reputation).toBe('Reputation 20 of 100');
     expect(v.change).toBeNull();
     expect(v.offers).toHaveLength(3);
@@ -62,8 +62,12 @@ describe('the career screen', () => {
     expect(v.change).toBe('Last well: +$45,210, reputation +7. You\u2019re promoted to Driller.');
     expect(v.promoted).toBe(true);
     expect(v.title).toBe('Driller at Sundog Drilling');
-    // Senior driller isn't played yet.
-    expect(v.promotion).toBe('Senior driller opens with Coldspring Foothills, later in the game.');
+    // Next up is Senior driller, from Coldspring Foothills (milestone 8).
+    expect(v.promotion).toBe('To Senior driller: 0 of 5 wells handed over, reputation 40.');
+    // Toolpush isn't played yet.
+    expect(careerView({ ...after, rank: 'senior' }, formatter('oilfield')).promotion).toBe(
+      'Toolpush opens with Fireweed Basin and Ossara Dunes, later in the game.',
+    );
     // A driller may also drill on footage where the well offers it.
     expect(v.offers.some((card) => card.contracts === 'Daywork or footage')).toBe(true);
   });
@@ -77,7 +81,7 @@ describe('the career screen', () => {
   });
 
   it('lists the rig shop: new and second-hand prices, and what is on the rig', () => {
-    const v = careerView(newCareer('test'), formatter('oilfield'));
+    const v = careerView({ ...newCareer('test'), money: 50000 }, formatter('oilfield'));
     const pvt = v.shop.items.find((item) => item.id === 'pvt');
     expect(pvt).toMatchObject({
       name: expect.any(String),
@@ -86,8 +90,8 @@ describe('the career screen', () => {
       buyNew: { label: 'New $40,000', price: 40000, affordable: true },
       buySecondHand: { label: 'Second-hand $24,000', price: 24000, affordable: true },
     });
-    // With $200,000 on hand the extra pump is only affordable second-hand.
-    const short = careerView({ ...newCareer('test'), money: 200000 }, formatter('oilfield'));
+    // With $100,000 on hand the extra pump ($110k) is only affordable second-hand.
+    const short = careerView({ ...newCareer('test'), money: 100000 }, formatter('oilfield'));
     const pump = short.shop.items.find((item) => item.id === 'extraPump');
     expect(pump?.kind).toBe('Stays with the rig');
     expect(pump?.buyNew?.affordable).toBe(false);
@@ -110,13 +114,15 @@ describe('the career screen', () => {
 
   it('offers the double from Driller, less the single as a trade-in', () => {
     const relief = careerView(newCareer('test'), formatter('oilfield'));
-    expect(relief.shop.rigs).toHaveLength(1);
-    const [double] = relief.shop.rigs;
+    expect(relief.shop.rigs.map((r) => r.rig)).toEqual(['double', 'triple']);
+    const [double, triple] = relief.shop.rigs;
     expect(double?.rig).toBe('double');
     expect(double?.facts).toBe('$600,000, less $150,000 for the single: $450,000 to pay.');
     // A relief driller can't own the double yet, and the screen says when.
     expect(double?.buy).toBeNull();
     expect(double?.note).toBe('Opens at Driller.');
+    // The triple opens at Senior driller and brings its own autodriller.
+    expect(triple?.note).toBe('Opens at Senior driller. Comes with its own autodriller, new.');
 
     const driller = careerView({ ...newCareer('test'), rank: 'driller', money: 500000 }, formatter('oilfield'));
     expect(driller.shop.rigs[0]?.buy).toEqual({ label: 'Move to the double', price: 450000, affordable: true });

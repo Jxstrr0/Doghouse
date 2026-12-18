@@ -56,6 +56,14 @@ These are built in code, not baked, because they change while you watch.
 - **Crew** (`src/render/crew.ts`): two floorhands and the motorhand, simple
   figures in coveralls and hard hats. The floorhands step in to the rotary
   table for each connection.
+- **Supporter crew kit** (Kelbo, 18 Dec 2026; looks only): when the phone
+  knows the player is a Longlight Supporter, the crew's hard hats turn
+  Longlight lilac (the motorhand's purple), and a purple pennant with an
+  ivory stripe flies from the derrick's front left leg, low enough to stay
+  in the driller's view. One extra draw call. Colours and sizes are in the
+  `supporter` block of `render.json`. To see it without an account, set
+  `doghouse.supporter` to `{"yes":true,"at":<now in ms>}` in the browser's
+  storage on a local copy.
 - **Blowout** (`src/render/blowout.ts`, `effects.ts`; Kelbo, 17 Dec 2026):
   the spray comes up through the table (or from the BOP below the floor),
   the crew runs for the V-door and the stairs, and the fire starts only once

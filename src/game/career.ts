@@ -98,7 +98,7 @@ export function newCareer(seed = 'career'): Career {
 
 // ---------------------------------------------------------------- ranks
 
-/** Ranks milestone 6 plays: a driller who meets Senior's line waits for Coldspring. */
+/** The ranks this build plays (career.json playableRanks): a Senior driller who meets Toolpush's line waits for milestone 10. */
 export const PLAYABLE_RANKS = careerTuning.playableRanks as readonly RankId[];
 
 /** The rank above, or null at the top (or at the last rank this build plays). */
@@ -267,19 +267,31 @@ function cheapest(region: readonly WellTemplate[]): Set<string> {
   return new Set(byDepth.slice(0, careerTuning.board.cheapTemplates).map((t) => t.id));
 }
 
-/** The templates the career can take now, in the region's order. */
-export function openTemplates(career: Career, region = 'esker'): WellTemplate[] {
-  const list = TEMPLATES[region] ?? [];
-  const cheap = cheapest(list);
-  return list.filter(
-    (t) => canDrill(career, t) && career.reputation >= t.needs.reputation && (!pastBankLine(career) || cheap.has(t.id)),
-  );
+/** The regions a list covers: the one asked for, or every region with templates. */
+function regionsOf(region?: string): string[] {
+  return region ? [region] : Object.keys(TEMPLATES);
+}
+
+/**
+ * The templates the career can take now, region by region in each region's
+ * order (every region unless one is named). A Coldspring well needs the
+ * triple, so the regions open with the rigs.
+ */
+export function openTemplates(career: Career, region?: string): WellTemplate[] {
+  return regionsOf(region).flatMap((r) => {
+    const list = TEMPLATES[r] ?? [];
+    const cheap = cheapest(list);
+    return list.filter(
+      (t) => canDrill(career, t) && career.reputation >= t.needs.reputation && (!pastBankLine(career) || cheap.has(t.id)),
+    );
+  });
 }
 
 /** Templates still out of reach, and what each needs. */
-export function lockedTemplates(career: Career, region = 'esker'): LockedTemplate[] {
+export function lockedTemplates(career: Career, region?: string): LockedTemplate[] {
   const open = new Set(openTemplates(career, region).map((t) => t.id));
-  return (TEMPLATES[region] ?? [])
+  return regionsOf(region)
+    .flatMap((r) => TEMPLATES[r] ?? [])
     .filter((t) => !open.has(t.id))
     .map((t) => {
       const needs: LockedTemplate['needs'] = {};
@@ -295,7 +307,7 @@ export function lockedTemplates(career: Career, region = 'esker'): LockedTemplat
  * so the same career shows the same board after a reload. Contracts are the
  * template's, cut to what the rank may take (daywork only past the bank line).
  */
-export function jobBoard(career: Career, region = 'esker'): Offer[] {
+export function jobBoard(career: Career, region?: string): Offer[] {
   const open = openTemplates(career, region);
   const board = career.log.length;
   const rng = Rng.fromSeed(`${career.seed}:${board}:board`);
@@ -369,11 +381,15 @@ export function buyRig(career: Career, rig: RigId): Career | ShopRefusal {
   if (!rigsFor(career.rank).includes(rig)) return 'rank';
   const cost = rigCost(career, rig);
   if (career.money < cost) return 'money';
+  // Kit that travels comes along; kit built into the new rig (the triple's
+  // autodriller) comes with it, new.
+  const built = (RIGS[rig].comesWith ?? []) as UpgradeId[];
+  const kept = career.upgrades.filter((u) => KIT_DATA[u.id].kind === 'travels' && !built.includes(u.id));
   return {
     ...career,
     money: career.money - cost,
     rig,
     rigSpent: RIGS[rig].price,
-    upgrades: career.upgrades.filter((u) => KIT_DATA[u.id].kind === 'travels'),
+    upgrades: [...kept, ...built.map((id) => ({ id, secondHand: false }))],
   };
 }

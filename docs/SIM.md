@@ -170,7 +170,7 @@ Numbers are in `hookload.json`.
 | --- | --- | --- |
 | Buoyancy | `BF = 1 - MW / 65.5` | 0.847 in 10 ppg mud |
 | Tube weight | `3.4 x pi/4 x (OD^2 - ID^2)` lb/ft | drill pipe x 1.08 for tool joints: 4.5 in pipe 16.2 lb/ft, 6.25 in collars 90.8 |
-| String in mud | `(collars + pipe) x BF` | collars at the bottom (780 ft on the single, 930 on the double), sized so the rig's top weight on bit stays inside 85% of their weight in mud |
+| String in mud | `(collars + pipe) x BF` | collars at the bottom (780 ft on the single, 930 on the double, 900 ft of 8 in on the triple), sized so the rig's top weight on bit stays inside 85% of their weight in mud |
 | Hook load | block + string in mud - WOB | picking up adds the drag; sliding down without turning takes off 80% of it; in the slips the hook holds only the block (12 klb single, 35 double) |
 | Stretch | `k = E x A / L` | klb per ft of block travel; 3,000 ft of 4.5 in pipe is 44 klb a foot |
 | Brake feed | `60 ft/min x release^2` | release 0 is the brake set, 1 fully off; a quarter off is 225 ft/hr |
@@ -203,11 +203,15 @@ single nears its 150 klb hook load when picking up with drag.
   slip) and migrates at a fixed speed with the pumps off.
 - The string never U-tubes: heavier mud in the string with the pumps off
   just reads zero on the drillpipe gauge.
-- The annulus uses the rig's main hole size all the way up (no casing inside
-  diameter above the shoe yet). kHole 1.6 and kPipe 20 were set for an 8.75 in
+- The annulus uses the size of the hole the bit is in all the way up (no
+  casing inside diameter above the shoe): each casing's inside is close to
+  the next hole size down. kHole 1.6 and kPipe 20 were set for an 8.75 in
   hole and 5 in pipe and are used as they are on the single rig.
-- The hole size stays the same below intermediate casing, and running
-  casing doesn't change the string: the bit goes back in as it came out.
+- The single and the double drill one size below the surface shoe. The
+  triple (milestone 8) drills 12.25 in until its first planned casing is set,
+  then 8.75 in (`holeInFor` in `plan.ts`): the casing job leaves the smaller
+  annulus full of pit mud. Running casing doesn't change the string: the bit
+  goes back in as it came out.
 - Casing points are fixed by the well file until the plan screen lets the
   player move them (milestone 5).
 - Uses the browser's `Math.pow`, `Math.exp` and `Math.log`. They can differ in

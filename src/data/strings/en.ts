@@ -341,7 +341,7 @@ export const en = {
   'backup.fileHeading': 'Doghouse backup, {date}. Load it on the pause card, under Backups.',
   'backup.fileLine': 'Slot {n}: {code}',
   'studio.title': 'Longlight',
-  'studio.supporterThanks': 'You\u2019re a Longlight Supporter. Thank you: it keeps games like this one going.',
+  'studio.supporterThanks': 'You\u2019re a Longlight Supporter. Thank you: it keeps games like this one going. Your crew wears Longlight hard hats, a pennant flies from the crown, and your share card carries the Supporter badge.',
   'studio.passport': 'Add to Longlight Passport',
   'studio.passportNone': 'Your stamp comes with the first career well you hand over.',
   'studio.passportFailed': 'Couldn\u2019t open the Passport here. Try again with a signal.',
@@ -416,6 +416,7 @@ export const en = {
   'well.bitTrip': 'Lesson: a tired bit',
   'well.losses': 'Lesson: losing mud',
   'region.esker': 'Esker Plains',
+  'region.coldspring': 'Coldspring Foothills',
 
   // The plan screen, before spud (src/ui/plan.ts)
   'plan.title': 'Well plan',
@@ -486,6 +487,7 @@ export const en = {
   'well.career': '{operator} {lease}',
   'rig.single': 'Single',
   'rig.double': 'Double',
+  'rig.triple': 'Triple',
   // Career names (src/game/career.ts)
   'career.rank.relief': 'Relief driller',
   'career.rank.driller': 'Driller',
@@ -667,6 +669,7 @@ export const en = {
   'share.safety.none': 'No incidents',
   'share.footer': 'Doghouse · Longlight Interactive',
   'share.site': 'doghouse.longlight.games',
+  'share.supporter': 'Longlight Supporter',
   // Assists (milestone 6): src/ui/assists.ts, on the pause card.
   'assist.title': 'Assists',
   'assist.note': 'Turn any of these on or off at any time. A well drilled with an assist on is marked Assisted on its report. Assists never change the safety record.',
@@ -720,7 +723,7 @@ export const en = {
   'career.promotion.wells': '{have} of {need} wells handed over',
   'career.promotion.reputation': 'reputation {need}',
   'career.promotion.kicks': '{need} kick killed cleanly',
-  'career.promotion.later': 'Senior driller opens with Coldspring Foothills, later in the game.',
+  'career.promotion.later': 'Toolpush opens with Fireweed Basin and Ossara Dunes, later in the game.',
   'career.change': 'Last well: {money}, reputation {reputation}.',
   'career.change.interest': 'Bank line interest: {money}.',
   'career.change.promoted': 'You\u2019re promoted to {rank}.',
@@ -757,9 +760,11 @@ export const en = {
   'career.rig.buy': 'Move to {rig}',
   'career.rig.kitNote': 'Kit that stays with the rig goes with the old one; kit that travels comes along.',
   'career.rig.opensAt': 'Opens at {rank}.',
+  'career.rig.comesWith': 'Comes with its own {kit}, new.',
   'career.rig.bought': 'Sundog is moving to {rig}.',
   'career.rig.single': 'the single',
   'career.rig.double': 'the double',
+  'career.rig.triple': 'the triple',
 } as const;
 
 export type StringKey = keyof typeof en;

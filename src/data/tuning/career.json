@@ -1,13 +1,13 @@
 {
   "about": "The career (plan v2.1, Career and Ranks), read by src/game/career.ts. Money and reputation numbers are in economy.json, rig prices in rigs.json, upgrade prices in upgrades.json.",
   "promotion": {
-    "about": "What each rank needs, counted from the last promotion (or the start of the career) and started again by a lost-time incident (plan v2.1). wells counts wells handed over at TD. Plan v2.1 writes the Senior driller line as '8 wells' from the start of the career: that is 3 as a relief driller plus 5 as a driller. Milestone 6 plays the first two ranks only (playableRanks): a driller who meets Senior's line waits for Coldspring Foothills (milestone 8).",
+    "about": "What each rank needs, counted from the last promotion (or the start of the career) and started again by a lost-time incident (plan v2.1). wells counts wells handed over at TD. Plan v2.1 writes the Senior driller line as '8 wells' from the start of the career: that is 3 as a relief driller plus 5 as a driller. playableRanks are the ranks this build plays: Senior driller came with Coldspring Foothills (milestone 8); Toolpush waits for milestone 10.",
     "driller": { "wells": 3, "reputation": 0, "kicksKilledCleanly": 0 },
     "senior": { "wells": 5, "reputation": 40, "kicksKilledCleanly": 0 },
     "toolpush": { "wells": 7, "reputation": 0, "kicksKilledCleanly": 1 },
     "manager": { "wells": 10, "reputation": 70, "kicksKilledCleanly": 0 }
   },
-  "playableRanks": ["relief", "driller"],
+  "playableRanks": ["relief", "driller", "senior"],
   "contracts": {
     "about": "The contracts each rank may take (plan v2.1, Ranks: footage from Driller). Turnkey comes with a later rank.",
     "relief": ["daywork"],
@@ -17,16 +17,16 @@
     "manager": ["daywork", "footage", "turnkey"]
   },
   "rigs": {
-    "about": "The rigs each rank may own (plan v2.1: the double from Driller).",
+    "about": "The rigs each rank may own (plan v2.1: the double from Driller, the triple pad rig from Senior driller).",
     "relief": ["single"],
     "driller": ["single", "double"],
-    "senior": ["single", "double"],
-    "toolpush": ["single", "double"],
-    "manager": ["single", "double"]
+    "senior": ["single", "double", "triple"],
+    "toolpush": ["single", "double", "triple"],
+    "manager": ["single", "double", "triple"]
   },
   "tradeInShare": 0.5,
   "board": {
-    "about": "The job board: offers wells drawn from the region's templates the career can take. A template needs the rig to reach its TD and the reputation in its `needs` line. On the bank line past bankLineDollars only the cheapest daywork (cheapTemplates) is offered.",
+    "about": "The job board: offers wells drawn from every region's templates the career can take (a Coldspring well needs the triple). A template needs the rig to reach its TD and the reputation in its `needs` line. On the bank line past bankLineDollars only the cheapest daywork (cheapTemplates) is offered.",
     "offers": 3,
     "cheapTemplates": 3
   },

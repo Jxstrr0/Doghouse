@@ -51,8 +51,9 @@ describe('hook-load formulas', () => {
     expect(stringAirKlb(3000, 'single', single)).toBeCloseTo(air, 6);
     expect(freeWeightKlb(3000, 10, 'single', single)).toBeCloseTo(air * buoyancyFactor(10), 6);
     // A rig not listed takes the default BHA and block.
-    expect(stringAirKlb(3000, 'triple', double)).toBeGreaterThan(0);
-    expect(blockKlb('triple')).toBe(35);
+    expect(stringAirKlb(3000, 'unlisted', double)).toBeCloseTo(stringAirKlb(3000, 'double', double), 6);
+    expect(blockKlb('unlisted')).toBe(35);
+    expect(blockKlb('triple')).toBe(60);
   });
 
   it("keeps each rig's top weight on bit inside its collars' weight in mud", () => {
@@ -60,10 +61,11 @@ describe('hook-load formulas', () => {
     // is sized so the rig's top weight stays inside 85% of it at 10 ppg.
     expect(single.wobKlb[1]).toBeLessThanOrEqual(bhaWeightKlb(10, 'single') * 0.85);
     expect(double.wobKlb[1]).toBeLessThanOrEqual(bhaWeightKlb(10, 'double') * 0.85);
+    expect(RIGS.triple.wobKlb[1]).toBeLessThanOrEqual(bhaWeightKlb(10, 'triple') * 0.85);
   });
 
   it('hangs each string inside its rig hook load at the rig deepest', () => {
-    for (const id of ['single', 'double'] as const) {
+    for (const id of ['single', 'double', 'triple'] as const) {
       const rig = RIGS[id];
       const hanging = hookLoadKlb({ blockKlb: blockKlb(id), freeKlb: freeWeightKlb(rig.maxDepthFt, 9.5, id, rig), wobKlb: 0, dragPct: 0, motion: 'rotating' });
       expect(hanging, id).toBeLessThan(rig.hookLoadKlb);

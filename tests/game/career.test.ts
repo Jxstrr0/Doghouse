@@ -7,9 +7,9 @@ import { CREW_TASKS, INCIDENT_CAUSES, INCIDENT_KINDS, INCIDENT_WHATS } from '../
 import { hasString } from '../../src/data/strings';
 
 describe('a new career', () => {
-  it('starts with $250k, reputation 20, a relief driller on the single (plan v2)', () => {
+  it('starts with $15k, reputation 20, a relief driller on the single (Kelbo, 18 Dec 2026)', () => {
     const c = newCareer();
-    expect(c).toMatchObject({ money: 250000, reputation: 20, rank: 'relief', rig: 'single', wellsDrilled: 0 });
+    expect(c).toMatchObject({ money: 15000, reputation: 20, rank: 'relief', rig: 'single', wellsDrilled: 0 });
     expect(c.safety).toEqual({ nearMisses: 0, recordables: 0, lostTime: 0, lastLostTimeDay: null });
     expect(newCareer()).not.toBe(c);
   });
@@ -88,7 +88,7 @@ function result(over: Partial<WellResult> = {}, s: Partial<Settlement> = {}): We
 describe('a finished well', () => {
   it('pays its profit and reputation into the career and logs it', () => {
     const { career, reputationChange, promotedTo, interest } = finishWell(newCareer(), result());
-    expect(career.money).toBe(271000);
+    expect(career.money).toBe(15000 + 21000);
     expect(career.reputation).toBe(24);
     expect(reputationChange).toBe(4);
     expect(interest).toBe(0);
@@ -132,8 +132,19 @@ describe('a finished well', () => {
     expect(c.log[0]?.outcome).toBe('lost');
   });
 
-  it('stops at driller in this build: Senior arrives with Coldspring Foothills', () => {
-    const c: Career = { ...newCareer(), rank: 'driller', reputation: 90, wellsTowardPromotion: 20 };
+  it('promotes a driller to Senior driller at 5 wells and reputation 40 (Coldspring Foothills)', () => {
+    const c: Career = { ...newCareer(), rank: 'driller', reputation: 50, wellsTowardPromotion: 4 };
+    expect(promotionProgress(c)?.rank).toBe('senior');
+    const { career, promotedTo } = finishWell(c, result());
+    expect(promotedTo).toBe('senior');
+    expect(career.rank).toBe('senior');
+    expect(career.wellsTowardPromotion).toBe(0);
+    // Under the reputation line, the wells alone don't do it.
+    expect(finishWell({ ...c, reputation: 30 }, result()).promotedTo).toBeNull();
+  });
+
+  it('stops at Senior driller in this build: Toolpush comes with milestone 10', () => {
+    const c: Career = { ...newCareer(), rank: 'senior', reputation: 90, wellsTowardPromotion: 20, kicksKilledCleanly: 5 };
     expect(promotionProgress(c)).toBeNull();
     expect(finishWell(c, result()).promotedTo).toBeNull();
   });
@@ -190,7 +201,7 @@ describe('the shop', () => {
   it('sells upgrades new or second-hand at 60%, with money on hand only', () => {
     expect(kitPrice('pvt', false)).toBe(40000);
     expect(kitPrice('pvt', true)).toBe(24000);
-    const c = buyKit(newCareer(), 'pvt', true) as Career;
+    const c = buyKit({ ...newCareer(), money: 250000 }, 'pvt', true) as Career;
     expect(c.money).toBe(250000 - 24000);
     expect(c.upgrades).toEqual([{ id: 'pvt', secondHand: true }]);
     expect(buyKit(c, 'pvt', true)).toBe('owned');
@@ -217,6 +228,31 @@ describe('the shop', () => {
     expect(moved.rigSpent).toBe(600000);
     expect(buyRig(moved, 'double')).toBe('sameRig');
     expect(buyRig({ ...c, money: 0 }, 'double')).toBe('money');
+  });
+
+  it('sells the triple from Senior driller, with its own autodriller', () => {
+    const c: Career = {
+      ...newCareer(),
+      rank: 'driller',
+      rig: 'double',
+      rigSpent: 600000,
+      money: 2000000,
+      upgrades: [
+        { id: 'pvt', secondHand: false },
+        { id: 'autodriller', secondHand: true },
+      ],
+    };
+    expect(buyRig(c, 'triple')).toBe('rank');
+    const senior = { ...c, rank: 'senior' as const };
+    expect(rigCost(senior, 'triple')).toBe(RIGS.triple.price - 300000);
+    const moved = buyRig(senior, 'triple') as Career;
+    expect(moved.rig).toBe('triple');
+    // The second-hand autodriller stays with the double; the triple's own is new.
+    expect(moved.upgrades).toEqual([
+      { id: 'pvt', secondHand: false },
+      { id: 'autodriller', secondHand: false },
+    ]);
+    expect(buyKit(moved, 'autodriller', false)).toBe('owned');
   });
 });
 

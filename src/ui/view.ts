@@ -9,7 +9,7 @@ import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
-import { NO_MARGIN, budgetLeft, getWell, holePct, rigOf, shownGasUnits, type TourState } from '../sim/tour';
+import { NO_MARGIN, budgetLeft, getWell, holePct, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
@@ -19,14 +19,18 @@ import { reportView, type ReportView } from './report';
 import { feedFtPerSec } from '../sim/hookload';
 import type { WeightView } from './weight';
 
-export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit', 'h2s'] as const;
+export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit', 'h2s', 'inc', 'zone', 'tf', 'dd'] as const;
 
 /** Gauge pages, swiped left and right: the four core gauges first (plan v2). */
 export const GAUGE_PAGES: readonly (readonly GaugeId[])[] = [
   ['pit', 'spp', 'ecd', 'gas'],
   ['mud', 'temp', 'returns', 'rate'],
   ['drag', 'hole', 'bit', 'h2s'],
+  // The section gauge, on directional wells only (docs/rules/FIREWEED.md, section 3).
+  ['inc', 'zone', 'tf', 'dd'],
 ];
+/** The gauge page that only shows on a directional well. */
+export const SECTION_PAGE = 3;
 export type GaugeId = (typeof GAUGES)[number];
 
 /** A gauge's colour: clear, amber or red. */
@@ -80,6 +84,9 @@ export interface CabView {
   ecdBand: { pore: number | null; frac: number | null };
   /** The SPP gauge's band during a kill: the schedule, give or take the coach's tolerance, psi. */
   sppBand: { from: number | null; to: number | null };
+  /** A directional well: the section gauge page shows, and its zone gauge's band (ft about the centre line). */
+  directional: boolean;
+  zoneBand: { from: number | null; to: number | null };
   /** The Kill sheet view in the cab window. */
   killSheet: KillSheetView;
   helper: string;
@@ -172,7 +179,8 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   };
 
   // Gauges.
-  const gauges = gaugeViews(state, f, lampLevels);
+  const section = sectionReading(state);
+  const gauges = gaugeViews(state, f, lampLevels, section);
 
   // ECD window: the forecast (what the player was told), never the truth.
   const pore = live.windowPorePpg;
@@ -200,8 +208,11 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
       live.killTargetPsi === null
         ? { from: null, to: null }
         : { from: live.killTargetPsi - wellTuning.kill.coachTolerancePsi, to: live.killTargetPsi + wellTuning.kill.coachTolerancePsi },
+    directional: section !== null,
+    zoneBand: section ? { from: -section.halfFt, to: section.halfFt } : { from: null, to: null },
     killSheet: killSheetView(state, f),
-    helper: helperLine(state, f, gauges, selected, pore, frac),
+    // A section gauge chosen on an earlier, directional well: back to the pit.
+    helper: helperLine(state, f, gauges, section || !GAUGE_PAGES[SECTION_PAGE]?.includes(selected) ? selected : 'pit', pore, frac),
     faders: faderViews(state, f, faders),
     weight: weightView(state, f),
     brake: brakeView(state, f, faders.brakeRelease ?? 0),
@@ -235,7 +246,12 @@ function modeKey(state: TourState): StringKey {
   return `mode.${state.mode}`;
 }
 
-function gaugeViews(state: TourState, f: Formatter, lampLevels: Record<LampId, LampLevel>): Record<GaugeId, GaugeView> {
+function gaugeViews(
+  state: TourState,
+  f: Formatter,
+  lampLevels: Record<LampId, LampLevel>,
+  section: SectionReading | null,
+): Record<GaugeId, GaugeView> {
   const live = state.live;
   const gas = shownGasUnits(state);
   const pit = state.pit.shownBbl;
@@ -275,6 +291,37 @@ function gaugeViews(state: TourState, f: Formatter, lampLevels: Record<LampId, L
     bit: g('gauge.bit', state.bit.lifePct, num(state.bit.lifePct), t('unit.pct'), toGauge(lampLevels.bit)),
     // The shakers' H2S sensor (Coldspring's sour gas): reads 0 on a sweet well.
     h2s: g('gauge.h2s', state.h2s.ppm, num(state.h2s.ppm), t('unit.ppm'), toGauge(lampLevels.h2s)),
+    ...sectionGauges(section, f, g),
+  };
+}
+
+/**
+ * The section gauge (docs/rules/FIREWEED.md, section 3): inclination, the
+ * gamma's height about the zone's centre line (amber in the zone's outer
+ * quarters, red out of it, once landed), the toolface (tap to switch) and
+ * the DD's call. Zeros on a vertical well, where the page is hidden.
+ */
+function sectionGauges(
+  s: SectionReading | null,
+  f: Formatter,
+  g: (label: StringKey, value: number, text: string, unit: string, level: GaugeLevel) => GaugeView,
+): Pick<Record<GaugeId, GaugeView>, 'inc' | 'zone' | 'tf' | 'dd'> {
+  const inc = s?.incDeg ?? 0;
+  const off = s?.aboveCentreFt ?? 0;
+  const half = s?.halfFt ?? 0;
+  const out = Math.abs(off) > half;
+  const edge = Math.abs(off) > half / 2;
+  const zoneLevel: GaugeLevel = !s?.landed ? 'off' : out ? 'danger' : edge ? 'warn' : 'off';
+  const call = s?.call ?? null;
+  const pending = call !== null && call.kind === 'slide' && call.leftFt > 0;
+  const wrongSide = pending && s !== null && s.toolface !== call.toolface;
+  const side = (tf: 'high' | 'low'): string => t(tf === 'high' ? 'gauge.tf.high' : 'gauge.tf.low');
+  const ddUnit = !call ? t('gauge.dd.none') : pending ? `${f.depth.unit} ${side(call.toolface)}` : t('gauge.dd.rotate');
+  return {
+    inc: g('gauge.inc', inc, num(inc, 1), t('unit.deg'), 'off'),
+    zone: g('gauge.zone', off, `${off > 0 ? '+' : ''}${f.depth.value(off)}`, f.depth.unit, zoneLevel),
+    tf: g('gauge.tf', s?.toolface === 'low' ? 0 : 1, side(s?.toolface ?? 'high'), t('gauge.tf.unit'), wrongSide ? 'warn' : 'off'),
+    dd: g('gauge.dd', pending ? call.leftFt : 0, pending ? f.depth.value(call.leftFt) : '0', ddUnit, 'off'),
   };
 }
 
@@ -338,6 +385,25 @@ function helperLine(
       return t('help.bit', { pct: `${gauges.bit.text}%` });
     case 'h2s':
       return t(state.h2s.scavenger > 0 ? 'help.h2sTreated' : 'help.h2s', { ppm: full('h2s') });
+    case 'inc':
+      return t('help.inc', { inc: gauges.inc.text });
+    case 'zone': {
+      const s = sectionReading(state);
+      if (!s) return t('help.zone.none');
+      const away = f.full(f.depth, Math.abs(s.aboveCentreFt));
+      return t(s.aboveCentreFt >= 0 ? 'help.zone.above' : 'help.zone.below', { away, half: f.full(f.depth, s.halfFt) });
+    }
+    case 'tf':
+      return t(state.path?.toolface === 'low' ? 'help.tf.low' : 'help.tf.high');
+    case 'dd': {
+      const s = sectionReading(state);
+      const call = s?.call;
+      if (!s || !call) return t('help.dd.none', { kop: f.full(f.depth, s?.kopFt ?? 0) });
+      if (call.kind === 'slide' && call.leftFt > 0) {
+        return t(call.toolface === 'high' ? 'help.dd.slideHigh' : 'help.dd.slideLow', { left: f.full(f.depth, call.leftFt) });
+      }
+      return t('help.dd.rotate');
+    }
   }
 }
 

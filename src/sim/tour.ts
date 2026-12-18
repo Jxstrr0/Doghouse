@@ -233,7 +233,7 @@ export interface Shoe {
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -917,6 +917,12 @@ export function act(state: TourState, action: Action): boolean {
   const well = getWell(state.wellId);
   const t = state.seconds;
   switch (action) {
+    case 'toolface':
+      // The Toolface switch on a directional well: high side builds, low side drops.
+      if (!state.path) return false;
+      state.path.toolface = state.path.toolface === 'high' ? 'low' : 'high';
+      return true;
+
     case 'flowCheck':
       if (state.mode !== 'drilling') return false;
       state.mode = 'flowCheck';
@@ -1919,6 +1925,36 @@ function updateStall(state: TourState, torque: number, wantsRotary: boolean, rig
   }
 }
 
+/** What the section gauge shows on a directional well (docs/rules/FIREWEED.md, section 3). */
+export interface SectionReading {
+  incDeg: number;
+  /** The gamma's height above the zone's centre line, ft (- below it); it reads gammaLagFt behind the bit. */
+  aboveCentreFt: number;
+  /** Half the zone's thickness, ft: past it the gamma reads out of zone. */
+  halfFt: number;
+  toolface: Toolface;
+  call: PathState['call'];
+  landed: boolean;
+  kopFt: number;
+}
+
+/** The section gauge's readings, or null on a vertical well. */
+export function sectionReading(state: TourState): SectionReading | null {
+  const path = state.path;
+  const well = getWell(state.wellId);
+  const zone = targetZone(well);
+  if (!path || !well.path || !zone) return null;
+  return {
+    incDeg: path.incDeg,
+    aboveCentreFt: -sensorOffsetFt(path, zone),
+    halfFt: (zone.baseFt - zone.topFt) / 2,
+    toolface: path.toolface,
+    call: path.call,
+    landed: path.landed === true,
+    kopFt: well.path.kopFt,
+  };
+}
+
 /** The well's target zone (the layer marked `target`), or null on a well without one. */
 function targetZone(well: WellSpec): Zone | null {
   const layer = well.layers.find((l) => l.target);
@@ -1985,7 +2021,7 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
     const leftFt = Math.min(ft, state.nextConnectionFt - md); // a whole stand is done at the connection
     path.call = { kind: ft > 0 ? 'slide' : 'rotate', ft, leftFt, toolface: 'high', atSeconds: at, untilMd: state.nextConnectionFt };
     const key = ft <= 0 ? 'radio.ddCurveRotate' : ft >= standLeft ? 'radio.ddCurveAll' : 'radio.ddCurve';
-    say(state.radio, at, 'directional', key, 'info', { ft }, 0);
+    say(state.radio, at, 'directional', key, 'info', { slideFt: ft }, 0);
     return;
   }
   // The lateral: corrections from the gamma, and a word when it reads out of zone.
@@ -1998,7 +2034,7 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
   const fix = lateralCall(path, zone);
   if (!fix) return;
   path.call = { kind: 'slide', ft: fix.ft, leftFt: fix.ft, toolface: fix.toolface, atSeconds: at, untilMd: md + fix.ft + dd.settleFt };
-  say(state.radio, at, 'directional', fix.toolface === 'high' ? 'radio.ddHigh' : 'radio.ddLow', 'info', { ft: fix.ft }, 0);
+  say(state.radio, at, 'directional', fix.toolface === 'high' ? 'radio.ddHigh' : 'radio.ddLow', 'info', { slideFt: fix.ft }, 0);
 }
 
 /** Lateral footage, and how much of it is inside the target zone (Fireweed's in-zone %). */

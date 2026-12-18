@@ -62,7 +62,7 @@ These are built in code, not baked, because they change while you watch.
   ivory stripe flies from the derrick's front left leg, low enough to stay
   in the driller's view. One extra draw call. Colours and sizes are in the
   `supporter` block of `render.json`. To see it without an account, set
-  `doghouse.supporter` to `{"yes":true,"at":<now in ms>}` in the browser's
+  `flarestack.supporter` to `{"yes":true,"at":<now in ms>}` in the browser's
   storage on a local copy.
 - **Blowout** (`src/render/blowout.ts`, `effects.ts`; Kelbo, 17 Dec 2026):
   the spray comes up through the table (or from the BOP below the floor),

@@ -56,4 +56,4 @@ player through them in order, then on to the practice well.
 The toolpush's tips fade as the player answers them: in full with a ring on
 the control the first time, a short line the next, then nothing. A sign left
 unanswered brings the tip back a step. What the player knows is kept in
-`localStorage` (`doghouse.tips.v1`), not in the save.
+`localStorage` (`flarestack.tips.v1`), not in the save.

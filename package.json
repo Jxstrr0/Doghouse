@@ -1,9 +1,9 @@
 {
-  "name": "doghouse",
+  "name": "flare-stack",
   "private": true,
   "version": "0.7.0",
   "type": "module",
-  "description": "Doghouse: a phone-first driller's-cab game from Longlight Interactive",
+  "description": "Flare Stack: a phone-first driller's-cab game from Longlight Interactive",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

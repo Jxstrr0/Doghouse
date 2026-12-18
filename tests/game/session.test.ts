@@ -43,14 +43,14 @@ describe('saving', () => {
     expect(() => saveSession(session)).not.toThrow();
   });
 
-  it('resumes a saved tour exactly, under doghouse.* keys only', () => {
+  it('resumes a saved tour exactly, under flarestack.* keys only', () => {
     const storage = fakeStorage({ 'someone.else': 'keep' });
     vi.stubGlobal('localStorage', storage);
     const first = newTour();
     first.tour.holeDepthFt = 1234;
     saveSession(first);
     const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
-    expect(keys.filter((k) => k !== 'someone.else').every((k) => k?.startsWith('doghouse.'))).toBe(true);
+    expect(keys.filter((k) => k !== 'someone.else').every((k) => k?.startsWith('flarestack.'))).toBe(true);
     expect(storage.getItem('someone.else')).toBe('keep');
     const again = loadSession();
     expect(again.tour.holeDepthFt).toBe(1234);
@@ -58,11 +58,11 @@ describe('saving', () => {
   });
 
   it('starts a new tour if the save is junk or from another version', () => {
-    vi.stubGlobal('localStorage', fakeStorage({ 'doghouse.tour.v1': '{not json' }));
+    vi.stubGlobal('localStorage', fakeStorage({ 'flarestack.tour.v1': '{not json' }));
     expect(loadSession().tour.holeDepthFt).toBe(1400); // the guided well's surface shoe
     vi.stubGlobal(
       'localStorage',
-      fakeStorage({ 'doghouse.tour.v1': JSON.stringify({ tour: { version: 0 }, faders: {} }) }),
+      fakeStorage({ 'flarestack.tour.v1': JSON.stringify({ tour: { version: 0 }, faders: {} }) }),
     );
     expect(loadSession().tour.version).toBe(TOUR_STATE_VERSION);
   });
@@ -83,7 +83,7 @@ describe('the next well', () => {
   });
 
   it('falls back to the guided tour if the saved choice is junk', () => {
-    vi.stubGlobal('localStorage', fakeStorage({ 'doghouse.settings.v1': JSON.stringify({ well: 'gone' }) }));
+    vi.stubGlobal('localStorage', fakeStorage({ 'flarestack.settings.v1': JSON.stringify({ well: 'gone' }) }));
     expect(newTour().tour.wellId).toBe('first');
   });
 

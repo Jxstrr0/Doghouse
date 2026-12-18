@@ -222,7 +222,7 @@ export const MIGRATIONS: readonly Migration[] = [
 ];
 
 /**
- * The tour as 0.2.0.0 kept it in localStorage (`doghouse.tour.v1`):
+ * The tour as 0.2.0.0 kept it in localStorage (`flarestack.tour.v1`):
  * { tour, faders, guide? }, with no version of its own and no well. The well
  * is taken from the well file it was started on.
  */

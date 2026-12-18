@@ -1,10 +1,10 @@
-# Doghouse
+# Flare Stack
 
 A phone-first browser game from Longlight Interactive: you are the driller in the
 doghouse, the cabin on the rig floor. Run the brake, rotary, pumps and choke, keep
 the mud inside the window, and catch the kick before it catches you.
 
-In development. The test build is live at https://doghouse.longlight.games/
+In development. The test build is live at https://flarestack.longlight.games/
 (every merge into `main` updates it; open it on a phone).
 
 ## Working on it

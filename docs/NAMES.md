@@ -1,4 +1,4 @@
-# Names in Doghouse
+# Names in Flare Stack
 
 Every person, company, place and brand in the game is made up. These were
 checked against the studio catalogue's taken list (`docs/LONGLIGHT-STUDIO.md`)

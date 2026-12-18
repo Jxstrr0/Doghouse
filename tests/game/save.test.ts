@@ -1,4 +1,4 @@
-// Save codes and save versions: a tour goes into a DOG1: code and comes back
+// Save codes and save versions: a tour goes into a FLR1: code and comes back
 // exactly, pasted text is forgiven its chat-app damage, anything else is
 // refused with a message the player can read, and every kept save version
 // still loads (tests/fixtures/saves).
@@ -60,11 +60,11 @@ function errorOf(code: string): string {
 }
 
 describe('the save code', () => {
-  it('carries a tour exactly, starting DOG1:', () => {
+  it('carries a tour exactly, starting FLR1:', () => {
     const session = newTour();
     for (let i = 0; i < 1200; i++) step(session.tour, GOOD, 1);
     const code = encodeSaveCode(toSave(session));
-    expect(code.startsWith('DOG1:')).toBe(true);
+    expect(code.startsWith('FLR1:')).toBe(true);
     expect(code.length).toBeLessThan(20_000);
     expect(decodeSaveCode(code)).toEqual(JSON.parse(JSON.stringify(toSave(session))));
   });
@@ -84,14 +84,23 @@ describe('the save code', () => {
     const code = encodeSaveCode(toSave(newTour()));
     const mangled = `Here's my tour: “${code.slice(0, 40)}\n  ${code.slice(40, 90).replace(/-/g, '\u2013')} ${code.slice(90)}”.`;
     expect(() => decodeSaveCode(mangled)).not.toThrow();
-    expect(() => decodeSaveCode(code.replace('DOG1:', 'dog1:'))).not.toThrow();
+    expect(() => decodeSaveCode(code.replace('FLR1:', 'flr1:'))).not.toThrow();
+  });
+
+  it('still loads a code made while the game was called Doghouse (DOG1:)', () => {
+    const save = toSave(newTour());
+    const payload = toBase64Url(deflateSync(strToU8(JSON.stringify(save))));
+    const old = `DOG1:${payload}.${checksum('DOG1:' + payload)}`;
+    expect(decodeSaveCode(`my old tour: ${old}`)).toEqual(JSON.parse(JSON.stringify(save)));
+    // The checksum covers the prefix: an old code relabelled FLR1: is damaged, not quietly loaded.
+    expect(errorOf('FLR1:' + old.slice(5))).toContain('damaged');
   });
 
   it('refuses anything else with a message the player can read', () => {
     const code = encodeSaveCode(toSave(newTour()));
     expect(errorOf('')).toBe('Paste a save code first.');
-    expect(errorOf('hello')).toContain('starts with DOG1:');
-    expect(errorOf('LMB1.abc.defghij')).toContain('starts with DOG1:');
+    expect(errorOf('hello')).toContain('starts with FLR1:');
+    expect(errorOf('LMB1.abc.defghij')).toContain('starts with FLR1:');
     expect(errorOf(code.slice(0, code.indexOf('.')))).toContain('cut off');
     expect(errorOf(code.slice(0, -3))).toContain('cut off');
     const flipped = code.slice(0, 50) + (code[50] === 'A' ? 'B' : 'A') + code.slice(51);

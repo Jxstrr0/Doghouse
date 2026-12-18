@@ -12,7 +12,7 @@
 //
 // Unlike the guided first tour, tips never stop the clock. This file only
 // reads the tour; how well the player knows each tip is kept for the player
-// (localStorage doghouse.tips.v1), not the save, because what a player has
+// (localStorage flarestack.tips.v1), not the save, because what a player has
 // learned carries over to a new career.
 
 import { annularVelocityFtMin } from '../sim/drilling';
@@ -187,7 +187,7 @@ export function showingTip(tips: TipState | null, tour: TourState): TipShowing |
 
 // --- The player's memory of tips (localStorage, not the save) -----------------
 
-export const TIPS_KEY = 'doghouse.tips.v1';
+export const TIPS_KEY = 'flarestack.tips.v1';
 
 /** What the player knows, from storage; anything unreadable counts as new. */
 export function loadTipMemory(storage: Pick<Storage, 'getItem'> | null): TipMemory {

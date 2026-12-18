@@ -1,12 +1,12 @@
 # Longlight Interactive: studio catalogue
 
-> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December and listed on the site the same day; Late Checkout added hidden 5 December. One reference file for every Longlight game. Late Checkout listed on the site 5 December; Prairie Proof Works retired 7 December. **Refreshed 11 December 2026**: the three-level lineup, the shared studio services, the Passport bridges for Hull Down and Frontier Lab, sections 4, 5 and 6 and each profile's status line. Doghouse added 17 December 2026 and listed for Supporters (the Workbench) the same day, in development.
+> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December and listed on the site the same day; Late Checkout added hidden 5 December. One reference file for every Longlight game. Late Checkout listed on the site 5 December; Prairie Proof Works retired 7 December. **Refreshed 11 December 2026**: the three-level lineup, the shared studio services, the Passport bridges for Hull Down and Frontier Lab, sections 4, 5 and 6 and each profile's status line. Doghouse added 17 December 2026 and listed for Supporters (the Workbench) the same day, in development; renamed **Flare Stack** on 18 December 2026 (a Steam name clash).
 > The same file is dropped into each game repo. Versions and details drift;
 > when something matters, check the live repo. A game's own `CLAUDE.md` always
 > wins over this file inside that game's repo.
 >
 > **Public edition.** It covers the eleven games in the studio site's
-> `projects.json`, Doghouse included (listed for Supporters since 17 December 2026, in development), and leaves out Kelbo's private and parked repos. Ask Kelbo
+> `projects.json`, Flare Stack included (listed for Supporters since 17 December 2026 as Doghouse, in development), and leaves out Kelbo's private and parked repos. Ask Kelbo
 > about those.
 >
 > **The lineup (Kelbo, 8 December 2026; checked 11 December).** Eight games
@@ -100,7 +100,7 @@ on its own subdomain of **longlight.games** (November 2026; the old
 | Hull Down | [Jxstrr0/hull-down](https://github.com/Jxstrr0/hull-down) | https://hulldown.longlight.games/ | Hidden |
 | On the Record | [Jxstrr0/On-The-Record](https://github.com/Jxstrr0/On-The-Record) | https://ontherecord.longlight.games/ | Listed |
 | Late Checkout | [Jxstrr0/Late-Checkout](https://github.com/Jxstrr0/Late-Checkout) | https://latecheckout.longlight.games/ | Listed |
-| Doghouse | [Jxstrr0/Doghouse](https://github.com/Jxstrr0/Doghouse) | https://doghouse.longlight.games/ | Supporters (Workbench), since 17 December 2026; in development |
+| Flare Stack (was Doghouse) | [Jxstrr0/Flare-Stack](https://github.com/Jxstrr0/Flare-Stack) | https://flarestack.longlight.games/ (the old doghouse.longlight.games forwards, through the `longlight-moved` Worker) | Supporters (Workbench), since 17 December 2026; in development |
 | Studio site | [Jxstrr0/Kelbo.Website](https://github.com/Jxstrr0/Kelbo.Website) | https://longlight.games/ | — |
 
 Kelbo's private and parked repos are not covered here (section 11).
@@ -220,7 +220,7 @@ cost nothing, keep old copies apart, and let a game move again safely.
 | Bump Stop | `bumpstop.*` + IndexedDB `bumpstop` | `bumpstop-` | `BMP1:` (truck builds `BMPT1:`; backup file `bump-stop-backup-YYYY-MM-DD.txt`; ghosts `BMPG1:`) |
 | On the Record | `otr.*` + IndexedDB `otr` (reserved) | `otr-` (reserved; no service worker yet) | `OTR1:` (backup file `on-the-record-backup-YYYY-MM-DD.txt`) |
 | Late Checkout | `late-checkout-*` (`late-checkout-save-v1`, `late-checkout-passport`) | `lc-` (`lc-shell-<hash>`, plus media and font caches) | `LC2:` (old `LC1:` still loads; backup file `late-checkout-backup-YYYY-MM-DD.txt`) |
-| Doghouse | `doghouse.*` (`doghouse.tour.v1`, `doghouse.settings.v1`, `doghouse.analytics`, `doghouse.cloud`, `doghouse.supporter`, `doghouse.passport`) + IndexedDB `doghouse` (save slots) | `doghouse-<version>-<hash>` (service worker since 17 December 2026) | `DOG1:` (cloud copy: the slots' codes joined by `$`; backup file `doghouse-backup-YYYY-MM-DD.txt`; audio and line ids `DOG-`) |
+| Flare Stack | `flarestack.*` (`flarestack.tour.v1`, `flarestack.settings.v1`, `flarestack.analytics`, `flarestack.cloud`, `flarestack.supporter`, `flarestack.passport`, `flarestack.moved.v1`) + IndexedDB `flarestack` (save slots); its old `doghouse.*` and IndexedDB `doghouse` stay reserved (read once to move Doghouse saves over) | `flarestack-<version>-<hash>` (old `doghouse-` caches are cleared) | `FLR1:`, Doghouse's `DOG1:` still loads (cloud copy: the slots' codes joined by `$`; backup file `flarestack-backup-YYYY-MM-DD.txt`; audio and line ids keep the game code `DOG-`, already recorded) |
 
 > **Fixed on 7 November 2026:** the studio site's `sw.js` used to delete every
 > cache that wasn't its own when it updated, which wiped the games' offline
@@ -250,7 +250,7 @@ their own addresses.
 | Hull Down | Prototype, **Level 2** | 1.13.0.0 | Tank design bureau: design to a weight limit, trial, after-action report | Tarnovia, 1980s to today | Portrait first | TypeScript, Vite; 2D office, three (npm) for trials |
 | Burn Rate | Released, **Level 2** | 1.7.6.0 | Solid rocket motor design: design, predict, static fire, incident report | Aqsor Range (Site 41), a steppe salt flat, 2030s | Portrait first | Classic JS + `build.js` (PEW stack), three vendored in `lib/` |
 | Frontier Lab | Polishing, **Level 2** | 0.1.70.0 | AI-lab tycoon (fork of Vault Street) | Real cities on procedural maps | Portrait | TypeScript, Preact, 2D canvas/SVG |
-| Doghouse | Supporters (Workbench), in development | 0.7.0.0 | Driller's-cab career: run weight on bit, rotary, pumps and choke through a career of wells and catch the kick before it catches you | Tallgrass, an invented western province, then the wider world | Portrait first (a landscape 3D cab later) | TypeScript, Vite, three 0.187 (npm) |
+| Flare Stack (was Doghouse) | Supporters (Workbench), in development | 0.7.0.1 | Driller's-cab career: run weight on bit, rotary, pumps and choke through a career of wells and catch the kick before it catches you | Tallgrass, an invented western province, then the wider world | Portrait first (a landscape 3D cab later) | TypeScript, Vite, three 0.187 (npm) |
 
 Studio site trading projects (not games): Pre-market brief, AI Trading Journal,
 Agent Fleet.
@@ -594,15 +594,16 @@ are as of this snapshot.
 - **Saves:** localStorage `late-checkout-save-v1`, checked field by field on load (`tidySave`); Passport stamp `late-checkout-passport`; caches `lc-` (a service worker from `tools/make-sw.cjs`, with the "New version ready" bar). One save, written on every change and again when the app is hidden; a shift in progress isn't saved (it pauses, and a closed app just replays that shift). Save code `LC2:z<deflate-raw, base64url>.<7-character FNV-1a check>` since 1.30 (6 December 2026; old plain `LC1:` codes still load), a backup file `late-checkout-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day backup reminder. Cloud backup, opt-in since 1.30, through its own older Worker (`cloud/worker.js`, see its README); the other games use the studio's shared saves Worker.
 
 
-### Doghouse
+### Flare Stack (was Doghouse)
 
-- **Status:** in development; listed for Supporters on the Workbench since 17 December 2026 (`"supporters": true`, game page, Passport line; its bridge went on 17 December 2026), repo made the same day. Anonymous play counts since 0.1.1.0 (`doghouse.analytics`, switch on the pause card). Milestones 1 to 7 of the plan done on 17 December 2026 (0.7.0.0): the career on Esker Plains with crew safety, recorded voices and machinery, offline play, the Passport stamp and the Supporter check; cloud backup is built but switched off until the saves Worker with Doghouse in it is uploaded. Kelbo sees it as a potential flagship: quality over speed. The full rebuild of Kick (v2.2.6), Kelbo's prototype. Plan of record: Kelbo's build plan v2.1 (17 December 2026, kept outside the repo); progress in `docs/STATUS.md`. Address `https://doghouse.longlight.games/` (DNS line in longlight-assets); Pages from Actions, a release per `VERSION`.
+- **Renamed:** called Doghouse until 18 December 2026, when Kelbo renamed it Flare Stack for a Steam name clash ("Doghouse 3"). Repo Jxstrr0/Flare-Stack, address flarestack.longlight.games; doghouse.longlight.games is now the `longlight-moved` Worker, which forwards there and hands old saves over. "The doghouse" stays as the in-game word for the driller's cab.
+- **Status:** in development; listed for Supporters on the Workbench since 17 December 2026 (`"supporters": true`, game page, Passport line; its bridge went on 17 December 2026), repo made the same day. Anonymous play counts since 0.1.1.0 (`doghouse.analytics`, switch on the pause card). Milestones 1 to 7 of the plan done on 17 December 2026 (0.7.0.0): the career on Esker Plains with crew safety, recorded voices and machinery, offline play, the Passport stamp and the Supporter check; cloud backup on since 0.7.0.1 (the saves Worker's `flarestack` folder, filed under Doghouse's old rows). Kelbo sees it as a potential flagship: quality over speed. The full rebuild of Kick (v2.2.6), Kelbo's prototype. Plan of record: Kelbo's build plan v2.1 (17 December 2026, kept outside the repo); progress in `docs/STATUS.md`. Address `https://doghouse.longlight.games/` (DNS line in longlight-assets); Pages from Actions, a release per `VERSION`.
 - **Pitch:** you are the driller in the doghouse, the cabin on the rig floor. Run weight on bit, the rotary, the pumps and the choke through a career of wells, keep the mud inside the window, and catch the kick before it catches you. Real oilfield formulas (hydrostatic, ECD, kick and loss tests) with a plain-language helper; the crew runs routine connections and the clock slows to a played beat on a warning sign.
 - **Setting and tone:** Tallgrass, an invented western province, first (Esker Plains, Coldspring Foothills, Fireweed Basin), then the wider world (Ossara Dunes, Skarholt Offshore, Grey Banks, Frostbank). The contractor is Sundog Drilling Ltd., a Tallgrass company; operators include Gullwing Petroleum, Red Coulee Resources and Copperline Gas. Fictional people, companies and places only; no real company logos.
 - **Look:** "Night tour": a steel-blue cab at night (`#0e1621`), safety-yellow derrick `#f2c230`, sodium-orange floodlights `#ff9a3c`, cream gauge faces `#f1e9d2`, annunciator lamps in white (normal), amber `#ffb020` (warning) and red `#ff4a3d` (danger). Colour is never the only signal: lamps also flash and the radio speaks.
 - **Stack:** TypeScript (strict), Vite (`base: './'`), three.js 0.187 from npm, Vitest. The page security policy is written into the built page by `vite.config.ts`. `deploy.yml` publishes to Pages after the same checks as the PR check; `publish-release.yml` makes release `v<VERSION>` for each new `VERSION`.
 - **Rules worth knowing:** `src/sim/` is pure and seeded (no DOM, three.js, `Math.random` or clocks; one named RNG stream per system; a test scans for them). Every tuning number lives in `src/data/tuning/*.json`; player text in `src/data/strings/`. The sim works in oilfield units (ft, ppg, psi, bbl, gpm, klb, °F); a metric switch is display only. Every outside file has a row in `credits/ledger.json`.
-- **Saves:** localStorage `doghouse.*`, IndexedDB `doghouse`, caches `doghouse-`, save code `DOG1:` (Lombard's deflate, base64url and checksum format), backup file `doghouse-backup-YYYY-MM-DD.txt`. Audio and line ids use the game code `DOG` (`DOG-PUSH-0001`).
+- **Saves:** localStorage `flarestack.*`, IndexedDB `flarestack`, caches `flarestack-`, save code `FLR1:` (Lombard's deflate, base64url and checksum format; Doghouse's `DOG1:` codes still load), backup file `flarestack-backup-YYYY-MM-DD.txt`. Doghouse saves move over at boot (`src/game/save/moved.ts`). Audio and line ids keep the game code `DOG` (`DOG-PUSH-0001`): internal only, and the voice packs are already recorded under it.
 
 ---
 
@@ -627,7 +628,7 @@ noted, so a repeated name reads as a mistake.
 | Birchland (cr.), capital Larchport; Sawbuck, Gritstone, Ptarmigan Point; an English-flavoured northern country, 1985–2025; raids Cold Start 300, Frozen Knuckle, Washboard 800, Dust Supper, Polar Night Raid, the Whole Damn Country | Bump Stop |
 | Northmark, a Canadian-style province ($), capital Carrow on the Sallow River; towns Pellam, Greyhorn, Duckwater, Merrin | On the Record |
 | The Tamarack Coast ($): Starlite Motel, Hotel Marlow, Stillwater Lodge, Larch Ridge Resort, The Grand Tamarack; Maggie Hale | Late Checkout |
-| Tallgrass, an invented western province: Esker Plains, Coldspring Foothills, Fireweed Basin; Sundog Drilling Ltd.; operators Gullwing Petroleum, Red Coulee Resources, Copperline Gas; later regions Ossara Dunes (Ossara National Oil), Skarholt Offshore, Grey Banks, Frostbank | Doghouse |
+| Tallgrass, an invented western province: Esker Plains, Coldspring Foothills, Fireweed Basin; Sundog Drilling Ltd.; operators Gullwing Petroleum, Red Coulee Resources, Copperline Gas; later regions Ossara Dunes (Ossara National Oil), Skarholt Offshore, Grey Banks, Frostbank | Flare Stack |
 
 **Names used in more than one game** (already clashing; avoid adding more):
 
@@ -677,7 +678,7 @@ date or institution.
 | --- | --- |
 | Craft career: build or make something part by part, test it, compete or sell, in a workshop that grows | Prairie Engine Works (engines), Scrapline (combat robots) |
 | Engineering to a brief: design against a spec, test, read the report | Burn Rate (rocket motors), Hull Down (tanks), Bump Stop (rally-raid suspension, tested to failure, then raced) |
-| Real-time control: run machinery hands-on from a cab, read the gauges, react | Doghouse (drilling rig) |
+| Real-time control: run machinery hands-on from a cab, read the gauges, react | Flare Stack (drilling rig) |
 | Roguelike runs | Funded (prop-firm trading) |
 | Tycoon and management | Season Ticket (football club), Frontier Lab (AI lab), Lombard (pawn shop) |
 
@@ -707,7 +708,7 @@ date or institution.
 | Rendered trading desk with green, red, ivory and lilac monitors, Space Grotesk | Funded |
 | "Faded state-range": concrete, state green, stencil red, Saira / Martian Mono | Burn Rate |
 | "Roadbook": birch-white paper, graphite ink, a fluorescent magenta highlighter, Big Shoulders / Overpass Mono | Bump Stop |
-| "Night tour": steel-blue cab, safety yellow, sodium orange, cream gauge faces, red/amber/white lamps | Doghouse |
+| "Night tour": steel-blue cab, safety yellow, sodium orange, cream gauge faces, red/amber/white lamps | Flare Stack |
 
 **Open space** (observations, not decisions; Kelbo picks):
 

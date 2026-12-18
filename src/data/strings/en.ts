@@ -660,6 +660,7 @@ export const en = {
   'sound.alarms': 'Alarms',
   'sound.radio': 'Radio',
   'sound.machinery': 'Machinery',
+  'sound.music': 'Music',
   'sound.off': 'Off',
   'sound.level': '{pct}%',
 

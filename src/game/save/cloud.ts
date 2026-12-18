@@ -6,7 +6,7 @@
 //
 // Server: Longlight's cloud saves Worker at saves.longlight.games (source and
 // tests in Jxstrr0/Kelbo.Website, .github/worker/saves.js).
-// PUT /v1/doghouse/<cloud code> with { savedAt, code }; GET the same address
+// PUT /v1/flarestack/<cloud code> with { savedAt, code }; GET the same address
 // brings it back. The Worker only checks the copy looks like a Doghouse code
 // (it starts DOG1: and uses safe letters): the game runs every slot in it
 // through its own save checks (decodeSaveCode) before using it.
@@ -34,7 +34,7 @@ import { isSlotNo, type SlotNo } from './slots';
 export const CLOUD_LIVE = true;
 
 /** The Worker's address for Doghouse's copies (also in vite.config.ts's page policy). */
-export const CLOUD_URL = 'https://saves.longlight.games/v1/doghouse/';
+export const CLOUD_URL = 'https://saves.longlight.games/v1/flarestack/';
 /** This phone's cloud settings. */
 export const CLOUD_KEY = 'doghouse.cloud';
 

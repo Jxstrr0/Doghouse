@@ -10,7 +10,10 @@
 //   - each inner layer boundary moves a little more (± boundaryFt);
 //   - each layer's forecast pore and fracture pressure (± ppg);
 //   - the month (from `months`), the day, and the lease location;
-//   - a sour or hard layer's value, from its (low, high) range.
+//   - a sour or hard layer's value, from its (low, high) range;
+//   - a horizontal well's lateral length, from its (low, high) range. The
+//     kickoff point is then set so the planned curve lands on the target
+//     layer's centre line, and TD is the end of the lateral (MD).
 // Casing points are written as "above layer n" and land casingClearFt
 // above that layer's top, wherever the seed put it.
 //
@@ -34,7 +37,16 @@ import coldspring05 from '../data/templates/coldspring/coldspring-05.json';
 import coldspring06 from '../data/templates/coldspring/coldspring-06.json';
 import coldspring07 from '../data/templates/coldspring/coldspring-07.json';
 import coldspring08 from '../data/templates/coldspring/coldspring-08.json';
+import fireweed01 from '../data/templates/fireweed/fireweed-01.json';
+import fireweed02 from '../data/templates/fireweed/fireweed-02.json';
+import fireweed03 from '../data/templates/fireweed/fireweed-03.json';
+import fireweed04 from '../data/templates/fireweed/fireweed-04.json';
+import fireweed05 from '../data/templates/fireweed/fireweed-05.json';
+import fireweed06 from '../data/templates/fireweed/fireweed-06.json';
+import fireweed07 from '../data/templates/fireweed/fireweed-07.json';
+import fireweed08 from '../data/templates/fireweed/fireweed-08.json';
 import type { WellLayer, WellSpec } from './data';
+import { curveRadiusFt, plannedTdFt } from './path';
 import { Rng } from './rng';
 
 /**
@@ -46,8 +58,16 @@ export interface TemplateLayer extends Omit<WellLayer, 'sour' | 'hard'> {
   hard?: [number, number];
 }
 
-export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 'template' | 'lease' | 'layers'> {
+/** A horizontal template's path: the build rate, and the lateral's (low, high) range (Fireweed). */
+export interface TemplatePath {
+  burPer100Ft: number;
+  lateralFt: [number, number];
+}
+
+export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 'template' | 'lease' | 'layers' | 'path'> {
   layers: TemplateLayer[];
+  /** A horizontal well (Fireweed). Its tdFt is the longest TD a seed can give, for the job board. */
+  path?: TemplatePath;
   /** What the well is like and why, for whoever tunes it. */
   about: string;
   /** Casing goes casingClearFt above the top of each of these layers (indices into `layers`). */
@@ -80,6 +100,7 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
     coldspring07,
     coldspring08,
   ] as WellTemplate[],
+  fireweed: [fireweed01, fireweed02, fireweed03, fireweed04, fireweed05, fireweed06, fireweed07, fireweed08] as WellTemplate[],
 };
 
 /** One template by id. */
@@ -135,17 +156,27 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
     if (layer.sour) out.sour = round(rng.range(layer.sour[0], layer.sour[1]), 0.05);
     if (layer.hard) out.hard = round(rng.range(layer.hard[0], layer.hard[1]), 0.05);
   });
+  // A horizontal well (Fireweed): drawn after everything else, so the
+  // vertical templates keep the wells they always made.
+  let path: WellSpec['path'];
+  if (template.path) {
+    const lateralFt = round(rng.range(template.path.lateralFt[0], template.path.lateralFt[1]), t.lateralStepFt);
+    const zone = layers.find((l) => l.target) as WellLayer;
+    const kopFt = round((zone.topFt + zone.baseFt) / 2 - curveRadiusFt(template.path.burPer100Ft), t.depthStepFt);
+    path = { kopFt, burPer100Ft: template.path.burPer100Ft, lateralFt };
+  }
   const shoeFt = at(template.shoeFt);
   const casingPoints = template.casingAboveLayer.map((i) =>
     round((layers[i] as WellLayer).topFt - t.casingClearFt, t.depthStepFt),
   );
-  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, ...spec } = template;
+  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, path: _path, ...spec } = template;
   return {
     ...spec,
     id: `${template.id}~${seed}`,
     template: template.id,
     lease,
-    tdFt: at(template.tdFt),
+    tdFt: path ? round(plannedTdFt(path), t.depthStepFt) : at(template.tdFt),
+    ...(path ? { path } : {}),
     shoeFt,
     startDepthFt: shoeFt,
     casingPoints,

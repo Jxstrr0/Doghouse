@@ -270,6 +270,26 @@ it loads with no path (TVD = MD) and nothing to steer. The pad (template,
 wells left) lives in the career and comes with the career save change for
 Toolpush (`docs/rules/OSSARA.md`, section 8).
 
+## As built (Fireweed region and templates)
+
+- Region `fireweed` in `regions.json` as in section 1; eight templates in
+  `src/data/templates/fireweed/` (table in `docs/WELLS.md`), reputation 45
+  to 70, all on the triple.
+- The plan screen and par read true vertical depth: the casing marker stops
+  above the kickoff, each section's mud, weakest rock and kick tolerance go
+  by its base's TVD, and the depth chart and the Hole view draw by TVD (down
+  to the target's base), with "Bit 7,512 ft TVD" on the bit.
+- The DD gives up on a slide that hangs (the bit getting under 30% of the
+  brake's weight, 10 klb or more set) for 10 minutes: "Forget it, she won't
+  slide", rotate on and make it up further along (`dd.giveUpSeconds`). Long
+  laterals need it; without it a hung slide stopped the well.
+- The balance bot turns on "DD slides for you" on directional wells. Its
+  first probe (2 drivers, 8 templates, one seed each): every well handed
+  over, 90 to 100% in zone, 10 to 47 real minutes, rotating rate with the
+  motor up to about 900 ft/hr in the lateral (a balance item for the run
+  at the end of the milestone).
+- Pads (section 7) come in the next change.
+
 ## Picks for Kelbo to check
 
 Every number above is my pick unless it says "plan v2". The ones that

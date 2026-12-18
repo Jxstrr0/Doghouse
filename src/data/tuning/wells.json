@@ -1,9 +1,10 @@
 {
-  "about": "Well templates and the well checker (plan v2, Well content pipeline). generate: how a seed varies a template (src/sim/templates.ts): depths round to depthStepFt, no layer gets thinner than minLayerFt, and casing goes casingClearFt above the layer it guards. check: the limits scripts/validate-wells.mjs holds every well and template to (src/sim/wellcheck.ts). The mud window must be open by at least minWindowPpg plus the region's offset band on both sides. Surface casing sits between shoeFt[0] and shoeFt[1]. The starting mud must be at least startOverPorePpg over the pore pressure at the shoe and at least startUnderFracPpg under its fracture pressure. cPerm is at most maxCPerm (ten times plan v2's range, as the practice well's tuning). A shallow water sand sits above shallowWaterMaxFt. A template may scale depths by at most maxDepthPct, nudge boundaries by at most maxBoundaryFt and pressures by at most maxPpg. A sour layer (Coldspring) is a permeable gas layer with sour inside sourPpmPerUnit; a hard layer has hard inside hard. In a region with sectionCheck (Coldspring), every casing section must stay drillable on the worst seed: the shoe at its weakest (forecast less the offset and the worst poor cement job, plus fracFollow of the biggest rise below a transition) holds the worst true pore below it (forecast plus the offset, plus the biggest transition rise below a flagged band's top) with sectionMarginPpg to spare.",
+  "about": "Well templates and the well checker (plan v2, Well content pipeline). generate: how a seed varies a template (src/sim/templates.ts): depths round to depthStepFt, no layer gets thinner than minLayerFt, and casing goes casingClearFt above the layer it guards; a horizontal well's lateral rounds to lateralStepFt. check: the limits scripts/validate-wells.mjs holds every well and template to (src/sim/wellcheck.ts). The mud window must be open by at least minWindowPpg plus the region's offset band on both sides. Surface casing sits between shoeFt[0] and shoeFt[1]. The starting mud must be at least startOverPorePpg over the pore pressure at the shoe and at least startUnderFracPpg under its fracture pressure. cPerm is at most maxCPerm (ten times plan v2's range, as the practice well's tuning). A shallow water sand sits above shallowWaterMaxFt. A template may scale depths by at most maxDepthPct, nudge boundaries by at most maxBoundaryFt and pressures by at most maxPpg. A sour layer (Coldspring) is a permeable gas layer with sour inside sourPpmPerUnit; a hard layer has hard inside hard. In a region with sectionCheck (Coldspring), every casing section must stay drillable on the worst seed: the shoe at its weakest (forecast less the offset and the worst poor cement job, plus fracFollow of the biggest rise below a transition) holds the worst true pore below it (forecast plus the offset, plus the biggest transition rise below a flagged band's top) with sectionMarginPpg to spare. A directional well (Fireweed) builds at burPer100Ft inside its range and lands in a target layer targetFt thick.",
   "generate": {
     "depthStepFt": 10,
     "minLayerFt": 20,
-    "casingClearFt": 50
+    "casingClearFt": 50,
+    "lateralStepFt": 100
   },
   "check": {
     "minWindowPpg": 0.5,
@@ -20,6 +21,8 @@
     "seeds": 50,
     "sourPpmPerUnit": [0.1, 5],
     "hard": [1, 2],
-    "sectionMarginPpg": 0.3
+    "sectionMarginPpg": 0.3,
+    "burPer100Ft": [4, 12],
+    "targetFt": [20, 80]
   }
 }

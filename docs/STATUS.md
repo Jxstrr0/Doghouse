@@ -204,7 +204,9 @@ plan asks. The work, in the order it lands:
       found on the way: KICK stayed lit after a kill (pit totals now zero
       when the well opens up dead) and a red DRAG held the casing job on
       the played clock (DRAG and HOLE rest while running casing)
-- [ ] The kill sheet the player fills in, from Senior driller
+- [x] The kill sheet the player fills in, from Senior driller (kill mud,
+      ICP, FCP and strokes to the bit; the pumps wait until it checks out;
+      Kill coach fills it in again)
 - [x] H2S siren (synth) and the radio calls as text, plus the crew-on-air
       call and a sour-well briefing; Kelbo said yes to the voice quote and
       the Coldspring voice pack is recorded
@@ -243,13 +245,15 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
 
 - [x] Rules pages for Fireweed Basin (horizontals and pads) and Ossara
       Dunes (with Toolpush and crew skill)
-- [ ] Directional wells in the sim: the well path, TVD and MD, kicks in
+- [x] Directional wells in the sim: the well path, TVD and MD, kicks in
       the lateral, torque and drag, hole cleaning by inclination (save
       version 12)
-- [ ] Sliding and the directional driller: the Toolface switch, the
+- [x] Sliding and the directional driller: the Toolface switch, the
       section gauge, the DD's calls, in-zone %, the "DD slides for you"
       assist
-- [ ] Fireweed Basin region, pads and walking the triple
+- [x] Fireweed Basin region and its eight horizontal templates; the plan
+      screen, par and the Hole view by true vertical depth
+- [ ] Pads and walking the triple
 - [ ] Toolpush, crew skill and the Crew card (save version 13)
 - [ ] The heavy desert rig, salt creep and washout, heat and the MWD
 - [ ] Ossara Dunes region

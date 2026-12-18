@@ -11,6 +11,7 @@ import { RIGS, chartDepthFt, layerAt } from '../sim/data';
 import { bitTvd, getWell, type TourState } from '../sim/tour';
 import { el, setAttr, setData, setText, svg } from './dom';
 import type { KillSheetView } from './view';
+import { createKillForm, type FormMarks } from './killform';
 
 export type CabWindowView = 'rig' | 'hole' | 'kill';
 
@@ -56,7 +57,10 @@ export function holeViewMaxPpg(fracPpgs: readonly number[]): number {
   return Math.max(PPG_MAX, Math.ceil(Math.max(...fracPpgs) + 0.5));
 }
 
-export function createCabWindow(onView: (view: CabWindowView) => void): CabWindow {
+export function createCabWindow(
+  onView: (view: CabWindowView) => void,
+  onSheetCheck: (typed: Record<'kmw' | 'icp' | 'fcp' | 'toBit', string>) => FormMarks = () => null,
+): CabWindow {
   // Rig view: a night sky, the derrick, floodlight glow, the rig floor.
   const rig = svg('svg', {
     class: 'cab__rig',
@@ -154,11 +158,14 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
 
   const killNote = el('p', { class: 'kill-sheet__note' });
   const killRows = el('dl', { class: 'kill-sheet__rows' });
+  // From Senior driller the player works out four lines themselves (src/ui/killform.ts).
+  const killForm = createKillForm(onSheetCheck);
   const closeSheet = el('button', { class: 'kill-sheet__close', type: 'button' }, [t('window.killClose')]);
   const sheet = el('section', { class: 'kill-sheet', id: 'kill-sheet', hidden: true, 'aria-label': t('window.killAlt') }, [
     el('h2', { class: 'kill-sheet__title' }, [t('window.killSheet')]),
     killNote,
     killRows,
+    killForm.root,
     closeSheet,
   ]);
   let killRowsFor = '';
@@ -327,6 +334,7 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
             }
           }
         }
+        killForm.update(k.form);
         // Rebuild the rows only when they change.
         const key = k.rows.map((r) => r.join('=')).join('|');
         if (key !== killRowsFor) {

@@ -170,6 +170,17 @@ starts the count again). `playableRanks` gains `senior`. A Senior driller:
   is marked, with the formula, before the kill starts; the assist "Kill
   coach" fills it in again.
 
+  As built: the open sheet shows what to work from (SIDPP, SICP, mud
+  weight, depth, the slow rate, string and annulus volumes, pump output,
+  kick size, MAASP) and four boxes in the player's units. "Check the sheet"
+  marks each line Right, or Not right with its formula, and the toolpush
+  answers on the radio. A line passes within a small slip (kill mud from
+  just under the worked weight to 0.1 ppg over the mixed weight; pressures
+  and strokes within 2%, at least 15 psi or 10 strokes: `well.json`
+  `kill.sheetCheck`). The pumps stay off until it checks out. After a
+  failed kill the toolpush's "new kill sheet" call still names the kill
+  mud; the other three lines stay the player's. No save change.
+
 Moving from Esker to Coldspring is a rig move like any other; the board
 offers both regions' wells to a Senior driller.
 

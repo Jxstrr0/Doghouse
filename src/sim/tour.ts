@@ -95,16 +95,20 @@ import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sStat
 import upgrades from '../data/upgrades.json';
 import {
   advanceKill,
+  checkSheet,
   kickGrade,
   makeKillSheet,
   scheduleTargetPsi,
   slowRateDue,
   startKill,
   takeSlowRate,
+  SHEET_LINES,
   type Kill,
   type KillEvent,
   type KillSheet,
   type KickRecord,
+  type SheetEntries,
+  type SheetMarks,
   type SlowRate,
 } from './kill';
 import { defaultChoices, holeInFor, makePlan, rigHourDollars, type TourPlan } from './plan';
@@ -210,6 +214,13 @@ export interface Inputs {
    * straight, as the portrait fader does (src/sim/hookload.ts).
    */
   brakeRelease?: number;
+  /**
+   * The driller fills in the kill sheet (Senior driller and up, without the
+   * Kill coach assist; src/game/session.ts decides). The toolpush hands the
+   * sheet over instead of reading out the kill mud. Left out, the toolpush
+   * fills it in, as at Relief driller and Driller.
+   */
+  sheetYours?: boolean;
   /**
    * The Toolface switch on a directional well: which way a slide steers
    * (high side builds angle, low side drops it). Left out, it stays as it was.
@@ -889,7 +900,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   checkBlowout(state, rig.bopPsi);
 
   // 16. The crew speaks up when something changes.
-  crewCalls(state);
+  crewCalls(state, inputs.sheetYours === true);
 
   // 17. The report's depth log.
   logDepth(state);
@@ -1468,7 +1479,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
 }
 
 /** The crew's warnings, each with a cooldown so the radio doesn't nag. */
-function crewCalls(state: TourState): void {
+function crewCalls(state: TourState, sheetYours: boolean): void {
   const t = state.seconds;
   const live = state.live;
   const shown = state.pit.shownBbl;
@@ -1507,7 +1518,8 @@ function crewCalls(state: TourState): void {
       openedAt: null,
       openedLive: false,
     });
-    say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
+    if (sheetYours) say(state.radio, t, 'toolpush', 'radio.killSheetYours', 'warn', {}, 0);
+    else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
   }
   const dead = drill.shutIn.deadWithinPsi;
   const wellDead = live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < 0.5;
@@ -1625,6 +1637,22 @@ function openLayers(well: WellSpec): Layer[] {
 /** A fresh shut-in record. */
 function newShutIn(atSeconds: number, sizeBbl: number, dpPsi: number): TourState['shutIn'] {
   return { startedAt: atSeconds, sizeBbl, announced: false, settledSeconds: 0, lastDpPsi: dpPsi, stillSeconds: 0 };
+}
+
+/**
+ * The driller hands their kill sheet to the toolpush to check (Senior
+ * driller and up). The toolpush says whether it checks out; the marks say
+ * which lines are off. Null when there's no kill sheet for this shut-in.
+ * Nothing in the tour changes but the radio: the sim always kills on the
+ * toolpush's own working, and a sheet that checks out matches it.
+ */
+export function checkKillSheet(state: TourState, entries: SheetEntries): SheetMarks | null {
+  const sheet = state.killSheet;
+  if (state.mode !== 'shutIn' || !sheet || sheet.atSeconds < state.shutIn.startedAt) return null;
+  const marks = checkSheet(sheet, entries);
+  const right = SHEET_LINES.every((line) => marks[line]);
+  say(state.radio, state.seconds, 'toolpush', right ? 'radio.killSheetRight' : 'radio.killSheetWrong', 'info', {}, 0);
+  return marks;
 }
 
 /** The kick record for the present shut-in, if the shut-in found a kick. */

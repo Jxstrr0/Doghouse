@@ -29,6 +29,10 @@ const NOT_VOICED = [
   'radio.steamDone',
   'radio.freshCrew',
   'radio.crewChange',
+  // The Senior kill sheet's check results stay radio text: recorded voice is kept
+  // to key callouts, danger, tutorial and prep (Kelbo, 18 Dec 2026).
+  'radio.killSheetWrong',
+  'radio.killSheetRight',
   // Built from the incident list, never said: sour gas work doesn't roll for a near miss.
   'radio.nearMiss.gasExposure',
   // Milestone 10's directional calls: text with the radio crackle until the

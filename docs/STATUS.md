@@ -220,9 +220,10 @@ rig with the autodriller holds the weight for you. Portrait keeps the fader.
       under the left hand, the window and gauges in front, the lamp panel,
       faders and buttons under the right hand; the "Weight in the cab"
       setting; the toolpush teaches the brake on the first tour
-- [ ] The cab in 3D: the chair's view, the brake handle, the joystick, the
-      screens, the annunciator and the radio handset
-- [ ] Keyboard map, gamepad, look around by dragging, tap to zoom
+- [x] The cab in 3D: the chair's view, the brake handle, the joystick, the
+      screens, the annunciator and the radio handset; drag to look around,
+      tap to lean in
+- [x] Keyboard map and gamepad
 - [ ] Release
 
 ## Next milestones (plan v2)

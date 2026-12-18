@@ -20,6 +20,8 @@
 
 import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
+import type { CabinInput } from '../render/cabin';
+import type { Command } from './controls';
 import { act, getWell, type Action } from '../sim/tour';
 import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
@@ -122,6 +124,16 @@ export interface Screen {
    * window plays the blowout scene.
    */
   render(session: Session, paused: boolean, holdDone?: boolean): void;
+  /**
+   * The landscape cab's controls as the last render left them, for the 3D
+   * doghouse (src/render/cabin.ts); null in portrait.
+   */
+  cabin(): CabinInput | null;
+  /**
+   * A keyboard or gamepad command (src/ui/controls.ts), carried out as a
+   * finger on the controls would. 'look' is the stage's, not the screen's.
+   */
+  command(c: Command): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -152,6 +164,12 @@ const FADERS: { id: FaderId; label: StringKey; long: StringKey }[] = [
 
 /** How long a hold-to-fire button must be held, ms. */
 const HOLD_MS = 600; // plan v2: SHUT IN is held for 0.6 s
+
+/** Keyboard steps across the brake handle's travel, as its arrow keys step it. */
+const BRAKE_KEY_STEPS = 100;
+
+/** How long the handset in the 3D doghouse stays lit after a call comes in, ms. */
+const CALL_LIGHT_MS = 4000;
 
 export function createScreen(getSession: () => Session, hooks: ScreenHooks): Screen {
   // --- Readouts -----------------------------------------------------------
@@ -455,6 +473,16 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     el('p', { class: 'overlay__note' }, [t('slots.elsewhere')]),
     reload,
   ]);
+  // The keyboard and gamepad map (src/ui/controls.ts), folded away; phones hide it.
+  const keyList = (head: StringKey, keys: readonly StringKey[]): HTMLElement[] => [
+    el('p', { class: 'keys-help__head' }, [t(head)]),
+    el('ul', { class: 'keys-help__list' }, keys.map((k) => el('li', {}, [t(k)]))),
+  ];
+  const keysHelp = el('details', { class: 'keys-help' }, [
+    el('summary', {}, [t('keys.title')]),
+    ...keyList('keys.keyboard', ['keys.k.brake', 'keys.k.setBrake', 'keys.k.faders', 'keys.k.buttons', 'keys.k.views']),
+    ...keyList('keys.gamepad', ['keys.g.brake', 'keys.g.faders', 'keys.g.buttons', 'keys.g.look']),
+  ]);
   const pauseWell = el('p', { class: 'overlay__note' });
   const pauseClock = el('p', { class: 'overlay__clock' });
   const pauseOverlay = el(
@@ -481,6 +509,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           ...weightChoices,
         ]),
         el('p', { class: 'overlay__fine' }, [t('pause.weightNote')]),
+        keysHelp,
         sound.root,
         graphics.root,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.counts') }, [
@@ -604,6 +633,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
   let lastRadioId = -1;
   let lastLogId = -1;
+  // The handset in the 3D doghouse lights while a call is fresh (real seconds).
+  let radioAtMs = -Infinity;
+  let cabinNow: CabinInput | null = null;
   let wasPaused = false;
   let doneShown = false;
 
@@ -625,6 +657,64 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     setElsewhere(on) {
       elsewhere.hidden = !on;
       resume.hidden = on;
+    },
+    cabin: () => cabinNow,
+    command(c) {
+      // main.ts only sends these while the cab is in play (no pause card,
+      // plan screen or open card), except 'pause', which opens and closes the card.
+      const session = getSession();
+      switch (c.kind) {
+        case 'nudge': {
+          const steps = faderSteps(session);
+          if (c.lever === 'brake' && leverIs === 'brake' && layout === 'cab') {
+            if (brake.root.dataset.disabled === 'true') return;
+            const by = c.by ?? (c.steps ?? 0) / BRAKE_KEY_STEPS;
+            const next = Math.min(1, Math.max(0, (session.brake ?? 0) + by));
+            brake.set(next);
+            session.brake = next;
+            hooks.onGuideDone();
+            return;
+          }
+          const id = c.lever === 'brake' ? 'wob' : c.lever;
+          const fader = faders.get(id);
+          if (!fader || fader.root.dataset.disabled === 'true') return;
+          const by = c.by ?? (c.steps ?? 0) / steps[id];
+          const next = Math.min(1, Math.max(0, fader.value() + by));
+          fader.set(next);
+          session.faders[id] = next;
+          return;
+        }
+        case 'setBrake':
+          if (leverIs === 'brake' && layout === 'cab' && brake.root.dataset.disabled !== 'true') {
+            brake.set(0);
+            session.brake = 0;
+          }
+          return;
+        case 'press': {
+          const button = actions[c.action];
+          if (!button.disabled) button.click();
+          return;
+        }
+        case 'hold': {
+          const button = actions[c.action];
+          if (button.disabled && c.down) return;
+          // A button that needs no hold right now fires as the key goes down.
+          if (button.dataset.hold !== 'true') {
+            if (c.down) button.click();
+            return;
+          }
+          button.dispatchEvent(new Event(c.down ? 'pointerdown' : 'pointerup'));
+          return;
+        }
+        case 'view':
+          cab.tabs[c.view].click();
+          return;
+        case 'pause':
+          hooks.onPause(pauseOverlay.hasAttribute('hidden'));
+          return;
+        case 'look':
+          return;
+      }
     },
     render(session, paused, holdDone = false) {
       const { tour, settings } = session;
@@ -712,6 +802,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       }
       if (!tip && view.radio && view.radio.id !== lastRadioId) {
         lastRadioId = view.radio.id;
+        radioAtMs = performance.now();
         setText(radioSpeaker, view.radio.speaker);
         setText(radioText, view.radio.text);
         setData(radioButton, 'urgency', view.radio.urgency);
@@ -755,6 +846,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         brake.setDisabled(view.brake.disabled, view.brake.readout);
         if (!view.brake.disabled) brake.show(view.brake.readout, view.brake.spoken);
       }
+      cabinNow =
+        layout === 'cab'
+          ? {
+              brake: brakeOn ? (session.brake ?? 0) : session.faders.wob,
+              rotary: session.faders.rotary,
+              lamps: LAMPS.map((id) => view.lamps[id].level),
+              talking: performance.now() - radioAtMs < CALL_LIGHT_MS,
+            }
+          : null;
 
       for (const [id, button] of Object.entries(actions)) {
         const a = view.actions[id as keyof typeof actions];

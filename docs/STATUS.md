@@ -241,7 +241,7 @@ rig with the autodriller holds the weight for you. Portrait keeps the fader.
       Coldspring Foothills keeps 0.8.0.0. Coldspring's code already on main
       stays out of play until its wells land.
 
-## Milestone 10: Fireweed Basin and Ossara Dunes (in progress)
+## Milestone 10: Fireweed Basin and Ossara Dunes (done, 0.9.0.0)
 
 The rules pages come first: `docs/rules/FIREWEED.md` and
 `docs/rules/OSSARA.md`. Kelbo's call (18 Dec 2026): on horizontal wells
@@ -264,8 +264,11 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
       and washout, heat and the MWD going dark (save version 14)
 - [x] The heavy desert rig and the high-temperature MWD
 - [x] Ossara Dunes region and its eight templates
-- [ ] The full balance bot run on Fireweed and Ossara (a first probe is in `docs/rules/OSSARA.md`)
-- [ ] Release 0.9.0.0
+- [ ] The full balance bot run on Fireweed and Ossara (a first probe is in
+      `docs/rules/OSSARA.md`): left for after the pause (Kelbo, 18 Dec 2026)
+- [x] Release 0.9.0.0 (18 Dec 2026). It also carries the milestone 11 work
+      merged by then (the jackup and Grey Banks, save version 15) and the
+      new bar gauges; those keep their own releases.
 
 ## Milestone 11: Grey Banks and Frostbank (in progress)
 

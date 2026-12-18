@@ -226,13 +226,34 @@ rig with the autodriller holds the weight for you. Portrait keeps the fader.
 - [x] Keyboard map and gamepad
 - [ ] Release
 
+## Milestone 10: Fireweed Basin and Ossara Dunes (in progress)
+
+The rules pages come first: `docs/rules/FIREWEED.md` and
+`docs/rules/OSSARA.md`. Kelbo's call (18 Dec 2026): on horizontal wells
+the directional driller calls the slides on the radio and the player
+slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
+
+- [x] Rules pages for Fireweed Basin (horizontals and pads) and Ossara
+      Dunes (with Toolpush and crew skill)
+- [ ] Directional wells in the sim: the well path, TVD and MD, kicks in
+      the lateral, torque and drag, hole cleaning by inclination (save
+      version 12)
+- [ ] Sliding and the directional driller: the Toolface switch, the
+      section gauge, the DD's calls, in-zone %, the "DD slides for you"
+      assist
+- [ ] Fireweed Basin region, pads and walking the triple
+- [ ] Toolpush, crew skill and the Crew card (save version 13)
+- [ ] The heavy desert rig, salt creep and washout, heat and the MWD
+- [ ] Ossara Dunes region
+- [ ] Templates for both regions, the balance bot on them
+- [ ] Release 0.9.0.0
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
 and the newcomer catches a kick by their second tour.
 
-**The wider world**: 10 Fireweed
-Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
+**The wider world**: 11 Grey Banks and Frostbank.
 
 **Release**: 12, version 1.0.
 

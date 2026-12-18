@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import type { TourState } from '../sim/tour';
 import { blowoutTimes } from './blowout';
+import { isSupporter, onSupporter } from '../game/supporter';
 import { createRigScene, type RigScene } from './rig';
 import { TIER_SETTINGS, TierGovernor, dueForFrame, startTier, type Graphics, type Tier } from './tiers';
 
@@ -88,6 +89,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     host.dataset.gfx = mode;
   }
   show('flat');
+  const stopSupporter = onSupporter((yes) => rig?.setSupporter(yes));
 
   function dropRenderer(): void {
     if (renderer) {
@@ -131,7 +133,11 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     c.addEventListener('webglcontextrestored', onRestored);
     host.prepend(c);
     // Phones and Lite get the 1k lightmaps, the rest the 2k ones (plan v2).
-    if (!rig) rig = createRigScene(renderer, next === 'lite' || window.matchMedia('(pointer: coarse)').matches);
+    if (!rig) {
+      rig = createRigScene(renderer, next === 'lite' || window.matchMedia('(pointer: coarse)').matches);
+      // A Supporter's crew kit (looks only), kept in step if the answer changes.
+      rig.setSupporter(isSupporter());
+    }
     sizeTo(width, height);
   }
 
@@ -264,6 +270,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       }
     },
     dispose() {
+      stopSupporter();
       watcher.disconnect();
       document.removeEventListener('visibilitychange', onVisible);
       dropRenderer();

@@ -226,3 +226,45 @@ export function surgeAmplitudePsi(mudPpg: number, heave: number, depthFt: number
 export function surgeAt(amplitudePsi: number, seconds: number): number {
   return amplitudePsi * Math.sin((2 * Math.PI * seconds) / tuning.heavePeriodS);
 }
+
+// ---------------------------------------------------------------- the tour
+// What the tour asks of the sea (milestone 11): the weather waits, the crane
+// lifts and the price of the weather.
+
+/** Casing can come aboard and be run: the crane's limit and the casing limit both hold. */
+export function casingAllowed(rig: string, hs: number): boolean {
+  return seaAllows(rig, 'crane', hs) && seaAllows(rig, 'casing', hs);
+}
+
+/** The lowest of the limits casing needs, ft (null: the sea never stops it). */
+export function casingLimitFt(rig: string): number | null {
+  const limits = [limitFt(rig, 'crane'), limitFt(rig, 'casing')].filter((x): x is number => x !== null);
+  return limits.length > 0 ? Math.min(...limits) : null;
+}
+
+/** A crane lift's incident multiplier in a sea of hs ft (rules page, section 4). */
+export function craneFactor(hs: number): number {
+  return 1 + Math.max(0, hs) / tuning.craneSeaFt;
+}
+
+/**
+ * The share of a well's time the weather should take, for the footage and
+ * turnkey prices: the month's share over the limit of the rig's pricing
+ * operation, times how much of the well that operation is (rules page,
+ * section 4). 0 for a land rig.
+ */
+export function expectedWeatherShare(rig: string, climate: SeaClimate, month: number): number {
+  const p = (tuning.pricing as Record<string, { op: SeaOperation; exposure: number }>)[rig];
+  if (!p) return 0;
+  return shareOver(climate, month, limitFt(rig, p.op)) * p.exposure;
+}
+
+/**
+ * Hours until the outlook's centre first sits at or under a limit, from the
+ * start of this block (null if not inside the three days). Used by the
+ * radio to say how long a wait might be: the forecast, not the truth.
+ */
+export function hoursUntilUnder(blocks: readonly OutlookBlock[], limit: number): number | null {
+  const i = blocks.findIndex((b) => b.centreFt <= limit);
+  return i < 0 ? null : i * tuning.blockHours;
+}

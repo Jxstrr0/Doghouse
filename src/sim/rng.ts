@@ -111,7 +111,7 @@ export class Rng {
 }
 
 /** The named streams the sim uses. Add a name here before using a new one. */
-export const STREAM_NAMES = ['rock', 'kick', 'gas', 'noise', 'radio', 'bit', 'weather', 'incident', 'steer'] as const;
+export const STREAM_NAMES = ['rock', 'kick', 'gas', 'noise', 'radio', 'bit', 'weather', 'incident', 'steer', 'sea'] as const;
 export type StreamName = (typeof STREAM_NAMES)[number];
 
 export type RngStreams = Record<StreamName, Rng>;

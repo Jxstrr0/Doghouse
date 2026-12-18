@@ -68,7 +68,6 @@ import {
   clamp,
   isBitBouncing,
   ropFtPerHr,
-  temperatureF,
   type HoleGeometry,
 } from './drilling';
 import { callThresholds, influxScale, killCoaching } from './assists';
@@ -131,6 +130,7 @@ import {
   type StringState,
 } from './hookload';
 import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
+import { casingMayStart, craneLift, mudAboard, newSeaTour, updateSea, wellTempF, type SeaTour } from './seatour';
 import {
   bitLayerTvd,
   bitRpm,
@@ -181,7 +181,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 13; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew
+export const TOUR_STATE_VERSION = 14; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: the sea offshore (tour.sea, the sea stream, the well's water depth)
 
 /** What the rig is doing. */
 export type Mode =
@@ -362,6 +362,8 @@ export interface TourState {
   weather: WeatherState;
   /** Formation water on its way up in the mud, to cut the pits when it gets there (shallow water flows). */
   water: { parcels: { bbl: number; outAtBbl: number }[] };
+  /** The sea and any weather wait, offshore (docs/rules/GREYBANKS.md, sections 3 and 4; src/sim/seatour.ts). Null on land. */
+  sea: SeaTour | null;
   rng: RngStreamsState;
   /** Game seconds since the tour started. */
   seconds: number;
@@ -535,6 +537,8 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     h2s: newH2s(),
     weather,
     water: { parcels: [] },
+    // Offshore: the sea from its own stream, so the weather never depends on play.
+    sea: newSeaTour(well, regionOf(well), streams.sea),
     rng: saveStreams(streams),
     seconds: 0,
     log: { seconds: [0], depthFt: [Math.round(well.startDepthFt)] },
@@ -616,6 +620,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   state.seconds += dt;
   const region = regionOf(well);
   updateWeather(state, well, region, streams.weather);
+  // Offshore: the sea moves on; a casing job waiting on weather starts once it drops.
+  if (updateSea(state, well, region, streams.sea, dt)) startCasingJob(state, well, region, streams);
 
   // 1. What the rig is actually doing, after the rig state has its say.
   const target = clamp(inputs.mudTargetPpg, rig.mudPpg[0], rig.mudPpg[1]);
@@ -734,6 +740,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
       const lost = loseAt(col, geo, mdAtTvd(profile, r.lossDepthFt, depth), r.lossBblPerMin * minutes);
       state.pit.lossBbl += lost;
       state.money.mud += lost * drill.mud.dollarsPerBbl;
+      // Offshore, the new mud comes aboard from the supply boat.
+      mudAboard(state, well, region, lost, streams.incident);
     }
   }
   // Mud pouring into broken rock while the well kicks below it: an
@@ -859,7 +867,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     fracMarginPpg: margin(hole.fracMarginPpg),
     poreMarginPpg: openPermeable.length ? margin(hole.poreMarginPpg) : NO_MARGIN,
     staticMarginPpg: openPermeable.length ? annulusPpg - maxPore : NO_MARGIN,
-    temperatureF: temperatureF(tvd, regionOf(well).tempGradientPer100Ft),
+    temperatureF: wellTempF(well, regionOf(well), tvd),
     airTempF: airF,
     dragPct: dragPct(state),
     rock,
@@ -1015,18 +1023,12 @@ export function act(state: TourState, action: Action): boolean {
         return true;
       }
       if (state.mode !== 'casingPoint') return false;
-      const c = casingTuning;
-      const ft = state.holeDepthFt;
-      // Paid once, even if a shut-in interrupts the job and it starts again.
-      if (!state.casing.paid) {
-        state.money.casing += ft * c.dollarsPerFt + c.cementJobDollars;
-        state.casing.paid = true;
-      }
-      // Trip the bit out, run the casing, cement it, trip back in.
-      const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft + c.runHoursPer1000Ft) + c.cementHours;
-      state.mode = 'casing';
-      state.modeSecondsLeft = hours * 3600;
-      say(state.radio, t, 'toolpush', 'radio.casingStart', 'info', { hours: round1(hours) }, 0);
+      // Offshore, the casing comes aboard by crane: in too big a sea the crew
+      // waits on weather here, and the job starts by itself once it drops.
+      if (!casingMayStart(state, well, regionOf(well))) return true;
+      const streams = loadStreams(state.rng);
+      startCasingJob(state, well, regionOf(well), streams);
+      state.rng = saveStreams(streams);
       return true;
     }
   }
@@ -2128,7 +2130,7 @@ function emptyLive(well: WellSpec, shoe: Shoe): Live {
     fracMarginPpg: NO_MARGIN,
     poreMarginPpg: NO_MARGIN,
     staticMarginPpg: NO_MARGIN,
-    temperatureF: temperatureF(well.startDepthFt, regionOf(well).tempGradientPer100Ft),
+    temperatureF: wellTempF(well, regionOf(well), well.startDepthFt),
     airTempF: 50,
     dragPct: drill.hole.baseDragPct,
     rock: layerAt(well, well.startDepthFt).rock,
@@ -2175,4 +2177,24 @@ function round1(x: number): number {
 
 function round2(x: number): number {
   return Math.round(x * 100) / 100;
+}
+
+/**
+ * Starts the casing job at a casing point: paid once (even if a shut-in
+ * interrupts it and it starts again), then the bit trips out, the casing is
+ * run and cemented, and the bit trips back in. Offshore the casing comes
+ * aboard by crane first.
+ */
+function startCasingJob(state: TourState, well: WellSpec, region: RegionSpec, streams: RngStreams): void {
+  const c = casingTuning;
+  const ft = state.holeDepthFt;
+  if (!state.casing.paid) {
+    state.money.casing += ft * c.dollarsPerFt + c.cementJobDollars;
+    state.casing.paid = true;
+  }
+  craneLift(state, well, region, streams.incident);
+  const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft + c.runHoursPer1000Ft) + c.cementHours;
+  state.mode = 'casing';
+  state.modeSecondsLeft = hours * 3600;
+  say(state.radio, state.seconds, 'toolpush', 'radio.casingStart', 'info', { hours: round1(hours) }, 0);
 }

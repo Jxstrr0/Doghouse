@@ -142,3 +142,33 @@ describe('reputation', () => {
     expect(s.reputation.change).toBe(r.blowout);
   });
 });
+
+describe('weather days offshore (docs/rules/GREYBANKS.md, section 4)', () => {
+  /** A par well plus a day waiting on weather (a fake sea: settle only reads the wait). */
+  function withWeather(contract: ContractType): TourState {
+    const tour = atPar(contract);
+    const rigHour = rigHourDollars(RIGS.single);
+    tour.seconds += 24 * 3600;
+    tour.money.rig += 24 * rigHour;
+    tour.sea = { sea: { block: 0, prevX: 0, x: [0], fc: [0] }, waitingFor: null, waitSeconds: 24 * 3600, craneBbl: 0 };
+    return tour;
+  }
+
+  it('pays daywork weather hours at cost, outside the budget, par and bonus', () => {
+    const clean = settle(atPar('daywork'));
+    const wet = settle(withWeather('daywork'));
+    const dayAtCost = 24 * rigHourDollars(RIGS.single);
+    expect(wet.fee - clean.fee).toBeCloseTo(dayAtCost, 0);
+    // The day's rig cost is paid back exactly: profit unchanged, bonus kept, still under par.
+    expect(wet.profit).toBeCloseTo(clean.profit, 0);
+    expect(wet.bonus).toBeCloseTo(clean.bonus, 0);
+    expect(wet.reputation.reasons.some((r) => r.id === 'underPar')).toBe(true);
+  });
+
+  it('leaves footage weather on Sundog', () => {
+    const clean = settle(atPar('footage'));
+    const wet = settle(withWeather('footage'));
+    expect(wet.fee).toBe(clean.fee);
+    expect(wet.profit).toBeCloseTo(clean.profit - 24 * rigHourDollars(RIGS.single), 0);
+  });
+});

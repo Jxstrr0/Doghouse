@@ -12,7 +12,9 @@
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
-import { isOffshore, RIGS, type RigId, type WellSpec } from '../sim/data';
+import { isOffshore, REGIONS, RIGS, wellById, type RigId, type WellSpec } from '../sim/data';
+import { jackWaitHours } from '../sim/sea';
+import seaTuning from '../data/tuning/sea.json';
 import { wageDollarsPerDay } from '../sim/crewskill';
 import { KIT, KIT_DATA, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
 import type { ContractType } from '../sim/plan';
@@ -227,7 +229,9 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   const walking = padLeft === true;
   const nextPad: Pad | null = career.pad && walking ? { ...career.pad, done: padWell } : null;
   const padBonus = career.pad && handedOver && padWell >= 2 ? pads.bonusDollars : 0;
-  const moveDays = walking ? pads.walkHours / 24 : careerTuning.rigMoveDays;
+  // A jackup moves on and then waits for a calm sea to jack up (docs/rules/GREYBANKS.md, section 4).
+  const jack = walking ? { hours: 0, dollars: 0 } : jackupMoveWait(career.rig, result.wellId);
+  const moveDays = walking ? pads.walkHours / 24 : careerTuning.rigMoveDays + jack.hours / 24;
   const days = s.hours / 24 + moveDays;
   // Interest on what Sundog owed going into the well.
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
@@ -236,7 +240,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   const day = career.day + days;
   const next: Career = {
     ...career,
-    money: Math.round(career.money + s.profit + padBonus - interest),
+    money: Math.round(career.money + s.profit + padBonus - interest - jack.dollars),
     reputation: Math.min(r.max, Math.max(r.min, career.reputation + reputationChange)),
     wellsDrilled: career.wellsDrilled + (handedOver ? 1 : 0),
     // A lost-time incident starts the count again; this well counts only without one.
@@ -326,6 +330,21 @@ function canDrill(career: Career, t: WellTemplate): boolean {
   // stand in a semi's water), and a land rig only land wells.
   if (isOffshore(career.rig) || isOffshore(t.rig)) return career.rig === t.rig && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
   return rigRank(career.rig) >= rigRank(t.rig) && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
+}
+
+/**
+ * A jackup's wait to jack up on the next location: the hours until a day of
+ * sea under the jacking limit, drawn for the month of the well just
+ * finished, at moveShare of the day rate (paid by Sundog). Nothing for any
+ * other rig. The draw comes from the finished well's own seed, so it is the
+ * same on a replay.
+ */
+export function jackupMoveWait(rig: RigId, wellId: string): { hours: number; dollars: number } {
+  const well = wellById(wellId);
+  const climate = well ? REGIONS[well.region]?.sea : undefined;
+  if (rig !== 'jackup' || !well || !climate) return { hours: 0, dollars: 0 };
+  const hours = jackWaitHours(climate, well.start.month, Rng.fromSeed(`${wellId}:jack`));
+  return { hours, dollars: Math.round((hours / 24) * RIGS[rig].dayRate * seaTuning.moveShare) };
 }
 
 function rigRank(rig: RigId): number {

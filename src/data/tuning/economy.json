@@ -55,6 +55,10 @@
     "min": 0,
     "max": 100
   },
+  "weather": {
+    "about": "Waiting on weather offshore (docs/rules/GREYBANKS.md, section 4). On daywork the operator pays the hours at the rig's cost times standbyShare (1.0: cost, no markup) and they don't count against par, the budget or the bonus. On footage and turnkey Sundog pays them; the price allows for the month's expected weather (src/sim/sea.ts expectedWeatherShare).",
+    "standbyShare": 1.0
+  },
   "money": {
     "about": "Starting money (Kelbo, 18 Dec 2026: low enough that the first upgrade, the $40k pit sensors, is affordable after two or three wells; plan v2 had $250k) and the bank line. Below zero Sundog is on the bank line and pays interestPerDay of what it owes for each career day; past bankLineDollars only cheap daywork is offered until it is paid down. Rigs and upgrades are bought with money on hand, never on the bank line.",
     "startingDollars": 15000,

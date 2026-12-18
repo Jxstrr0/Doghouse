@@ -10,7 +10,7 @@ export const INCIDENT_KINDS = ['nearMiss', 'recordable', 'lostTime'] as const;
 export type IncidentKind = (typeof INCIDENT_KINDS)[number];
 
 /** The crew tasks that roll for an incident. */
-export const CREW_TASKS = ['connection', 'tripStand', 'casingJoint', 'mixMud', 'steamLines', 'sourGas'] as const;
+export const CREW_TASKS = ['connection', 'tripStand', 'casingJoint', 'mixMud', 'steamLines', 'sourGas', 'craneLift'] as const;
 export type CrewTask = (typeof CREW_TASKS)[number];
 
 /**
@@ -21,11 +21,11 @@ export type CrewTask = (typeof CREW_TASKS)[number];
 // breathingAir: the crew was working on breathing air (heavy gear, hard to
 // hear). noBreathingAir: H2S passed the exposure line before the crew was on
 // air (src/sim/h2s.ts); it is the only cause of an H2S exposure.
-export const INCIDENT_CAUSES = ['fastMode', 'ignoredFreezeUp', 'tiredCrew', 'secondHandKit', 'breathingAir', 'noBreathingAir', 'none'] as const;
+export const INCIDENT_CAUSES = ['fastMode', 'ignoredFreezeUp', 'tiredCrew', 'secondHandKit', 'breathingAir', 'noBreathingAir', 'heavySea', 'none'] as const;
 export type IncidentCause = (typeof INCIDENT_CAUSES)[number];
 
 /** What happened, in a few plain words on the card and the radio. */
-export const INCIDENT_WHATS = ['pinchedHand', 'slipOnFloor', 'struckByPipe', 'chemicalSplash', 'backStrain', 'gasExposure'] as const;
+export const INCIDENT_WHATS = ['pinchedHand', 'slipOnFloor', 'struckByPipe', 'chemicalSplash', 'backStrain', 'gasExposure', 'struckByLoad'] as const;
 export type IncidentWhat = (typeof INCIDENT_WHATS)[number];
 
 export interface Incident {

@@ -7,17 +7,23 @@
 //   ?scene=done        the tour handed over, with the kick on the end card
 //   ?scene=blowout     drilling on through the kick: the well blows out a
 //                      moment after the scene opens (the 3D blowout scene)
+//   ?scene=lateral     a Fireweed horizontal, sliding round the curve on the
+//                      directional driller's call (the section gauges)
 //
 // A scene is played the honest way: the sim runs from a fixed seed with the
 // controls a driller would use, nothing set by hand. A scene never saves, so
 // it can't overwrite the player's own tour, and it sends no play counts.
 
 import drilling from '../data/tuning/drilling.json';
+import { setAssists } from '../sim/assists';
+import { useSavedWell } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
+import { sectionsOf } from '../sim/plan';
+import { generateWell, templateById } from '../sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'kill', 'done', 'blowout', 'incident'] as const;
+export const SCENES = ['killSheet', 'kill', 'done', 'blowout', 'incident', 'lateral'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -34,8 +40,36 @@ function runUntil(tour: TourState, inputs: () => Inputs, done: () => boolean): v
   for (let i = 0; i < 100_000 && !done(); i++) step(tour, inputs(), 1);
 }
 
+/**
+ * Fireweed's first horizontal, picked up below the intermediate casing just
+ * above the kickoff (so the scene opens in a few seconds), then drilled with
+ * "DD slides for you" until a slide is under way round the curve.
+ */
+function playLateral(): { tour: TourState; inputs: Inputs } {
+  const well = generateWell(templateById('fireweed-01')!, 'scene');
+  const kop = well.path!.kopFt;
+  const mud = sectionsOf(well, well.casingPoints).at(-1)!.mudPpg;
+  useSavedWell({
+    ...well,
+    id: 'scene-lateral',
+    shoeFt: well.casingPoints[0] ?? well.shoeFt,
+    casingPoints: [],
+    startDepthFt: kop - 30,
+    startMudPpg: mud,
+    truthIsForecast: true,
+  });
+  const tour = createTour('scene-lateral', 'scene');
+  setAssists(tour, { ...tour.assists, ddSlides: true });
+  const drill: Inputs = { wobKlb: 30, rpm: 120, gpm: 600, mudTargetPpg: mud, chokeOpen: 0 };
+  const idle: Inputs = { ...drill, wobKlb: 0, rpm: 0, gpm: 0 };
+  const inputs = (): Inputs => (tour.mode === 'connection' ? idle : drill);
+  runUntil(tour, inputs, () => tour.holeDepthFt >= kop + 150 && (tour.path?.call?.leftFt ?? 0) > 5);
+  return { tour, inputs: drill };
+}
+
 /** The guided well, played by the book up to the scene's moment. */
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
+  if (id === 'lateral') return playLateral();
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
   if (id === 'incident') {
@@ -103,7 +137,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
     tour,
     career: null,
     faders: positionsFor(tour, inputs),
-    settings: { ...settings, view: id === 'done' ? settings.view : id === 'blowout' ? 'rig' : 'kill' },
+    settings: { ...settings, view: id === 'done' || id === 'lateral' ? settings.view : id === 'blowout' ? 'rig' : 'kill' },
     guide: null,
     tips: null,
     scene: id,

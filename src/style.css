@@ -497,6 +497,11 @@ button {
   color: var(--danger);
 }
 
+/* Frac near the right edge: the label sits left of the line, under the pore label's row. */
+.cab__label--frac[data-side='left'] {
+  transform: translate(-100%, 130%);
+}
+
 .cab__label--ecd {
   transform: translate(-50%, -115%);
   color: var(--text);

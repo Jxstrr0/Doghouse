@@ -60,6 +60,7 @@ export const en = {
   'window.shoe': 'Shoe {depth}',
   'window.casingPoint': 'Casing point {depth}',
   'window.bit': 'Bit {depth}',
+  'window.bitTvd': 'Bit {depth} TVD',
   'window.ecd': 'Hole {value}',
   'window.pore': 'Pore {value}',
   'window.frac': 'Frac {value}',
@@ -319,6 +320,7 @@ export const en = {
   'radio.ddWantHigh': 'Wrong toolface, driller. I want it high side.',
   'radio.ddWantLow': 'Wrong toolface, driller. I want it low side.',
   'radio.ddStopSlide': 'That\u2019s more slide than I called. Get her rotating.',
+  'radio.ddGiveUp': 'Forget it, she won\u2019t slide. Rotate ahead and we\u2019ll make it up further on.',
   'radio.ddWontSlide': 'She\u2019s hanging up on the slide. Not much of that weight is getting to the bit.',
   'radio.ddLanded': 'We\u2019re landed at {inc} degrees, right in the zone. Rotate ahead and I\u2019ll call the corrections.',
   'radio.ddLandedOut': 'We\u2019re flat at {inc} degrees, but not in the zone. I\u2019ll call slides to get us back in.',
@@ -484,11 +486,14 @@ export const en = {
   'well.losses': 'Lesson: losing mud',
   'region.esker': 'Esker Plains',
   'region.coldspring': 'Coldspring Foothills',
+  'region.fireweed': 'Fireweed Basin',
 
   // The plan screen, before spud (src/ui/plan.ts)
   'plan.title': 'Well plan',
   'plan.well': '{well} \u00b7 {region}',
   'plan.facts': 'TD {td}. Surface casing set at {shoe}. Starting mud {mud}.',
+  'plan.factsHorizontal':
+    'Horizontal well: kick off at {kop}, then a {lateral} lateral to TD at {td} along the hole. Surface casing set at {shoe}. Starting mud {mud}.',
   'plan.safety.line': 'Safety record: {lead} Recordable injuries: {recordables}. Near misses: {nearMisses}.',
   'plan.safety.noLostTime': 'no lost-time incidents.',
   'plan.safety.oneDay': '1 day since the last lost-time incident.',

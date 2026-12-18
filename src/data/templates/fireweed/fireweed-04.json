@@ -1,0 +1,122 @@
+{
+  "about": "A winter pad well at 7,000 ft TVD with a shallow water sand under the surface shoe and the cold of northern Tallgrass: 50 ft zone, 5,000 to 7,000 ft lateral.",
+  "id": "fireweed-04",
+  "region": "fireweed",
+  "operator": "redCoulee",
+  "rig": "triple",
+  "bit": "pdc",
+  "tdFt": 14410,
+  "shoeFt": 1200,
+  "startDepthFt": 1200,
+  "startMudPpg": 9.3,
+  "path": {
+    "burPer100Ft": 8,
+    "lateralFt": [5000, 7000]
+  },
+  "casingAboveLayer": [7],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 50
+  },
+  "vary": {
+    "depthPct": 0.03,
+    "boundaryFt": 10,
+    "ppg": 0.1,
+    "months": [11, 12, 1, 2, 3]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1400,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1400,
+      "baseFt": 1550,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water",
+      "hazard": "shallowWater"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1550,
+      "baseFt": 3800,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 3800,
+      "baseFt": 4000,
+      "porePpg": 9.2,
+      "fracPpg": 13.4,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4000,
+      "baseFt": 4980,
+      "porePpg": 9.2,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 4980,
+      "baseFt": 5480,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 5480,
+      "baseFt": 5880,
+      "porePpg": 9.5,
+      "fracPpg": 14.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 5880,
+      "baseFt": 6975,
+      "porePpg": 10.0,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 6975,
+      "baseFt": 7025,
+      "porePpg": 10.6,
+      "fracPpg": 15.2,
+      "cPerm": 0.004,
+      "fluid": "gas",
+      "target": true
+    },
+    {
+      "rock": "limestone",
+      "topFt": 7025,
+      "baseFt": 7725,
+      "porePpg": 10.2,
+      "fracPpg": 15.4,
+      "cPerm": 0.004,
+      "fluid": "water"
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "about": "Red Coulee's bread-and-butter well: a 50 ft gas shale at 7,200 ft TVD, slightly overpressured, a 5,000 to 6,500 ft lateral. Drag starts to matter near TD.",
+  "id": "fireweed-02",
+  "region": "fireweed",
+  "operator": "redCoulee",
+  "rig": "triple",
+  "bit": "pdc",
+  "tdFt": 14110,
+  "shoeFt": 1200,
+  "startDepthFt": 1200,
+  "startMudPpg": 9.3,
+  "path": {
+    "burPer100Ft": 8,
+    "lateralFt": [5000, 6500]
+  },
+  "casingAboveLayer": [7],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 48
+  },
+  "vary": {
+    "depthPct": 0.03,
+    "boundaryFt": 10,
+    "ppg": 0.1,
+    "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1400,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1400,
+      "baseFt": 1550,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1550,
+      "baseFt": 3800,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 3800,
+      "baseFt": 4000,
+      "porePpg": 9.2,
+      "fracPpg": 13.4,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4000,
+      "baseFt": 5180,
+      "porePpg": 9.2,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 5180,
+      "baseFt": 5680,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 5680,
+      "baseFt": 6080,
+      "porePpg": 9.5,
+      "fracPpg": 14.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 6080,
+      "baseFt": 7175,
+      "porePpg": 10.2,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 7175,
+      "baseFt": 7225,
+      "porePpg": 10.8,
+      "fracPpg": 15.2,
+      "cPerm": 0.004,
+      "fluid": "gas",
+      "target": true
+    },
+    {
+      "rock": "limestone",
+      "topFt": 7225,
+      "baseFt": 7925,
+      "porePpg": 10.4,
+      "fracPpg": 15.4,
+      "cPerm": 0.004,
+      "fluid": "water"
+    }
+  ]
+}

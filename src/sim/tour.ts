@@ -1998,8 +1998,16 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
   if (!path || !plan || !zone || state.mode !== 'drilling') return;
   const dd = pathTuning.dd;
   const md = state.holeDepthFt;
-  if (now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb) {
-    say(state.radio, state.seconds, 'directional', 'radio.ddWontSlide', 'info', {}, dd.outQuietSeconds);
+  const hanging = now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb;
+  if (hanging) say(state.radio, state.seconds, 'directional', 'radio.ddWontSlide', 'info', {}, dd.outQuietSeconds);
+  // A called slide that hangs up (the drag holds the weight off the bit) for
+  // giveUpSeconds of sliding: he calls it off.
+  const pending = path.call;
+  if (pending && pending.leftFt > 0 && !hanging) pending.progressAt = state.seconds;
+  if (pending && pending.leftFt > 0 && hanging && state.seconds - (pending.progressAt ?? pending.atSeconds) > dd.giveUpSeconds) {
+    pending.leftFt = 0;
+    pending.untilMd = md + dd.settleFt;
+    say(state.radio, state.seconds, 'directional', 'radio.ddGiveUp', 'warn', {}, 0);
   }
   if (md < plan.kopFt) return;
   const at = state.seconds;

@@ -42,6 +42,7 @@ const NOT_VOICED = [
   'radio.ddWantLow',
   'radio.ddStopSlide',
   'radio.ddWontSlide',
+  'radio.ddGiveUp',
   'radio.ddLanded',
   'radio.ddLandedOut',
   'radio.ddHigh',

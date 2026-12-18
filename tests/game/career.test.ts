@@ -329,3 +329,12 @@ describe('what kit changes', () => {
     expect(freezeFactor([{ id: 'heatedFloor', secondHand: false }])).toBe(0.5);
   });
 });
+
+describe("the crew's stars", () => {
+  it('play as 3 until Toolpush, who picks the crew', async () => {
+    const { crewStarsFor } = await import('../../src/game/career');
+    const c: Career = { ...newCareer('stars'), crew: { stars: 5, cleanWells: 0 } };
+    expect(crewStarsFor({ ...c, rank: 'senior' })).toBe(3);
+    expect(crewStarsFor({ ...c, rank: 'toolpush' })).toBe(5);
+  });
+});

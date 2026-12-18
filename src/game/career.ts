@@ -169,6 +169,14 @@ export function rigsFor(rank: RankId): RigId[] {
   return careerTuning.rigs[rank] as RigId[];
 }
 
+/**
+ * The crew's stars as the tour plays them: the career's crew from Toolpush,
+ * who picks the crew; before that Sundog's own crew, 3 stars, changing nothing.
+ */
+export function crewStarsFor(career: Career): number {
+  return RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush') ? career.crew.stars : 3;
+}
+
 // ---------------------------------------------------------- a finished well
 
 /** What a finished well brings to the career: the settlement plus what happened on it. */

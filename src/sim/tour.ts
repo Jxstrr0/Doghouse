@@ -176,7 +176,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 13; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the career's pad and crew stars (the tour itself is unchanged)
+export const TOUR_STATE_VERSION = 13; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew
 
 /** What the rig is doing. */
 export type Mode =
@@ -486,7 +486,7 @@ export function rigOf(state: TourState): RigSpec {
  * The plan (from the plan screen) sets the bit, the casing points and the
  * contract; without one the tour takes the well file's own plan.
  */
-export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: readonly KitItem[] = FREE_PLAY_KIT): TourState {
+export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: readonly KitItem[] = FREE_PLAY_KIT, crewStars = 3): TourState {
   const well = getWell(wellId);
   const planned = plan ?? makePlan(well, defaultChoices(well));
   const streams = createStreams(`${wellId}:${seed}`);
@@ -514,7 +514,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     kit: kit.map((k) => ({ ...k })),
     assists: { ...NO_ASSISTS },
     assistedEver: false,
-    crew: newCrew(),
+    crew: newCrew(crewStars),
     freeze: newFreeze(),
     h2s: newH2s(),
     weather,

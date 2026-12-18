@@ -197,7 +197,8 @@ desert wind layer in place of the prairie wind (synth, free).
 ## 10. Save
 
 The career changes (the crew's stars and its clean wells toward the next
-star, a pad in progress from `docs/rules/FIREWEED.md`) are save version 13,
+star, a pad in progress from `docs/rules/FIREWEED.md`) and the stars the
+tour plays (`tour.crew.stars`) are save version 13,
 written first so the other thread's 14 can follow. A version 12 save loads
 with a 3-star crew and no pad. Hires on offer aren't saved: they are drawn
 from the career's seed and well count, like the job board. The tour's

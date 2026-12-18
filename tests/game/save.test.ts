@@ -294,6 +294,7 @@ describe('the depth log (version 7)', () => {
     const save = migrate(JSON.parse(fixture('v13.json')));
     expect(save.career?.pad).toEqual({ templateId: 'fireweed-01', seed: 'fixture-v13-0-0', wells: 3, done: 1 });
     expect(save.career?.crew).toEqual({ stars: 3, cleanWells: 0 });
+    expect(save.tour.crew.stars).toBe(3);
     expect(save.career?.log.at(-1)?.pad).toEqual({ well: 1, wells: 3 });
     expect(save.well.path).toBeDefined();
     expect(jobBoard(save.career!)[0]?.wellSeed).toBe('fixture-v13-0-0-2');
@@ -303,7 +304,9 @@ describe('the depth log (version 7)', () => {
     const save = migrate(JSON.parse(fixture('v8.json')));
     expect(save.career?.pad).toBeNull();
     expect(save.career?.crew).toEqual({ stars: 3, cleanWells: 0 });
+    expect(save.tour.crew.stars).toBe(3);
     expect(migrate(JSON.parse(fixture('v12.json'))).career).toBeNull();
+    expect(migrate(JSON.parse(fixture('v12.json'))).tour.crew.stars).toBe(3);
   });
 
   it('refuses a bent pad or crew', () => {
@@ -313,6 +316,9 @@ describe('the depth log (version 7)', () => {
     const crew = JSON.parse(fixture('v13.json'));
     crew.career.crew.stars = 9;
     expect(() => migrate(crew)).toThrow(SaveFormatError);
+    const tourCrew = JSON.parse(fixture('v13.json'));
+    tourCrew.tour.crew.stars = 0;
+    expect(() => migrate(tourCrew)).toThrow(SaveFormatError);
   });
 
   it('loads every older save as a vertical well', () => {

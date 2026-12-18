@@ -248,16 +248,16 @@ export const MIGRATIONS: readonly Migration[] = [
     },
   },
   {
-    // 0.9.0.0 (milestone 10): pads and the crew's stars live in the career.
-    // An older career is between pads with Sundog's own 3-star crew, which
-    // plays exactly as before. Free play has no career and nothing changes.
+    // 0.9.0.0 (milestone 10): pads and the crew's stars. An older career is
+    // between pads with Sundog's own 3-star crew, and the tour's crew is 3
+    // stars, which plays exactly as before. Free play has no career.
     from: 12,
     to: 13,
     up(raw) {
       const { tour, career } = raw;
-      if (!isRecord(tour)) throw new SaveFormatError('v12 tour');
+      if (!isRecord(tour) || !isRecord(tour.crew)) throw new SaveFormatError('v12 tour');
       const moved = isRecord(career) ? { ...career, pad: null, crew: { stars: careerTuning.crew.startStars, cleanWells: 0 } } : career;
-      return { ...raw, career: moved, tour: { ...tour, version: 13 } };
+      return { ...raw, career: moved, tour: { ...tour, version: 13, crew: { ...tour.crew, stars: 3 } } };
     },
   },
 ];
@@ -316,6 +316,7 @@ function check(raw: Raw): SaveData {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
   }
   if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');
+  if (!isNumber(tour.crew.stars) || tour.crew.stars < 1 || tour.crew.stars > 5) throw new SaveFormatError('tour crew stars');
   if (tour.path !== null && (!isRecord(tour.path) || !Array.isArray(tour.path.stations) || !isNumber(tour.path.incDeg) || !isNumber(tour.path.tvdFt))) {
     throw new SaveFormatError('tour path');
   }

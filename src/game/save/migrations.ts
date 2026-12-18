@@ -20,6 +20,7 @@ import type { BitType, WellSpec } from '../../sim/data';
 import { defaultChoices, makePlan } from '../../sim/plan';
 import type { GuideState } from '../guide';
 import careerTuning from '../../data/tuning/career.json';
+import drillingTuning from '../../data/tuning/drilling.json';
 import type { Career } from '../career';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
@@ -260,6 +261,30 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, career: moved, tour: { ...tour, version: 13, crew: { ...tour.crew, stars: 3 } } };
     },
   },
+  {
+    // 0.9.0.0 (milestone 10): salt, heat and the mud system. An older tour
+    // has open salt untouched and nothing washed out, the bottom of the hole
+    // at the temperature the TEMP gauge last read with the MWD alive and the
+    // crew off the heat rule, and its plan's mud is water-based (plan.mud left
+    // out means water). None of the wells before Ossara has salt or that heat,
+    // so it plays exactly as before.
+    from: 13,
+    to: 14,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.live)) throw new SaveFormatError('v13 tour');
+      const bottomF = isNumber(tour.live.temperatureF) ? tour.live.temperatureF : drillingTuning.temperature.surfaceF;
+      return {
+        ...raw,
+        tour: {
+          ...tour,
+          version: 14,
+          salt: { tightPct: 0, washoutPct: 0 },
+          heat: { bottomF, mwdDark: false, lateBreak: null, crewHot: false },
+        },
+      };
+    },
+  },
 ];
 
 /**
@@ -317,6 +342,11 @@ function check(raw: Raw): SaveData {
   }
   if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');
   if (!isNumber(tour.crew.stars) || tour.crew.stars < 1 || tour.crew.stars > 5) throw new SaveFormatError('tour crew stars');
+  const { salt, heat } = tour;
+  if (!isRecord(salt) || !isNumber(salt.tightPct) || !isNumber(salt.washoutPct)) throw new SaveFormatError('tour salt');
+  if (!isRecord(heat) || !isNumber(heat.bottomF) || typeof heat.mwdDark !== 'boolean' || typeof heat.crewHot !== 'boolean') throw new SaveFormatError('tour heat');
+  if (heat.lateBreak !== null && (!isRecord(heat.lateBreak) || !isNumber(heat.lateBreak.atSeconds) || !isNumber(heat.lateBreak.ftHr))) throw new SaveFormatError('tour heat');
+  if (isRecord(tour.plan) && tour.plan.mud !== undefined && tour.plan.mud !== 'water' && tour.plan.mud !== 'oil') throw new SaveFormatError('tour plan mud');
   if (tour.path !== null && (!isRecord(tour.path) || !Array.isArray(tour.path.stations) || !isNumber(tour.path.incDeg) || !isNumber(tour.path.tvdFt))) {
     throw new SaveFormatError('tour path');
   }

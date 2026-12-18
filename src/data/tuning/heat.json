@@ -1,0 +1,16 @@
+{
+  "about": "Heat (docs/rules/OSSARA.md, section 4), read by src/sim/heat.ts. Static temperature at the bottom of the hole: the region's gradient from the surface (drilling.json temperature.surfaceF). The flowline runs flowlineShare of the way from the surface to the static bottom. Circulating, the bottom cools toward static - coolShare x (static - flowline) with a half-life of coolHalfLifeHours; with the pumps off (under minGpm) it heats back to static with a half-life of reheatHalfLifeHours. The MWD tool behind the bit is rated mwdLimitF (hiTempMwdLimitF with the High-temperature MWD upgrade): over it the tool goes dark (the mud logger reads rock off the shakers, so a drilling break is called a bottoms-up late, and the section gauges go blank) until the bottom is mwdRecoverF under the rating. Crew heat: while the air is over crewHotF every crew task's incident chance is x crewIncidentFactor, connections take x crewConnectionFactor as long (water breaks), and the tired rise starts at crewTiredFromHour instead of safety.json's tiredFromHour. The heat rule ends when the air falls crewHotHysteresisF under crewHotF.",
+  "flowlineShare": 0.38,
+  "coolShare": 0.25,
+  "coolHalfLifeHours": 0.5,
+  "reheatHalfLifeHours": 2,
+  "minGpm": 100,
+  "mwdLimitF": 300,
+  "hiTempMwdLimitF": 350,
+  "mwdRecoverF": 10,
+  "crewHotF": 104,
+  "crewHotHysteresisF": 4,
+  "crewIncidentFactor": 1.25,
+  "crewConnectionFactor": 1.15,
+  "crewTiredFromHour": 6
+}

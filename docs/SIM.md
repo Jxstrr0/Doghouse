@@ -280,6 +280,23 @@ on the section page, H on a keyboard, the left stick press on a gamepad) or
 slide for the player: rotary to zero and the called toolface until the call's
 feet are done, then the player's rotary again.
 
+## Salt and heat (`salt.ts`, `heat.ts`)
+
+Open salt below the shoe creeps in unless the mud holds it (14.5 ppg at
+200 °F, 0.02 ppg more a degree) or the pipe reams it (60 rpm or more with the
+pumps on); `tour.salt.tightPct` comes off HOLE % and adds drag, and the
+floorhand calls it tight on the connection past 10%. Drilling salt in
+water-based mud washes it out (`washoutPct`): the mud slows there and the
+cement over it is likelier to be poor. Casing over the salt ends both.
+
+`tour.heat.bottomF` is the bottom of the hole: it cools toward the
+circulating temperature with the pumps on (half-life half an hour) and heats
+back to the static temperature with them off (two hours). Over the MWD's
+rating (300 °F) the tool goes dark until it is 10 °F under again: no section
+gauge, no new DD calls, drilling breaks called a bottoms-up late. Air over
+104 °F puts the crew on the heat rule. Rules: docs/rules/OSSARA.md, sections 3
+and 4.
+
 ## Known simplifications
 
 - Directional wells bend in one plane (no azimuth or turn), and the curve
@@ -288,8 +305,13 @@ feet are done, then the player's rotary again.
   and frac pressures still go by TVD in flat layers.
 - A target shale with a `cPerm` can flow like permeable rock (it is
   fractured, which is why it is the target); other shales can't.
-- The game has no mud system choice yet: every well is drilled with
-  water-based mud, so oil-based mud's lower friction (`muOil`) isn't used.
+- Oil-based mud (a plan pick where the region offers it) lowers open-hole
+  friction, stops shale swelling and salt washout, and costs more. It
+  doesn't hide gas the way real oil mud can (gas dissolving in the oil and
+  coming out near the surface).
+- Tight salt never sticks the string: the game has no stuck pipe yet, so
+  salt closing in costs HOLE % (slower drilling) and drag
+  (docs/rules/OSSARA.md, "As built").
 - Kick fluid comes in at the bit, whichever layer it is from, as one slug of
   whichever fluid most of it is. Gas moves with the mud while pumping (no
   slip) and migrates at a fixed speed with the pumps off.

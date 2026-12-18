@@ -92,6 +92,9 @@ import {
   type WeatherState,
 } from './crew';
 import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sState } from './h2s';
+import { newSalt, saltDragPct, tightOnConnection, updateSalt, washoutCementFactor, washoutFlowFactor, type SaltState } from './salt';
+import { mwdLimitF, newHeat, staticF, stepBottomF, updateCrewHeat, updateMwd, type HeatState } from './heat';
+import heatTuning from '../data/tuning/heat.json';
 import upgrades from '../data/upgrades.json';
 import {
   advanceKill,
@@ -181,7 +184,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 13; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew
+export const TOUR_STATE_VERSION = 14; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud)
 
 /** What the rig is doing. */
 export type Mode =
@@ -385,6 +388,10 @@ export interface TourState {
   /** The mud in the pits (what the pumps take) and what the hopper is mixing it toward. */
   mud: { ppg: number; targetPpg: number };
   hole: { cuttingsPct: number; swellPct: number };
+  /** Open salt closing in and washing out (docs/rules/OSSARA.md, section 3). */
+  salt: SaltState;
+  /** The bottom of the hole's temperature, the MWD tool and the crew's heat rule (section 4). */
+  heat: HeatState;
   /**
    * A directional well's path as drilled (docs/rules/FIREWEED.md): the bit's
    * inclination and TVD, the surveys, sliding, the in-zone footage. Null on a
@@ -492,9 +499,11 @@ export const FREE_PLAY_KIT: readonly KitItem[] = Object.freeze([
 export function rigOf(state: TourState): RigSpec {
   const rig = rigWithKit(getWell(state.wellId).rig, state.kit);
   const stars = state.crew.stars;
-  if (stars === 3) return rig;
+  // The heat rule: water breaks make connections longer (docs/rules/OSSARA.md, section 4).
+  const hot = state.heat.crewHot ? heatTuning.crewConnectionFactor : 1;
+  if (stars === 3 && hot === 1) return rig;
   // The crew's skill: quicker (or slower) connections, and its wages on the day rate.
-  return { ...rig, connectionMinutes: rig.connectionMinutes * connectionFactor(stars), dayRate: rig.dayRate + wageDollarsPerDay(stars) };
+  return { ...rig, connectionMinutes: rig.connectionMinutes * connectionFactor(stars) * hot, dayRate: rig.dayRate + wageDollarsPerDay(stars) };
 }
 
 /**
@@ -548,6 +557,8 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     bit: { type: planned.bit, lifePct: well.tutorial?.startBitPct ?? 100, ftDrilled: 0, count: 1 },
     mud: { ppg: well.startMudPpg, targetPpg: well.startMudPpg },
     hole: { cuttingsPct: well.tutorial?.startCuttingsPct ?? 0, swellPct: 0 },
+    salt: newSalt(),
+    heat: newHeat(staticF(well.startDepthFt, regionOf(well).tempGradientPer100Ft)),
     // The true dip comes from its own stream, so steering never shifts the kicks.
     path: well.path
       ? createPath(well.startDepthFt, well.truthIsForecast ? 0 : streams.steer.range(-pathTuning.dipMaxDeg, pathTuning.dipMaxDeg))
@@ -581,7 +592,8 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     flowCheck: { sawFlow: false, thenConnection: false },
     stillSeconds: 0,
     ropAvgFtHr: 0,
-    money: { rig: 0, bits: drill.bit.price[planned.bit], mud: 0, casing: 0 },
+    // An oil-based system is built whole at spud (drilling.json mud.oil).
+    money: { rig: 0, bits: drill.bit.price[planned.bit], mud: planned.mud === 'oil' ? drill.mud.activeSystemBbl * drill.mud.oil.systemDollarsPerBbl : 0, casing: 0 },
     stats: { maxGainBbl: 0, shutIns: 0, tdAtSeconds: null, maxCasingPsi: 0 },
     radio: createRadio(),
     live: emptyLive(well, shoe),
@@ -733,7 +745,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     if (r.lossBblPerMin > 0) {
       const lost = loseAt(col, geo, mdAtTvd(profile, r.lossDepthFt, depth), r.lossBblPerMin * minutes);
       state.pit.lossBbl += lost;
-      state.money.mud += lost * drill.mud.dollarsPerBbl;
+      state.money.mud += lost * mudDollarsPerBbl(state);
     }
   }
   // Mud pouring into broken rock while the well kicks below it: an
@@ -780,10 +792,12 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   wob = moveString(state, inputs, wob, { rig, depth, dt, freeKlb, founder, ropAt });
   const bitWob = atBit(wob);
   let rop = 0;
+  const depthBefore = state.holeDepthFt;
   if (cutting) {
     rop = ropAt(wob);
     if (rop > 0) drillAhead(state, well, rop, { wob: bitWob, rpm: turning, gpm, founder, sliding }, dt);
   }
+  const saltDrilledFt = rock === 'salt' ? state.holeDepthFt - depthBefore : 0;
   directionalDriller(state, well, { sliding, setKlb: wob, bitKlb: bitWob });
   // Torque while rotating; past the top drive's limit it stalls, and starts
   // again once the torque at the rotary's setting is back under the limit.
@@ -794,6 +808,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 9. Hole condition: shale swells in water-based mud; good flow cleans.
   updateHole(state, well, gpm, rpm, minutes);
+  // Salt creeps and washes out; the bottom of the hole heats and cools; the crew feels the air.
+  updateSaltAndHeat(state, well, region, { gpm, rpm, minutes, airF, saltDrilledFt });
   // Sliding moves the pipe along the hole, so it isn't sitting still.
   state.stillSeconds = rpm > 0 || (sliding && rop > 0) ? 0 : state.stillSeconds + dt;
 
@@ -1064,13 +1080,13 @@ export function geometryOf(state: TourState): Geometry {
 
 /** Hole condition, 0 to 100. */
 export function holePct(state: TourState): number {
-  return clamp(100 - state.hole.cuttingsPct - state.hole.swellPct, 0, 100);
+  return clamp(100 - state.hole.cuttingsPct - state.hole.swellPct - state.salt.tightPct, 0, 100);
 }
 
 /** Drag, percent over the string's free weight. */
 export function dragPct(state: TourState): number {
   const h = drill.hole;
-  return h.baseDragPct + h.cuttingsDragPctPer100Ft * state.hole.cuttingsPct + h.dragPerSwellPct * state.hole.swellPct;
+  return h.baseDragPct + h.cuttingsDragPctPer100Ft * state.hole.cuttingsPct + h.dragPerSwellPct * state.hole.swellPct + saltDragPct(state.salt);
 }
 
 /**
@@ -1163,7 +1179,17 @@ function mixMud(state: TourState, target: number, pumps: number, minutes: number
   const gap = target - before;
   state.mud.ppg = before + clamp(gap, -rate, rate);
   const added = state.mud.ppg - before;
-  if (added > 0) state.money.mud += added * drill.mud.activeSystemBbl * drill.mud.weightUpDollarsPerPpgBbl;
+  if (added > 0) state.money.mud += added * drill.mud.activeSystemBbl * drill.mud.weightUpDollarsPerPpgBbl * (oilMud(state) ? drill.mud.oil.weightUpFactor : 1);
+}
+
+/** The tour runs oil-based mud (the plan screen's pick). */
+export function oilMud(state: TourState): boolean {
+  return state.plan.mud === 'oil';
+}
+
+/** What a barrel of lost mud costs: oil-based is dearer. */
+function mudDollarsPerBbl(state: TourState): number {
+  return oilMud(state) ? drill.mud.oil.dollarsPerBbl : drill.mud.dollarsPerBbl;
 }
 
 /**
@@ -1325,6 +1351,8 @@ function arrivals(state: TourState, well: WellSpec): void {
       state.modeSecondsLeft = rig.connectionMinutes * 60;
       say(state.radio, t, 'floorhand', 'radio.connection', 'info', {}, drill.radio.connectionCallEverySeconds);
     }
+    // Picking up in closing salt: overpull, and the floorhand says so.
+    if (tightOnConnection(state.salt)) say(state.radio, t, 'floorhand', 'radio.saltTight', 'warn', {}, 0);
   }
 }
 
@@ -1356,14 +1384,19 @@ function updateRopAverage(state: TourState, rop: number, dt: number): void {
   const k = Math.min(1, dt / (drill.ropAverageMinutes * 60));
   state.ropAvgFtHr = before <= 0 ? rop : before + (rop - before) * k;
   if (before > 50 && rop > before * drill.drillingBreakRatio) {
-    say(state.radio, state.seconds, 'mudLogger', 'radio.drillingBreak', 'warn', { ftHr: Math.round(rop) });
+    if (state.heat.mwdDark) {
+      // The MWD is dark: the mud logger sees the break in the cuttings a bottoms-up later.
+      if (!state.heat.lateBreak) state.heat.lateBreak = { atSeconds: state.seconds + bottomsUpSeconds(state), ftHr: Math.round(rop) };
+    } else {
+      say(state.radio, state.seconds, 'mudLogger', 'radio.drillingBreak', 'warn', { ftHr: Math.round(rop) });
+    }
   }
 }
 
 function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, minutes: number): void {
   const h = drill.hole;
-  // Water-based mud: open shale swells about 1% an hour.
-  const shaleOpen = well.layers.some(
+  // Water-based mud: open shale swells about 1% an hour (oil-based mud leaves it be).
+  const shaleOpen = !oilMud(state) && well.layers.some(
     (l) => l.rock === 'shale' && l.baseFt > state.shoe.ft && l.topFt < deepestOpenTvd(state, profileNow(state)),
   );
   if (shaleOpen && state.mode !== 'done') state.hole.swellPct += (h.shaleSwellPctPerHour * minutes) / 60;
@@ -1376,9 +1409,62 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
   }
 }
 
-/** The annular velocity that keeps the hole at the bit clean, ft/min: 120 vertical, more in a steep hole. */
+/**
+ * The annular velocity that keeps the hole at the bit clean, ft/min: 120
+ * vertical, more in a steep hole. Washed-out salt is wider, so the mud
+ * slows there (AV x (1 - washoutPct / 200)): the same as asking more of it.
+ */
 function cleaningVelocity(state: TourState): number {
-  return state.path ? minAnnularVelocity(state.path.incDeg) : drill.hole.minAnnularVelocityFtMin;
+  const base = state.path ? minAnnularVelocity(state.path.incDeg) : drill.hole.minAnnularVelocityFtMin;
+  return base / washoutFlowFactor(state.salt);
+}
+
+/** Bottoms-up at the current flow, game seconds (an hour if the pumps are off). */
+function bottomsUpSeconds(state: TourState): number {
+  const bblMin = state.live.gpm / 42;
+  if (bblMin <= 0) return 3600;
+  return (annulusBbl(state.holeDepthFt, holeNow(state)) / bblMin) * 60;
+}
+
+/**
+ * Salt and heat for one step (docs/rules/OSSARA.md, sections 3 and 4): open
+ * salt creeps in unless the mud holds it or the pipe reams it, and washes out
+ * in water-based mud; the bottom of the hole cools while circulating and
+ * heats back up with the pumps off, and over its rating the MWD goes dark;
+ * a hot afternoon puts the crew on the heat rule.
+ */
+function updateSaltAndHeat(
+  state: TourState,
+  well: WellSpec,
+  region: RegionSpec,
+  p: { gpm: number; rpm: number; minutes: number; airF: number; saltDrilledFt: number },
+): void {
+  const hours = p.minutes / 60;
+  const t = state.seconds;
+  const gradient = region.tempGradientPer100Ft;
+  updateSalt(state.salt, well, {
+    shoeFt: state.shoe.ft,
+    deepestOpenFt: deepestOpenTvd(state, profileNow(state)),
+    gradientPer100Ft: gradient,
+    mudPpg: averagePpg(state.column.annulus),
+    rpm: p.rpm,
+    gpm: p.gpm,
+    hours,
+    saltDrilledFt: p.saltDrilledFt,
+    oilMud: oilMud(state),
+  });
+  const heat = state.heat;
+  stepBottomF(heat, staticF(bitTvd(state), gradient), p.gpm, hours);
+  const mwd = updateMwd(heat, mwdLimitF(false));
+  if (mwd === 'dark') say(state.radio, t, 'directional', 'radio.mwdDark', 'warn', { tempF: Math.round(heat.bottomF) }, 0);
+  if (mwd === 'back') say(state.radio, t, 'directional', 'radio.mwdBack', 'info', {}, 0);
+  if (heat.lateBreak && t >= heat.lateBreak.atSeconds) {
+    say(state.radio, t, 'mudLogger', 'radio.drillingBreakLate', 'warn', { ftHr: heat.lateBreak.ftHr }, 0);
+    heat.lateBreak = null;
+  }
+  const crew = updateCrewHeat(heat, p.airF);
+  if (crew === 'on') say(state.radio, t, 'toolpush', 'radio.heatOn', 'warn', { tempF: Math.round(p.airF) }, 0);
+  if (crew === 'off') say(state.radio, t, 'toolpush', 'radio.heatOff', 'info', {}, 0);
 }
 
 /**
@@ -1829,7 +1915,8 @@ function restingMode(state: TourState, well: WellSpec): Mode {
 function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
   const c = casingTuning;
   const ft = nextCasingFt(state, well);
-  const poor = streams.rock.next() < c.poorCementChance;
+  // Cement over washed-out salt fills a wider, ragged hole: a poor job is likelier.
+  const poor = streams.rock.next() < c.poorCementChance * washoutCementFactor(state.salt);
   const [minPpg, maxPpg] = c.poorCementPpg as [number, number];
   const weaker = poor ? streams.rock.range(minPpg, maxPpg) : 0;
   state.shoe = {
@@ -1939,11 +2026,9 @@ function stringWeights(state: TourState, rig: RigSpec, mudPpg: number, profile: 
   const lbPerFtAt = (md: number): number => (md >= depth - collarFt ? collarLb : pipeLb);
   const loads = stringLoads(profile, depth, state.shoe.ft, lbPerFtAt);
   const bf = buoyancyFactor(mudPpg);
-  // Every well is water-based until the plan screen's mud system choice is built.
-  const oilMud = false;
   return {
     freeKlb: loads.axialKlb * bf,
-    frictionKlb: frictionKlb({ casedKlb: loads.casedKlb, openKlb: loads.openKlb, buoyancy: bf, oilMud, cuttingsPct: state.hole.cuttingsPct }),
+    frictionKlb: frictionKlb({ casedKlb: loads.casedKlb, openKlb: loads.openKlb, buoyancy: bf, oilMud: oilMud(state), cuttingsPct: state.hole.cuttingsPct }),
   };
 }
 
@@ -1967,6 +2052,8 @@ function updateStall(state: TourState, torque: number, wantsRotary: boolean, rig
 
 /** What the section gauge shows on a directional well (docs/rules/FIREWEED.md, section 3). */
 export interface SectionReading {
+  /** The MWD is over its temperature rating and reads nothing: the gauge goes blank. */
+  dark: boolean;
   incDeg: number;
   /** The gamma's height above the zone's centre line, ft (- below it); it reads gammaLagFt behind the bit. */
   aboveCentreFt: number;
@@ -1985,6 +2072,7 @@ export function sectionReading(state: TourState): SectionReading | null {
   const zone = targetZone(well);
   if (!path || !well.path || !zone) return null;
   return {
+    dark: state.heat.mwdDark,
     incDeg: path.incDeg,
     aboveCentreFt: -sensorOffsetFt(path, zone),
     halfFt: (zone.baseFt - zone.topFt) / 2,
@@ -2050,6 +2138,8 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
     say(state.radio, state.seconds, 'directional', 'radio.ddGiveUp', 'warn', {}, 0);
   }
   if (md < plan.kopFt) return;
+  // The MWD is dark (too hot): no surveys and no gamma, so nothing new to call until it's back.
+  if (state.heat.mwdDark) return;
   const at = state.seconds;
   if (!path.landed && path.incDeg >= dd.landMinDeg) {
     path.landed = true;

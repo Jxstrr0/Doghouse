@@ -16,6 +16,7 @@ import type { RegionSpec, WellSpec } from './data';
 import type { Incident, CrewTask, IncidentCause, IncidentKind, IncidentWhat } from './incidents';
 import { hasKit, freezeFactor, secondHandKit, type KitId } from './kit';
 import { incidentFactor } from './crewskill';
+import heatTuning from '../data/tuning/heat.json';
 import { say } from './radio';
 import type { Rng } from './rng';
 import type { TourState } from './tour';
@@ -202,7 +203,9 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
   const u = rng.next();
 
   const hour = crewHour(well, state.seconds);
-  const tired = 1 + (m.tiredMax - 1) * Math.min(1, Math.max(0, (hour - m.tiredFromHour) / (m.tiredFullHour - m.tiredFromHour)));
+  // On the heat rule the crew tires sooner (docs/rules/OSSARA.md, section 4).
+  const fromHour = state.heat.crewHot ? heatTuning.crewTiredFromHour : m.tiredFromHour;
+  const tired = 1 + (m.tiredMax - 1) * Math.min(1, Math.max(0, (hour - fromHour) / (m.tiredFullHour - fromHour)));
   const factors: Record<Exclude<IncidentCause, 'none'>, number> = {
     fastMode: state.crew.fast ? m.fast : 1,
     ignoredFreezeUp: freezeWarning(state) ? m.freeze : 1,
@@ -211,6 +214,8 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
     // On breathing air (Coldspring's sour gas): heavy gear, hard to hear.
     breathingAir: state.h2s.masks === 'on' ? h2sTuning.maskIncidentFactor : 1,
     noBreathingAir: 1,
+    // A desert afternoon over 104 °F: the heat rule.
+    heat: state.heat.crewHot ? heatTuning.crewIncidentFactor : 1,
   };
   let kit = 1;
   const touched = what === 'slipOnFloor' && task !== 'steamLines' ? ['heatedFloor' as KitId, taskKit(task)] : [taskKit(task)];

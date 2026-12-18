@@ -82,4 +82,20 @@ describe('a horizontal well on the plan screen', () => {
     // A vertical well's chart still runs to TD.
     expect(chartDepthFt(practice)).toBe(practice.tdFt);
   });
+
+  it('offers water- or oil-based mud in Fireweed, and no mud choice on Esker Plains', async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    expect(planView(practice, defaultChoices(practice), 'oilfield').muds).toEqual([]);
+    const well = generateWell(templateById('fireweed-04')!, 'mud');
+    const water = planView(well, defaultChoices(well), 'oilfield');
+    expect(water.muds.map((m) => [m.id, m.picked])).toEqual([
+      ['water', true],
+      ['oil', false],
+    ]);
+    const oil = planView(well, { ...defaultChoices(well), mud: 'oil' }, 'oilfield');
+    expect(oil.muds.map((m) => m.picked)).toEqual([false, true]);
+    // The card's figure is the mud bill at par: oil-based costs more.
+    const dollars = (text: string): number => Number(text.replace(/[^0-9]/g, ''));
+    expect(dollars(oil.muds[1]!.figure)).toBeGreaterThan(dollars(oil.muds[0]!.figure));
+  });
 });

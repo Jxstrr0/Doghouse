@@ -113,6 +113,8 @@ export interface ScreenHooks {
   onBuyKit: (id: UpgradeId, secondHand: boolean) => ShopRefusal | null;
   /** Move Sundog to another rig; null when it went through, else why not. */
   onBuyRig: (rig: RigId) => ShopRefusal | null;
+  /** Walk away from the pad, between its wells. */
+  onQuitPad: () => void;
   /** Studio groups for the pause card, after Backups (cloud backup): built with the card's hold button. */
   pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => HTMLElement[];
 }
@@ -576,6 +578,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onClose: () => hooks.onCareer(false),
     onBuyKit: (id, secondHand) => hooks.onBuyKit(id, secondHand),
     onBuyRig: (rig) => hooks.onBuyRig(rig),
+    onQuitPad: () => hooks.onQuitPad(),
   });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),

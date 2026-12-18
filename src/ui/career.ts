@@ -29,6 +29,8 @@ export interface CareerHooks {
   onBuyKit: (id: UpgradeId, secondHand: boolean) => ShopRefusal | null;
   /** Moves Sundog to another rig; null when it went through. */
   onBuyRig: (rig: RigId) => ShopRefusal | null;
+  /** Walks away from the pad part-way. */
+  onQuitPad: () => void;
 }
 
 /** How long a "Tap again to pay" waits for the second tap, ms. */
@@ -56,6 +58,20 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const empty = el('p', { class: 'overlay__note', hidden: true });
   // Mid-way through a career well the board is for the next one: no taking a new well to escape this one.
   const busy = el('p', { class: 'overlay__note', hidden: true }, [t('career.board.busy')]);
+  // On a pad: where it stands, and walking away from it (two taps, like a purchase).
+  const padLine = el('p', { class: 'overlay__note', hidden: true });
+  const padQuit = el('button', { class: 'choice career__buy', type: 'button', hidden: true });
+  let padQuitLabel = '';
+  let padQuitArmedUntil = 0;
+  padQuit.addEventListener('click', () => {
+    if (performance.now() > padQuitArmedUntil) {
+      padQuitArmedUntil = performance.now() + CONFIRM_MS;
+      setText(padQuit, t('career.pad.confirm'));
+      return;
+    }
+    padQuitArmedUntil = 0;
+    hooks.onQuitPad();
+  });
   const lockedTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.locked.title')]);
   const locked = el('ul', { class: 'overlay__kicks' });
   // The shop: each buy takes two taps, so a stray tap never spends money.
@@ -73,6 +89,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     safety,
     boardTitle,
     busy,
+    padLine,
+    padQuit,
     board,
     empty,
     lockedTitle,
@@ -150,10 +168,18 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
           el('span', { class: 'career__offer-title' }, [card.title]),
           el('span', { class: 'career__offer-facts' }, [card.facts]),
           el('span', { class: 'career__offer-facts' }, [card.contracts]),
+          ...(card.pad ? [el('span', { class: 'career__offer-facts' }, [card.pad])] : []),
           take,
         ]);
       }),
     );
+    padLine.hidden = view.pad === null;
+    setText(padLine, view.pad?.line ?? '');
+    // Walking away waits until the well on hand is finished.
+    padQuit.hidden = view.pad === null || onWell;
+    padQuitLabel = view.pad?.quit ?? '';
+    padQuitArmedUntil = 0;
+    setText(padQuit, padQuitLabel);
     empty.hidden = view.empty === null;
     setText(empty, view.empty ?? '');
     disarm();
@@ -210,7 +236,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}`
         : 'none';
       if (key !== drawn) {
         drawn = key;

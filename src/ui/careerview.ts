@@ -4,6 +4,7 @@
 // tested without a page. The rules are src/game/career.ts.
 
 import { t, tDynamic } from '../data/strings';
+import careerTuning from '../data/tuning/career.json';
 import {
   jobBoard,
   kitPrice,
@@ -37,6 +38,8 @@ export interface OfferCard {
   facts: string;
   /** The contracts it can be drilled on. */
   contracts: string;
+  /** "A pad of 3 wells…" on a pad's first well, "Pad well 2 of 3" after; null for a single well. */
+  pad: string | null;
 }
 
 export interface CareerView {
@@ -57,6 +60,8 @@ export interface CareerView {
   empty: string | null;
   /** The wells still out of reach, grouped by what opens them. */
   locked: string[];
+  /** On a pad, between its wells: where the pad stands and the button to walk away. */
+  pad: { line: string; quit: string } | null;
   shop: { items: ShopItem[]; rigs: RigOfferView[] };
 }
 
@@ -113,6 +118,12 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     offers,
     empty: offers.length === 0 ? t('career.board.empty') : null,
     locked: lockedLines(career),
+    pad: career.pad
+      ? {
+          line: t('career.pad.line', { done: num(career.pad.done), wells: num(career.pad.wells) }),
+          quit: t('career.pad.quit', { n: num(careerTuning.pads.quitReputation) }),
+        }
+      : null,
     shop: { items: shopItems(career, f), rigs: rigOffers(career, f) },
   };
 }
@@ -177,7 +188,20 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
       rig: tDynamic(`report.rig.${well.rig}`),
     }),
     contracts: contractList(offer.contracts),
+    pad: padLine(offer, f),
   };
+}
+
+/** What a pad offer means: how many wells, the walk and the bonus; later, which well this is. */
+function padLine(offer: Offer, f: Formatter): string | null {
+  const pad = offer.pad;
+  if (!pad) return null;
+  if (pad.well > 1) return t('career.offer.padWell', { well: num(pad.well), wells: num(pad.wells) });
+  return t('career.offer.pad', {
+    wells: num(pad.wells),
+    hours: num(careerTuning.pads.walkHours),
+    bonus: f.money(careerTuning.pads.bonusDollars),
+  });
 }
 
 /** "Daywork", "Daywork or footage". */
@@ -210,6 +234,8 @@ function changeLine(change: CareerChange, f: Formatter): string {
     }),
   ];
   if (change.interest > 0) parts.push(t('career.change.interest', { money: f.money(change.interest) }));
+  if (change.padBonus > 0) parts.push(t('career.change.padBonus', { money: f.money(change.padBonus) }));
+  if (change.walking) parts.push(t('career.change.walking', { hours: num(careerTuning.pads.walkHours) }));
   if (change.promotedTo) parts.push(t('career.change.promoted', { rank: tDynamic(`career.rank.${change.promotedTo}`) }));
   return parts.join(' ');
 }

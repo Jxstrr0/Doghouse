@@ -30,5 +30,17 @@
     "offers": 3,
     "cheapTemplates": 3
   },
-  "rigMoveDays": 1
+  "rigMoveDays": 1,
+  "pads": {
+    "about": "Pads (docs/rules/FIREWEED.md, section 7). A job in one of these regions is a pad: wells (2 to 4, drawn per offer) from one template, drilled one after another from one surface spot, each with its own seed, report and pay. Taking a pad takes all its wells; walking away part-way costs quitReputation. Between pad wells the rig walks walkHours in place of the rig move day (rigMoveDays), and the operator pays bonusDollars for every pad well after the first (the move it didn't have to pay for). A lost well ends the pad.",
+    "regions": ["fireweed"],
+    "wells": [2, 4],
+    "quitReputation": 5,
+    "walkHours": 3,
+    "bonusDollars": 30000
+  },
+  "crew": {
+    "about": "Sundog's crew (docs/rules/OSSARA.md, section 7): its skill in stars, 1 to 5. A career starts with startStars; the stars change nothing until Toolpush.",
+    "startStars": 3
+  }
 }

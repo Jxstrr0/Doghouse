@@ -267,8 +267,8 @@ lateral length, the true dip), and `tour.path` holds the bit's inclination
 and TVD, the surveys, the toolface, the slide in progress, the in-zone
 footage and the DD's last call. A version 11 save is a vertical well, so
 it loads with no path (TVD = MD) and nothing to steer. The pad (template,
-wells left) lives in the career and comes with the career save change for
-Toolpush (`docs/rules/OSSARA.md`, section 8).
+seed, wells, wells done) lives in the career: save version 13, with the
+crew's stars (`docs/rules/OSSARA.md`, section 10).
 
 ## As built (Fireweed region and templates)
 
@@ -288,7 +288,10 @@ Toolpush (`docs/rules/OSSARA.md`, section 8).
   over, 90 to 100% in zone, 10 to 47 real minutes, rotating rate with the
   motor up to about 900 ft/hr in the lateral (a balance item for the run
   at the end of the milestone).
-- Pads (section 7) come in the next change.
+- Pads as section 7, save version 13 (`docs/CAREER.md`, "Pads"). Not built
+  yet: the walk's crew task (`walkRig` and its incident roll) and the short
+  scene of the rig sliding sideways; the career screen says "The rig walks
+  to the next well on the pad: 3 hours" instead.
 
 ## Picks for Kelbo to check
 

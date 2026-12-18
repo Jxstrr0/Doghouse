@@ -19,6 +19,7 @@ import { getWell, TOUR_STATE_VERSION, type TourState } from '../../sim/tour';
 import type { BitType, WellSpec } from '../../sim/data';
 import { defaultChoices, makePlan } from '../../sim/plan';
 import type { GuideState } from '../guide';
+import careerTuning from '../../data/tuning/career.json';
 import type { Career } from '../career';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
@@ -246,6 +247,19 @@ export const MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    // 0.9.0.0 (milestone 10): pads and the crew's stars live in the career.
+    // An older career is between pads with Sundog's own 3-star crew, which
+    // plays exactly as before. Free play has no career and nothing changes.
+    from: 12,
+    to: 13,
+    up(raw) {
+      const { tour, career } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v12 tour');
+      const moved = isRecord(career) ? { ...career, pad: null, crew: { stars: careerTuning.crew.startStars, cleanWells: 0 } } : career;
+      return { ...raw, career: moved, tour: { ...tour, version: 13 } };
+    },
+  },
 ];
 
 /**
@@ -311,6 +325,15 @@ function check(raw: Raw): SaveData {
     if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {
       throw new SaveFormatError('career');
     }
+    const pad = career.pad;
+    if (
+      pad !== null &&
+      (!isRecord(pad) || typeof pad.templateId !== 'string' || typeof pad.seed !== 'string' || !isNumber(pad.wells) || !isNumber(pad.done) || pad.done < 0 || pad.done >= pad.wells)
+    ) {
+      throw new SaveFormatError('career pad');
+    }
+    const crew = career.crew;
+    if (!isRecord(crew) || !isNumber(crew.stars) || crew.stars < 1 || crew.stars > 5 || !isNumber(crew.cleanWells)) throw new SaveFormatError('career crew');
   }
   const log = tour.log;
   if (

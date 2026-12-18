@@ -56,7 +56,7 @@ describe('the career screen', () => {
       wellsDrilled: 3,
       log: [{ wellId: 'w', contract: 'daywork', outcome: 'handedOver', profit: 45210, reputationChange: 7, recordables: 0, lostTime: 0, assisted: false, day: 3 }],
     };
-    const change: CareerChange = { career: after, interest: 0, reputationChange: 7, promotedTo: 'driller' };
+    const change: CareerChange = { career: after, interest: 0, reputationChange: 7, promotedTo: 'driller', padBonus: 0, walking: false };
     const v = careerView(after, formatter('oilfield'), change);
     checkWords(v);
     expect(v.change).toBe('Last well: +$45,210, reputation +7. You\u2019re promoted to Driller.');
@@ -132,5 +132,36 @@ describe('the career screen', () => {
     // In metric the prices stay dollars.
     const metric = careerView(newCareer('test'), formatter('metric'));
     expect(metric.shop.rigs[0]?.facts).toBe(double?.facts);
+  });
+});
+
+describe('pads on the career screen', () => {
+  it('explains a pad offer, then shows where the pad stands with the walk-away button', async () => {
+    const { RIGS } = await import('../../src/sim/data');
+    const { finishWell, jobBoard, takePad } = await import('../../src/game/career');
+    const f = formatter('oilfield');
+    const c: Career = { ...newCareer('padview'), rank: 'senior', reputation: 60, rig: 'triple', rigSpent: RIGS.triple.price, money: 500000 };
+    const offer = { templateId: 'fireweed-01', wellSeed: 'p-1', contracts: ['daywork' as const], pad: { seed: 'p', wells: 3, well: 1 } };
+    const onPad = takePad(c, offer);
+    expect(careerView(c, f).pad).toBeNull();
+    const first = finishWell(onPad, {
+      wellId: 'fireweed-01~p-1',
+      settlement: { contract: 'daywork', outcome: 'handedOver', parHours: 50, hours: 50, fee: 0, bonus: 0, costs: { rig: 0, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 }, consumablesPaidBy: 'operator', profit: 100000, reputation: { change: 2, reasons: [] } },
+      kicksKilledCleanly: 0,
+      nearMisses: 0,
+      recordables: 0,
+      lostTime: 0,
+      assisted: false,
+    });
+    const v = careerView(first.career, f, first);
+    checkWords(v);
+    expect(v.pad?.line).toBe('On a pad: 1 of 3 wells drilled. The next one is the only well on the board.');
+    expect(v.pad?.quit).toBe('Walk away from the pad (reputation \u22125)');
+    expect(v.change).toContain('The rig walks to the next well on the pad: 3 hours.');
+    expect(v.offers).toHaveLength(1);
+    expect(v.offers[0]?.pad).toBe('Pad well 2 of 3');
+    expect(jobBoard(first.career)[0]?.wellSeed).toBe('p-2');
+    const fresh = careerView({ ...c, log: [] }, f);
+    for (const card of fresh.offers) if (card.offer.pad) expect(card.pad).toContain('The rig walks 3 hours between them');
   });
 });

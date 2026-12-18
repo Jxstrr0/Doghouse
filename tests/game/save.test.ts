@@ -30,6 +30,9 @@
 //   v12.json       the first save with a well path: the practice lateral
 //                  (tests/sim/helpers/lateral.ts) five minutes rotating,
 //                  then sliding round the curve to 24 degrees, mid-slide
+//   v13.json       the first save with pads and crew stars: a Senior
+//                  driller on the triple, on well 2 of a 3-well pad of
+//                  fireweed-01 (well 1 handed over), 20 minutes drilled
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -284,6 +287,32 @@ describe('the depth log (version 7)', () => {
     for (let i = 0; i < 120; i++) step(session.tour, slide, 1);
     expect(session.tour.live.sliding).toBe(true);
     expect(session.tour.live.incDeg).toBeGreaterThan(inc);
+  });
+
+  it('loads v13.json on the second well of its pad, and the board is the third', async () => {
+    const { jobBoard } = await import('../../src/game/career');
+    const save = migrate(JSON.parse(fixture('v13.json')));
+    expect(save.career?.pad).toEqual({ templateId: 'fireweed-01', seed: 'fixture-v13-0-0', wells: 3, done: 1 });
+    expect(save.career?.crew).toEqual({ stars: 3, cleanWells: 0 });
+    expect(save.career?.log.at(-1)?.pad).toEqual({ well: 1, wells: 3 });
+    expect(save.well.path).toBeDefined();
+    expect(jobBoard(save.career!)[0]?.wellSeed).toBe('fixture-v13-0-0-2');
+  });
+
+  it('loads an older career between pads, with a 3-star crew', () => {
+    const save = migrate(JSON.parse(fixture('v8.json')));
+    expect(save.career?.pad).toBeNull();
+    expect(save.career?.crew).toEqual({ stars: 3, cleanWells: 0 });
+    expect(migrate(JSON.parse(fixture('v12.json'))).career).toBeNull();
+  });
+
+  it('refuses a bent pad or crew', () => {
+    const pad = JSON.parse(fixture('v13.json'));
+    pad.career.pad.done = 3;
+    expect(() => migrate(pad)).toThrow(SaveFormatError);
+    const crew = JSON.parse(fixture('v13.json'));
+    crew.career.crew.stars = 9;
+    expect(() => migrate(crew)).toThrow(SaveFormatError);
   });
 
   it('loads every older save as a vertical well', () => {

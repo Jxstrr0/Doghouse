@@ -57,6 +57,8 @@ import {
   tradeIn,
   wellForOffer,
   type Career,
+  quitPad,
+  takePad,
   type WellResult,
 } from '../../src/game/career';
 import type { Settlement } from '../../src/game/economy';
@@ -194,6 +196,61 @@ describe('the job board', () => {
         expect(checkWell(well)).toEqual([]);
       }
     }
+  });
+});
+
+describe('pads', () => {
+  const senior = (): Career => ({ ...newCareer('pad'), rank: 'senior', reputation: 60, rig: 'triple', rigSpent: RIGS.triple.price, money: 500000 });
+
+  it('offers Fireweed wells as pads of 2 to 4, and the pad is the whole board until it is done', () => {
+    const c = senior();
+    const pads = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => jobBoard({ ...c, log: Array(n).fill(c.log[0]) }, 'fireweed'));
+    expect(pads.length).toBeGreaterThan(0);
+    for (const o of pads) {
+      expect(o.pad?.well).toBe(1);
+      expect(o.pad!.wells).toBeGreaterThanOrEqual(2);
+      expect(o.pad!.wells).toBeLessThanOrEqual(4);
+      expect(o.wellSeed).toBe(`${o.pad!.seed}-1`);
+    }
+    // Esker and Coldspring wells stay single wells.
+    for (const o of jobBoard(c, 'coldspring')) expect(o.pad).toBeUndefined();
+    const offer = pads[0]!;
+    const onPad = takePad(c, offer);
+    expect(onPad.pad).toEqual({ templateId: offer.templateId, seed: offer.pad!.seed, wells: offer.pad!.wells, done: 0 });
+    expect(jobBoard(onPad)).toEqual([{ ...offer }]);
+    // Taking it again changes nothing; a single well never starts a pad.
+    expect(takePad(onPad, offer)).toBe(onPad);
+    expect(takePad(c, { templateId: 'esker-01', wellSeed: 'x', contracts: ['daywork'] }).pad).toBeNull();
+  });
+
+  it('walks between pad wells, pays the bonus from the second well, and ends with the last', () => {
+    const start = takePad(senior(), { templateId: 'fireweed-01', wellSeed: 'p-1', contracts: ['daywork'], pad: { seed: 'p', wells: 2, well: 1 } });
+    const first = finishWell(start, result({ wellId: 'fireweed-01~p-1' }));
+    expect(first.walking).toBe(true);
+    expect(first.padBonus).toBe(0);
+    expect(first.career.pad?.done).toBe(1);
+    expect(first.career.day - start.day).toBeCloseTo(12 / 24 + 3 / 24);
+    expect(first.career.log.at(-1)?.pad).toEqual({ well: 1, wells: 2 });
+    const next = jobBoard(first.career);
+    expect(next).toHaveLength(1);
+    expect(next[0]).toMatchObject({ templateId: 'fireweed-01', wellSeed: 'p-2', pad: { seed: 'p', wells: 2, well: 2 } });
+    const second = finishWell(first.career, result({ wellId: 'fireweed-01~p-2' }));
+    expect(second.walking).toBe(false);
+    expect(second.padBonus).toBe(30000);
+    expect(second.career.money).toBe(first.career.money + 21000 + 30000);
+    expect(second.career.pad).toBeNull();
+    expect(second.career.day - first.career.day).toBeCloseTo(12 / 24 + 1);
+  });
+
+  it('ends the pad on a lost well, and walking away costs reputation', () => {
+    const start = takePad(senior(), { templateId: 'fireweed-01', wellSeed: 'p-1', contracts: ['daywork'], pad: { seed: 'p', wells: 3, well: 1 } });
+    const lost = finishWell(start, result({}, { outcome: 'lost' }));
+    expect(lost.career.pad).toBeNull();
+    expect(lost.walking).toBe(false);
+    const quit = quitPad(start);
+    expect(quit.pad).toBeNull();
+    expect(quit.reputation).toBe(start.reputation - 5);
+    expect(quitPad(quit)).toBe(quit);
   });
 });
 

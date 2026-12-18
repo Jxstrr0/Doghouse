@@ -15,7 +15,7 @@
 // Pure: no DOM, no clock, no Math.random.
 
 import tuning from '../data/tuning/well.json';
-import { ROCKS, type FormationFluid, type RegionSpec, type RockType, type WellSpec } from './data';
+import { ROCKS, canFlow, type FormationFluid, type RegionSpec, type RockType, type WellSpec } from './data';
 import type { Rng } from './rng';
 import type { Layer } from './well';
 
@@ -160,7 +160,7 @@ export function withShoe(
 export function forecastTruth(well: WellSpec): Truth {
   const layers = well.layers.map((l, i): TrueLayer => {
     const rock = ROCKS[l.rock];
-    const permeable = rock.permeable && l.cPerm > 0;
+    const permeable = canFlow(l);
     return {
       topFt: l.topFt,
       baseFt: l.baseFt,

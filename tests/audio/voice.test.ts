@@ -31,6 +31,9 @@ const NOT_VOICED = [
   'radio.crewChange',
   // Built from the incident list, never said: sour gas work doesn't roll for a near miss.
   'radio.nearMiss.gasExposure',
+  // Milestone 10's directional calls: text with the radio crackle until the
+  // Fireweed voice batch is quoted and Kelbo says yes.
+  'radio.stall',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */

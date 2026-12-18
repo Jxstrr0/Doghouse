@@ -112,7 +112,11 @@ import {
   blockKlb,
   brakeStep,
   connectionMotion,
+  bhaFt,
+  buoyancyFactor,
+  collarLbPerFt,
   freeWeightKlb,
+  tubeLbPerFt,
   hookLoadKlb,
   overloaded,
   overloadWearPct,
@@ -122,6 +126,27 @@ import {
   type StringState,
 } from './hookload';
 import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
+import {
+  bitLayerTvd,
+  bitRpm,
+  createPath,
+  landingMdFt,
+  drillPath,
+  frictionKlb,
+  mdAtTvd,
+  minAnnularVelocity,
+  needsRotationToClean,
+  openFtBetween,
+  pathTuning,
+  profileOf,
+  setSliding,
+  stringLoads,
+  torqueKftLb,
+  tvdAt,
+  wobLossKlb,
+  type PathState,
+  type Profile,
+} from './path';
 import { drawTruth, trueLayerAt, withShoe, type TrueLayer, type Truth } from './truth';
 import {
   annularLossPsi,
@@ -146,7 +171,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 11; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop)
+export const TOUR_STATE_VERSION = 12; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream)
 
 /** What the rig is doing. */
 export type Mode =
@@ -279,6 +304,18 @@ export interface Live {
   killTargetPsi: number | null;
   /** Strokes pumped in this kill circulation. */
   killStrokes: number;
+  /** The bit's true vertical depth, ft (the measured depth on a vertical well). */
+  tvdFt: number;
+  /** The bit's inclination, degrees from vertical (0 on a vertical well). */
+  incDeg: number;
+  /** Weight reaching the bit, klb: the weight set less what drag holds back (docs/rules/FIREWEED.md section 5). */
+  bitWobKlb: number;
+  /** Friction holding the string back along the hole, klb (0 on a vertical well). */
+  frictionKlb: number;
+  /** Surface torque while rotating, kft-lb. */
+  torqueKftLb: number;
+  /** Sliding: the rotary at zero while the motor drills (directional wells). */
+  sliding: boolean;
 }
 
 export interface TourState {
@@ -326,6 +363,14 @@ export interface TourState {
   /** The mud in the pits (what the pumps take) and what the hopper is mixing it toward. */
   mud: { ppg: number; targetPpg: number };
   hole: { cuttingsPct: number; swellPct: number };
+  /**
+   * A directional well's path as drilled (docs/rules/FIREWEED.md): the bit's
+   * inclination and TVD, the surveys, sliding, the in-zone footage. Null on a
+   * vertical well, where TVD is the measured depth.
+   */
+  path: PathState | null;
+  /** The top drive stalled on too much torque: the rotary is stopped until the weight comes off. */
+  stalled: boolean;
 
   /** The well as it really is: the forecast plus the seed's offsets, drawn once at the start. */
   truth: Truth;
@@ -477,6 +522,11 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     bit: { type: planned.bit, lifePct: well.tutorial?.startBitPct ?? 100, ftDrilled: 0, count: 1 },
     mud: { ppg: well.startMudPpg, targetPpg: well.startMudPpg },
     hole: { cuttingsPct: well.tutorial?.startCuttingsPct ?? 0, swellPct: 0 },
+    // The true dip comes from its own stream, so steering never shifts the kicks.
+    path: well.path
+      ? createPath(well.startDepthFt, well.truthIsForecast ? 0 : streams.steer.range(-pathTuning.dipMaxDeg, pathTuning.dipMaxDeg))
+      : null,
+    stalled: false,
     truth,
     shoe,
     string: { offBottomFt: 0, wobKlb: 0 },
@@ -562,6 +612,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     wob = 0;
     rpm = 0;
   }
+  // A stalled top drive: the rotary stays stopped until the torque comes down.
+  if (state.stalled) rpm = 0;
   // Frozen lines: the pumps can't move mud until the crew steams them.
   if (linesFrozen(state)) gpm = 0;
   const airF = airTempF(state, well, region);
@@ -571,8 +623,11 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   mixMud(state, target, rig.pumps, minutes);
 
   // 3. The pumps push pit mud down the string; the same comes out of the bit.
+  // `depth` is measured depth along the hole; `tvd` how far down that is.
   const depth = state.holeDepthFt;
+  const tvd = bitTvd(state);
   const geo = geometryNow(state, rig);
+  const profile = geo.profile ?? null;
   const col = state.column;
   const pumpedBbl = (gpm / 42) * minutes;
   pump(col, pumpedBbl, state.mud.ppg);
@@ -603,10 +658,20 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 6. Pressure down the hole, and how each open layer takes it.
   const layout = annulusLayout(col, geo);
-  const psiAt = (ft: number): number => annulusPsiAt(layout, ft, surfacePsi, friction, depth);
+  const psiAt = (ft: number): number => annulusPsiAt(layout, ft, surfacePsi, friction, depth, profile);
   const bhp = psiAt(depth);
   const layers = shoeLayers(state);
-  const hole = readOpenHole(layers, state.shoe.ft, depth, psiAt);
+  // The layers are read by TVD; on a directional well each depth meets the
+  // hole nearest the bit, and the open feet are counted along the hole.
+  const openTvd = deepestOpenTvd(state, profile);
+  const psiAtTvd = profile ? (ft: number): number => psiAt(mdAtTvd(profile, ft, depth)) : psiAt;
+  const hole = readOpenHole(
+    layers,
+    state.shoe.ft,
+    openTvd,
+    psiAtTvd,
+    profile ? (top, base) => openFtBetween(profile, top, base, state.shoe.ft, depth) : undefined,
+  );
 
   // 7. Kicks come in at the bottom, as one slug of whichever fluid most of
   // it is (so two zones kicking at once don't make a stack of thin slugs);
@@ -632,7 +697,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   }
   for (const r of hole.layers) {
     if (r.lossBblPerMin > 0) {
-      const lost = loseAt(col, geo, r.lossDepthFt, r.lossBblPerMin * minutes);
+      const lost = loseAt(col, geo, mdAtTvd(profile, r.lossDepthFt, depth), r.lossBblPerMin * minutes);
       state.pit.lossBbl += lost;
       state.money.mud += lost * drill.mud.dollarsPerBbl;
     }
@@ -646,38 +711,56 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 8. Drilling. Past the rig's top weight on bit the bit founders: more
   // weight drills no faster (and wears it, in drillAhead).
-  const here = layerAt(well, depth);
+  // On a directional well a mud motor turns the bit from the flow, so the bit
+  // drills with the rotary at zero: that is sliding (docs/rules/FIREWEED.md
+  // section 3). Drag holds back some of the weight set: all of it sliding,
+  // a little rotating.
+  const layerTvd = bitLayerTvd(state.path, depth);
+  const here = layerAt(well, layerTvd);
   const rock = here.rock;
   const founder = rig.wobKlb[1];
   const cutting = state.mode === 'drilling' && gpm >= drill.rop.minGpmToDrill;
+  const motor = state.path !== null;
+  const turning = bitRpm(rpm, gpm, motor);
+  const sliding = motor && cutting && rpm <= 0 && !state.stalled && !stoppedWork(state) && !h2sStopped(state);
+  if (state.path) setSliding(state.path, sliding, streams.steer.range(-1, 1));
   // The bit feels the true pore pressure: drilling breaks come from the truth.
-  const overPsi = bhp - trueLayerAt(state.truth.layers, depth).porePpg * wellTuning.psiPerFtPerPpg * depth;
+  const overPsi = bhp - trueLayerAt(state.truth.layers, layerTvd).porePpg * wellTuning.psiPerFtPerPpg * tvd;
+  const weights = stringWeights(state, rig, averagePpg(col.annulus), profile);
+  const loss = wobLossKlb(weights.frictionKlb, rpm > 0);
+  const atBit = (w: number): number => Math.max(0, w - loss);
   const ropAt = (w: number): number =>
     cutting
       ? ropFtPerHr({
           rock,
           bit: state.bit.type,
-          wobKlb: Math.min(w, founder),
-          rpm,
+          wobKlb: Math.min(atBit(w), founder),
+          rpm: turning,
           bitLifePct: state.bit.lifePct,
           overbalancePsi: overPsi,
           holePct: holePct(state),
           hard: here.hard,
         })
       : 0;
-  const freeKlb = freeWeightKlb(depth, averagePpg(col.annulus), well.rig, rig);
+  const freeKlb = weights.freeKlb;
   wob = moveString(state, inputs, wob, { rig, depth, dt, freeKlb, founder, ropAt });
+  const bitWob = atBit(wob);
   let rop = 0;
   if (cutting) {
     rop = ropAt(wob);
-    if (rop > 0) drillAhead(state, well, rop, { wob, rpm, gpm, founder }, dt);
+    if (rop > 0) drillAhead(state, well, rop, { wob: bitWob, rpm: turning, gpm, founder, sliding }, dt);
   }
+  // Torque while rotating; past the top drive's limit it stalls, and starts
+  // again once the torque at the rotary's setting is back under the limit.
+  const torque = rpm > 0 || state.stalled ? torqueKftLb({ frictionKlb: weights.frictionKlb, pipeOdIn: rig.pipeOdIn, wobKlb: bitWob, bitIn: holeNow(state).holeIn }) : 0;
+  updateStall(state, torque, inputs.rpm > 0 && state.mode === 'drilling', rig);
   updateRopAverage(state, rop, dt);
   if (state.mode === 'drilling') arrivals(state, well);
 
   // 9. Hole condition: shale swells in water-based mud; good flow cleans.
   updateHole(state, well, gpm, rpm, minutes);
-  state.stillSeconds = rpm > 0 ? 0 : state.stillSeconds + dt;
+  // Sliding moves the pipe along the hole, so it isn't sitting still.
+  state.stillSeconds = rpm > 0 || (sliding && rop > 0) ? 0 : state.stillSeconds + dt;
 
   // 10. Gas at the shakers.
   updateGas(state, streams, bitMarginPpg(state), dt);
@@ -708,10 +791,10 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // 14. Readings for the screens.
   const flowInBblMin = gpm / 42;
   const flowOutBblMin = outBbl / minutes;
-  const openPermeable = layers.filter((l) => l.permeable && l.topFt < depth && l.baseFt > state.shoe.ft);
+  const openPermeable = layers.filter((l) => l.permeable && l.topFt < openTvd && l.baseFt > state.shoe.ft);
   const maxPore = openPermeable.reduce((m, l) => Math.max(m, l.porePpg), 0);
   const annulusPpg = averagePpg(col.annulus);
-  const toPpg = wellTuning.psiPerFtPerPpg * depth;
+  const toPpg = wellTuning.psiPerFtPerPpg * tvd;
   const sidpp = shut ? state.dpPsi : 0;
   const casingPsi = shut ? surfacePsi : 0;
   state.stats.maxCasingPsi = Math.max(state.stats.maxCasingPsi, casingPsi);
@@ -741,7 +824,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     fracMarginPpg: margin(hole.fracMarginPpg),
     poreMarginPpg: openPermeable.length ? margin(hole.poreMarginPpg) : NO_MARGIN,
     staticMarginPpg: openPermeable.length ? annulusPpg - maxPore : NO_MARGIN,
-    temperatureF: temperatureF(depth, regionOf(well).tempGradientPer100Ft),
+    temperatureF: temperatureF(tvd, regionOf(well).tempGradientPer100Ft),
     airTempF: airF,
     dragPct: dragPct(state),
     rock,
@@ -750,17 +833,30 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     sidppPsi: sidpp,
     sicpPsi: casingPsi,
     shutInSettled: settled,
-    killMudPpg: settled ? killMudPpg(stringPpg, sidpp, depth) : state.mud.ppg,
+    killMudPpg: settled ? killMudPpg(stringPpg, sidpp, tvd) : state.mud.ppg,
     casingPsi,
     maaspPsi: maasp,
     shoeFt: state.shoe.ft,
-    ...forecastWindow(well, state.shoe, depth),
+    ...forecastWindow(well, state.shoe, openTvd),
     spm: strokesFor(gpm / 42),
-    hookLoadKlb: hookLoadKlb({ blockKlb: blockKlb(well.rig), freeKlb: stringHangingKlb(state, freeKlb), wobKlb: wob, dragPct: dragPct(state), motion: stringMotion(state, rpm, inputs) }),
+    hookLoadKlb: hookLoadKlb({
+      blockKlb: blockKlb(well.rig),
+      freeKlb: stringHangingKlb(state, freeKlb),
+      wobKlb: wob,
+      dragPct: dragPct(state),
+      motion: stringMotion(state, rpm, inputs),
+      frictionKlb: state.mode === 'trip' || state.mode === 'connection' ? weights.frictionKlb : 0,
+    }),
     offBottomKlb: blockKlb(well.rig) + freeKlb,
     bitOffBottomFt: state.string.offBottomFt,
     killTargetPsi: state.kill && state.killSheet ? scheduleTargetPsi(state.killSheet, state.kill) : null,
     killStrokes: state.kill?.strokes ?? 0,
+    tvdFt: tvd,
+    incDeg: state.path?.incDeg ?? 0,
+    bitWobKlb: bitWob,
+    frictionKlb: weights.frictionKlb,
+    torqueKftLb: torque,
+    sliding,
   };
 
   // 15. The crew's tasks roll as they go; timed modes run out; a blowout ends the well.
@@ -1101,14 +1197,19 @@ function drillAhead(
   state: TourState,
   well: WellSpec,
   rop: number,
-  c: { wob: number; rpm: number; gpm: number; founder: number },
+  c: { wob: number; rpm: number; gpm: number; founder: number; sliding?: boolean },
   dt: number,
 ): void {
   let stop = Math.min(state.nextConnectionFt, well.tdFt, nextCasingFt(state, well));
   if (state.shoe.testedPpg === null) stop = Math.min(stop, leakOffFt(state));
   const ft = Math.min((rop * dt) / 3600, stop - state.holeDepthFt);
   if (ft <= 0) return;
-  const { rock, hard } = layerAt(well, state.holeDepthFt);
+  const { rock, hard } = layerAt(well, bitLayerTvd(state.path, state.holeDepthFt));
+  // A directional well's path moves on with the bit (inclination, TVD, surveys).
+  if (state.path) {
+    countLateral(state, well, ft);
+    drillPath(state.path, state.holeDepthFt, ft);
+  }
   state.holeDepthFt += ft;
   // The new hole and the new pipe fill with mud (the mud hand tops up the pits).
   deepen(state.column, geometryNow(state, RIGS[well.rig]), ft, state.mud.ppg);
@@ -1121,13 +1222,19 @@ function drillAhead(
   );
   // Drilled solids creep the mud weight up (less with better shakers).
   state.mud.ppg += (mudDriftPpgPer1000Ft(state.kit, drill.mud.driftPpgPer1000Ft) * ft) / 1000;
-  // Too little flow leaves a cuttings bed behind.
-  if (annularVelocityFtMin(c.gpm, holeNow(state)) < drill.hole.minAnnularVelocityFtMin) {
+  // Too little flow leaves a cuttings bed behind; the steeper the hole, the
+  // more flow it takes (docs/rules/FIREWEED.md section 6). Sliding a steep
+  // hole leaves a bed whatever the flow: nothing stirs the low side.
+  const inc = state.path?.incDeg ?? 0;
+  if (annularVelocityFtMin(c.gpm, holeNow(state)) < cleaningVelocity(state)) {
     state.hole.cuttingsPct += (drill.hole.cuttingsDragPctPer100Ft * ft) / 100;
+  }
+  if (c.sliding && needsRotationToClean(inc)) {
+    state.hole.cuttingsPct += (pathTuning.cleaning.slideBedPctPer100Ft * ft) / 100;
   }
 
   // A new rock layer.
-  const index = layerIndexAt(well, state.holeDepthFt);
+  const index = layerIndexAt(well, bitLayerTvd(state.path, state.holeDepthFt));
   if (index !== state.layerIndex) {
     state.layerIndex = index;
     const layer = well.layers[index];
@@ -1188,7 +1295,7 @@ function lookAhead(state: TourState, well: WellSpec): void {
   const c = drill.calls;
   well.layers.forEach((layer, i) => {
     if (i <= state.warnedLayer) return;
-    const ahead = layer.topFt - state.holeDepthFt;
+    const ahead = layer.topFt - bitLayerTvd(state.path, state.holeDepthFt);
     if (ahead < 0 || ahead > c.lookaheadFt) return;
     state.warnedLayer = i;
     const pressure = toPressureLayer(layer);
@@ -1215,13 +1322,21 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
   const h = drill.hole;
   // Water-based mud: open shale swells about 1% an hour.
   const shaleOpen = well.layers.some(
-    (l) => l.rock === 'shale' && l.baseFt > state.shoe.ft && l.topFt < state.holeDepthFt,
+    (l) => l.rock === 'shale' && l.baseFt > state.shoe.ft && l.topFt < deepestOpenTvd(state, profileNow(state)),
   );
   if (shaleOpen && state.mode !== 'done') state.hole.swellPct += (h.shaleSwellPctPerHour * minutes) / 60;
-  // Circulating fast enough, with the pipe turning, lifts the cuttings bed out.
-  if (gpm > 0 && rpm > 0 && annularVelocityFtMin(gpm, holeNow(state)) >= h.minAnnularVelocityFtMin) {
+  // Circulating fast enough, with the pipe turning, lifts the cuttings bed
+  // out; a steep hole needs the pipe turning fast to stir it (Fireweed section 6).
+  const inc = state.path?.incDeg ?? 0;
+  const turnsEnough = needsRotationToClean(inc) ? rpm >= pathTuning.cleaning.cleanRpm : rpm > 0;
+  if (gpm > 0 && turnsEnough && annularVelocityFtMin(gpm, holeNow(state)) >= cleaningVelocity(state)) {
     state.hole.cuttingsPct = Math.max(0, state.hole.cuttingsPct - (h.cleanPctPerHour * minutes) / 60);
   }
+}
+
+/** The annular velocity that keeps the hole at the bit clean, ft/min: 120 vertical, more in a steep hole. */
+function cleaningVelocity(state: TourState): number {
+  return state.path ? minAnnularVelocity(state.path.incDeg) : drill.hole.minAnnularVelocityFtMin;
 }
 
 /**
@@ -1231,11 +1346,11 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
  */
 /** How far the mud in the drillpipe sits over the true pore pressure at the bit, ppg. */
 function stringMarginPpg(state: TourState): number {
-  return averagePpg(state.column.string) - trueLayerAt(state.truth.layers, state.holeDepthFt).porePpg;
+  return averagePpg(state.column.string) - trueLayerAt(state.truth.layers, bitLayerTvd(state.path, state.holeDepthFt)).porePpg;
 }
 
 function bitMarginPpg(state: TourState): number {
-  return averagePpg(state.column.annulus) - trueLayerAt(state.truth.layers, state.holeDepthFt).porePpg;
+  return averagePpg(state.column.annulus) - trueLayerAt(state.truth.layers, bitLayerTvd(state.path, state.holeDepthFt)).porePpg;
 }
 
 function updateGas(state: TourState, streams: RngStreams, bitMargin: number, dt: number): void {
@@ -1498,7 +1613,17 @@ function fillKillSheet(state: TourState, sizeBbl: number): void {
     annulusBbl: geo.annulusBblPerFt * geo.depthFt,
     shoeFt: state.shoe.ft,
     shoePpg: state.shoe.testedPpg ?? state.shoe.forecastPpg,
+    ...(state.path ? { tvdFt: state.path.tvdFt, bends: bendsOf(state) } : {}),
   });
+}
+
+/** Where a directional well's hole bends, for the kill schedule: the KOP and the end of the curve, as drilled. */
+function bendsOf(state: TourState): { md: number; tvd: number }[] {
+  const plan = getWell(state.wellId).path;
+  const profile = profileNow(state);
+  if (!plan || !profile) return [];
+  const md = [plan.kopFt, landingMdFt(plan)].filter((m) => m < state.holeDepthFt);
+  return md.map((m) => ({ md: m, tvd: tvdAt(profile, m) }));
 }
 
 /**
@@ -1690,11 +1815,12 @@ function forecastWindow(well: WellSpec, shoe: Shoe, depthFt: number): { windowPo
   }
   return { windowPorePpg: pore, windowFracPpg: frac };
 }
-function geometry(rig: RigSpec, depthFt: number, holeIn = rig.holeIn): Geometry {
+function geometry(rig: RigSpec, depthFt: number, holeIn = rig.holeIn, profile: Profile | null = null): Geometry {
   return {
     depthFt,
     stringBblPerFt: pipeCapacityBblPerFt(rig.pipeIdIn),
     annulusBblPerFt: annulusCapacityBblPerFt(holeIn, rig.pipeOdIn),
+    profile,
   };
 }
 
@@ -1706,7 +1832,79 @@ export function holeNow(state: TourState): HoleGeometry {
 
 /** The hole's shape for the tour now: the bit's depth and the size of hole it is in. */
 function geometryNow(state: TourState, rig: RigSpec = RIGS[getWell(state.wellId).rig]): Geometry {
-  return geometry(rig, state.holeDepthFt, holeInFor(rig, state.casing.next, state.plan.casingPoints));
+  return geometry(rig, state.holeDepthFt, holeInFor(rig, state.casing.next, state.plan.casingPoints), profileNow(state));
+}
+
+// ---------------------------------------------------------------------------
+// Directional wells (docs/rules/FIREWEED.md). On a vertical well every one of
+// these gives what the sim did before: TVD = MD, no friction, no stall.
+
+/** The hole's path for the pressure and weight sums (null on a vertical well). */
+function profileNow(state: TourState): Profile | null {
+  return profileOf(state.path, state.holeDepthFt);
+}
+
+/** The bit's true vertical depth, ft. */
+export function bitTvd(state: TourState): number {
+  return state.path ? state.path.tvdFt : state.holeDepthFt;
+}
+
+/** The deepest TVD the open hole reaches, ft (a lateral can dip below the bit and come back up). */
+function deepestOpenTvd(state: TourState, profile: Profile | null): number {
+  if (!profile) return state.holeDepthFt;
+  let deepest = profile.bitTvd;
+  for (const st of profile.stations) if (st.md > state.shoe.ft && st.md <= profile.bitMd) deepest = Math.max(deepest, st.tvd);
+  return deepest;
+}
+
+/**
+ * The string's weight hanging from the hook, and the friction holding it back
+ * along a slanted hole, klb in mud (docs/rules/FIREWEED.md section 5).
+ */
+function stringWeights(state: TourState, rig: RigSpec, mudPpg: number, profile: Profile | null): { freeKlb: number; frictionKlb: number } {
+  const well = getWell(state.wellId);
+  if (!profile) return { freeKlb: freeWeightKlb(state.holeDepthFt, mudPpg, well.rig, rig), frictionKlb: 0 };
+  const depth = state.holeDepthFt;
+  // A directional assembly is short: the weight comes from pipe higher up (path.json bhaFt).
+  const collarFt = Math.min(bhaFt(well.rig), pathTuning.bhaFt);
+  const collarLb = collarLbPerFt(well.rig);
+  const pipeLb = tubeLbPerFt(rig.pipeOdIn, rig.pipeIdIn, true);
+  // Collars at the bit, drill pipe above.
+  const lbPerFtAt = (md: number): number => (md >= depth - collarFt ? collarLb : pipeLb);
+  const loads = stringLoads(profile, depth, state.shoe.ft, lbPerFtAt);
+  const bf = buoyancyFactor(mudPpg);
+  // Every well is water-based until the plan screen's mud system choice is built.
+  const oilMud = false;
+  return {
+    freeKlb: loads.axialKlb * bf,
+    frictionKlb: frictionKlb({ casedKlb: loads.casedKlb, openKlb: loads.openKlb, buoyancy: bf, oilMud, cuttingsPct: state.hole.cuttingsPct }),
+  };
+}
+
+/**
+ * The top drive stalls past its torque limit; it starts again once the
+ * torque has come back under unstallShare of the limit (the weight eased off).
+ */
+function updateStall(state: TourState, torque: number, wantsRotary: boolean, rig: RigSpec): void {
+  const limit = rig.torqueLimitKftLb ?? pathTuning.friction.defaultTorqueLimitKftLb;
+  if (!wantsRotary) {
+    state.stalled = false;
+    return;
+  }
+  if (!state.stalled && torque > limit) {
+    state.stalled = true;
+    say(state.radio, state.seconds, 'toolpush', 'radio.stall', 'danger', {}, 0);
+  } else if (state.stalled && torque <= pathTuning.friction.unstallShare * limit) {
+    state.stalled = false;
+  }
+}
+
+/** Lateral footage, and how much of it is inside the target zone (Fireweed's in-zone %). */
+function countLateral(state: TourState, well: WellSpec, ft: number): void {
+  const path = state.path;
+  if (!path || path.incDeg < pathTuning.lateralFromDeg) return;
+  path.lateralFt += ft;
+  if (layerAt(well, bitLayerTvd(path, state.holeDepthFt)).target) path.inZoneFt += ft;
 }
 
 function layerIndexAt(well: WellSpec, depthFt: number): number {
@@ -1760,6 +1958,12 @@ function emptyLive(well: WellSpec, shoe: Shoe): Live {
     hookLoadKlb: 0,
     offBottomKlb: 0,
     bitOffBottomFt: 0,
+    tvdFt: well.startDepthFt,
+    incDeg: 0,
+    bitWobKlb: 0,
+    frictionKlb: 0,
+    torqueKftLb: 0,
+    sliding: false,
   };
 }
 

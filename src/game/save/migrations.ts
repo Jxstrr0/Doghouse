@@ -299,6 +299,22 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 15, rng: { ...tour.rng, sea: sea.getState() }, sea: null } };
     },
   },
+  {
+    // 0.9.1.0: stuck pipe. Older saves have never stuck; the new random
+    // stream (stuck) starts from its seed as a new tour's would.
+    from: 15,
+    to: 16,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.rng)) throw new SaveFormatError('v15 tour');
+      if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string') throw new SaveFormatError('v15 tour');
+      const stuck = Rng.fromSeed(`${tour.wellId}:${tour.seed}:stuck`);
+      return {
+        ...raw,
+        tour: { ...tour, version: 16, rng: { ...tour.rng, stuck: stuck.getState() }, stuck: { pipe: null, dollars: 0, times: 0, sidetracks: 0 } },
+      };
+    },
+  },
 ];
 
 /**
@@ -376,6 +392,24 @@ function check(raw: Raw): SaveData {
     if (!(isRecord(well) && isNumber(well.waterDepthFt))) throw new SaveFormatError('tour sea without water');
   }
   if (!isRecord(tour.rng) || !Array.isArray(tour.rng.sea)) throw new SaveFormatError('tour rng sea');
+  if (!Array.isArray(tour.rng.stuck)) throw new SaveFormatError('tour rng stuck');
+  // Stuck pipe: the string held (or free), and what it has cost.
+  const stuck = tour.stuck;
+  if (!isRecord(stuck) || !isNumber(stuck.dollars) || !isNumber(stuck.times) || !isNumber(stuck.sidetracks)) throw new SaveFormatError('tour stuck');
+  const pipe = stuck.pipe;
+  if (
+    pipe !== null &&
+    (!isRecord(pipe) ||
+      (pipe.kind !== 'differential' && pipe.kind !== 'packOff' && pipe.kind !== 'salt') ||
+      !isNumber(pipe.atSeconds) ||
+      !isNumber(pipe.depthFt) ||
+      !isNumber(pipe.hits) ||
+      !isNumber(pipe.jarLeft) ||
+      !isNumber(pipe.fishLeft) ||
+      typeof pipe.sidetrack !== 'boolean')
+  ) {
+    throw new SaveFormatError('tour stuck pipe');
+  }
   if (career !== null && career !== undefined) {
     if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {
       throw new SaveFormatError('career');

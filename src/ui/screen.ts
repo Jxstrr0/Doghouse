@@ -53,7 +53,7 @@ import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, casingAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
+import { cabView, casingAction, tripAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -460,7 +460,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     flowCheck: actionButton('flowCheck', () => press('flowCheck')),
     shutIn: actionButton('shutIn', () => press(getSession().tour.mode === 'shutIn' ? 'openUp' : 'shutIn')),
     casing: actionButton('casing', () => press(casingAction(getSession().tour))),
-    bitTrip: actionButton('bitTrip', () => press('bitTrip')),
+    bitTrip: actionButton('bitTrip', () => press(tripAction(getSession().tour))),
   };
   const actionBar = el('nav', { class: 'actions' }, Object.values(actions));
 

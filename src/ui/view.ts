@@ -642,10 +642,27 @@ export function steamDue(state: TourState): boolean {
  * What the casing button does now: steam frozen lines first, then treat the
  * mud for H2S when the lamp is lit with no scavenger in it, else run casing.
  */
-export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'runCasing' {
+export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar' | 'runCasing' {
   if (steamDue(state)) return 'steamLines';
   if (treatDue(state)) return 'treatMud';
+  if (state.stuck.pipe) return 'jar';
   return 'runCasing';
+}
+
+/** What the bit trip button does now: fish for stuck pipe, else a bit trip. */
+export function tripAction(state: TourState): 'fish' | 'bitTrip' {
+  return state.stuck.pipe ? 'fish' : 'bitTrip';
+}
+
+/** The casing and bit trip buttons while the string is stuck: Jar it, and Fish it (held, it can't be undone). */
+function stuckActions(state: TourState): Pick<CabView['actions'], 'casing' | 'bitTrip'> | null {
+  const pipe = state.stuck.pipe;
+  if (!pipe) return null;
+  const busy = pipe.jarLeft > 0 || pipe.fishLeft > 0 || state.mode === 'shutIn';
+  return {
+    casing: { label: t(pipe.jarLeft > 0 ? 'action.jarring' : 'action.jar'), enabled: !busy, hold: false },
+    bitTrip: { label: t(pipe.fishLeft > 0 ? 'action.fishing' : 'action.fish'), enabled: !busy, hold: true },
+  };
 }
 
 function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['actions'] {
@@ -670,6 +687,8 @@ function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['act
             hold: false,
           },
     bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td' || m === 'casingPoint', hold: true },
+    // Stuck pipe takes over both (after steaming and treating, which still come first).
+    ...stuckActions(state),
   };
 }
 

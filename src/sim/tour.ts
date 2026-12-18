@@ -78,6 +78,7 @@ import { bounceFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, type KitItem } 
 import { callFactor, connectionFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
+  crewTroubles,
   crewWork,
   drawWeather,
   linesFrozen,
@@ -92,6 +93,8 @@ import {
   type WeatherState,
 } from './crew';
 import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sState } from './h2s';
+import { fishSeconds, jarChance, newStuck, rollSticking, sidetrackSeconds, type StuckState } from './stuck';
+import stuckTuning from '../data/tuning/stuck.json';
 import { newSalt, saltDragPct, tightOnConnection, updateSalt, washoutCementFactor, washoutFlowFactor, type SaltState } from './salt';
 import { mwdLimitF, newHeat, stepBottomF, updateCrewHeat, updateMwd, type HeatState } from './heat';
 import heatTuning from '../data/tuning/heat.json';
@@ -133,7 +136,7 @@ import {
   type StringMotion,
   type StringState,
 } from './hookload';
-import { createStreams, loadStreams, saveStreams, type RngStreams, type RngStreamsState } from './rng';
+import { createStreams, loadStreams, saveStreams, type Rng, type RngStreams, type RngStreamsState } from './rng';
 import { casingMayStart, craneLift, mudAboard, newSeaTour, updateSea, wellTempF, type SeaTour } from './seatour';
 import {
   bitLayerTvd,
@@ -175,6 +178,7 @@ import {
   stringLossPsi,
   strokesFor,
   type Layer,
+  type OpenHoleReading,
 } from './well';
 
 /**
@@ -185,7 +189,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 15; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth)
+export const TOUR_STATE_VERSION = 16; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream)
 
 /** What the rig is doing. */
 export type Mode =
@@ -249,7 +253,7 @@ export interface Shoe {
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'jar' | 'fish';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -393,6 +397,8 @@ export interface TourState {
   hole: { cuttingsPct: number; swellPct: number };
   /** Open salt closing in and washing out (docs/rules/OSSARA.md, section 3). */
   salt: SaltState;
+  /** Stuck pipe: the string held in the hole, jarring, fishing, a sidetrack (docs/SIM.md, Stuck pipe). */
+  stuck: StuckState;
   /** The bottom of the hole's temperature, the MWD tool and the crew's heat rule (section 4). */
   heat: HeatState;
   /**
@@ -563,6 +569,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     mud: { ppg: well.startMudPpg, targetPpg: well.startMudPpg },
     hole: { cuttingsPct: well.tutorial?.startCuttingsPct ?? 0, swellPct: 0 },
     salt: newSalt(),
+    stuck: newStuck(),
     heat: newHeat(wellTempF(well, regionOf(well), well.startDepthFt)),
     // The true dip comes from its own stream, so steering never shifts the kicks.
     path: well.path
@@ -667,6 +674,11 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   }
   // A stalled top drive: the rotary stays stopped until the torque comes down.
   if (state.stalled) rpm = 0;
+  // Stuck pipe: the string won't turn or go down; the pumps still run.
+  if (state.stuck.pipe) {
+    wob = 0;
+    rpm = 0;
+  }
   // Frozen lines: the pumps can't move mud until the crew steams them.
   if (linesFrozen(state)) gpm = 0;
   const airF = airTempF(state, well, region);
@@ -821,6 +833,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   updateSaltAndHeat(state, well, { gpm, rpm, minutes, airF, saltDrilledFt });
   // Sliding moves the pipe along the hole, so it isn't sitting still.
   state.stillSeconds = rpm > 0 || (sliding && rop > 0) ? 0 : state.stillSeconds + dt;
+  // Stuck pipe: the string can stick; a jar hit, fishing or a sidetrack runs on.
+  updateStuck(state, well, hole, gpm, dt, streams.stuck);
 
   // 10. Gas at the shakers.
   updateGas(state, streams, bitMarginPpg(state), dt);
@@ -889,7 +903,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     dragPct: dragPct(state),
     rock,
     bitBouncing: rop > 0 && isBitBouncing({ rock, bit: state.bit.type, wobKlb: wob, rpm }),
-    stickingRisk: differentialStickingRisk(hole, state.stillSeconds / 60),
+    // The driller's own stillness only: the crew's connections and flow checks keep it moving enough.
+    stickingRisk: state.mode === 'drilling' && differentialStickingRisk(hole, state.stillSeconds / 60),
     sidppPsi: sidpp,
     sicpPsi: casingPsi,
     shutInSettled: settled,
@@ -1031,6 +1046,24 @@ export function act(state: TourState, action: Action): boolean {
       return started;
     }
 
+    case 'jar': {
+      // One hit with the jars: it takes a while, then it frees the pipe or it doesn't.
+      const pipe = state.stuck.pipe;
+      if (!pipe || pipe.jarLeft > 0 || pipe.fishLeft > 0 || state.mode === 'shutIn') return false;
+      pipe.jarLeft = stuckTuning.jar.minutes * 60;
+      return true;
+    }
+
+    case 'fish': {
+      // Call it: back off above the stuck point and send for the fishing tools.
+      const pipe = state.stuck.pipe;
+      if (!pipe || pipe.jarLeft > 0 || pipe.fishLeft > 0 || state.mode === 'shutIn') return false;
+      pipe.fishLeft = fishSeconds(pipe.depthFt);
+      state.stuck.dollars += stuckTuning.fish.dollars;
+      say(state.radio, t, 'toolpush', 'radio.fishStart', 'warn', { hours: Math.round(pipe.fishLeft / 3600) }, 0);
+      return true;
+    }
+
     case 'runCasing': {
       if (state.mode === 'td') {
         // Production casing at TD: the completions crew takes it from here.
@@ -1053,7 +1086,7 @@ export function act(state: TourState, action: Action): boolean {
 
 /** What the tour has cost so far, dollars. */
 export function spent(state: TourState): number {
-  return state.money.rig + state.money.bits + state.money.mud + state.money.casing;
+  return state.money.rig + state.money.bits + state.money.mud + state.money.casing + state.stuck.dollars;
 }
 
 /** The plan's budget minus what's spent, dollars. */
@@ -1499,6 +1532,74 @@ function updateGas(state: TourState, streams: RngStreams, bitMargin: number, dt:
   state.gas.arrivedUnits *= Math.exp(-dt / (g.decayMinutes * 60));
 }
 
+/**
+ * Stuck pipe, each step: a jar hit, fishing or a sidetrack under way runs
+ * on; otherwise, with the string free, it may stick (stuck.ts). Never on the
+ * guided well or the lesson wells (crewTroubles), and not while shut in or
+ * once the string is out of the hole.
+ */
+function updateStuck(state: TourState, well: WellSpec, hole: OpenHoleReading, gpm: number, dt: number, rng: Rng): void {
+  const stuck = state.stuck;
+  const pipe = stuck.pipe;
+  const t = state.seconds;
+  if (pipe) {
+    if (pipe.jarLeft > 0) {
+      pipe.jarLeft = Math.max(0, pipe.jarLeft - dt);
+      if (pipe.jarLeft > 0) return;
+      pipe.hits += 1;
+      if (rng.next() < jarChance(pipe, t)) {
+        stuck.pipe = null;
+        state.stillSeconds = 0;
+        say(state.radio, t, 'toolpush', 'radio.jarFree', 'info', { hits: pipe.hits }, 0);
+      } else {
+        say(state.radio, t, 'floorhand', 'radio.jarNo', 'info', { hits: pipe.hits }, 0);
+      }
+      return;
+    }
+    if (pipe.fishLeft > 0) {
+      pipe.fishLeft = Math.max(0, pipe.fishLeft - dt);
+      if (pipe.fishLeft > 0) return;
+      if (!pipe.sidetrack && rng.next() >= stuckTuning.fish.chance) {
+        // The fish won't come: leave it, set a whipstock and drill round it
+        // with a new bottom-hole assembly.
+        pipe.sidetrack = true;
+        pipe.fishLeft = sidetrackSeconds();
+        stuck.dollars += stuckTuning.sidetrack.dollars;
+        stuck.sidetracks += 1;
+        say(state.radio, t, 'toolpush', 'radio.sidetrack', 'danger', { hours: Math.round(pipe.fishLeft / 3600) }, 0);
+        return;
+      }
+      if (pipe.sidetrack) {
+        state.money.bits += drill.bit.price[state.bit.type];
+        state.bit = { type: state.bit.type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
+      }
+      say(state.radio, t, 'toolpush', pipe.sidetrack ? 'radio.sidetrackDone' : 'radio.fishDone', 'info', {}, 0);
+      stuck.pipe = null;
+      state.stillSeconds = 0;
+    }
+    return;
+  }
+  if (!crewTroubles(well) || state.mode === 'shutIn' || state.mode === 'casing' || state.mode === 'casingPoint' || state.mode === 'td' || state.mode === 'leakOff') return;
+  const permeable = hole.layers.filter((r) => r.layer.permeable).map((r) => r.overbalancePsi);
+  const kind = rollSticking(
+    {
+      stillMinutes: state.mode === 'drilling' ? state.stillSeconds / 60 : 0,
+      permeableOverbalancePsi: Math.max(0, ...permeable),
+      holePct: holePct(state),
+      saltTightPct: state.salt.tightPct,
+      moving: state.mode === 'connection' || state.mode === 'trip',
+      pumpsOn: gpm > 0,
+    },
+    dt / 60,
+    rng,
+  );
+  if (!kind) return;
+  stuck.pipe = { kind, atSeconds: t, depthFt: Math.round(state.holeDepthFt), hits: 0, jarLeft: 0, fishLeft: 0, sidetrack: false };
+  stuck.times += 1;
+  const key = kind === 'differential' ? 'radio.stuckDifferential' : kind === 'packOff' ? 'radio.stuckPackOff' : 'radio.stuckSalt';
+  say(state.radio, t, 'toolpush', key, 'danger', { depthFt: Math.round(state.holeDepthFt) }, 0);
+}
+
 function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
   const t = state.seconds;
   // Flow with the pumps off (the step that starts an automatic check still
@@ -1507,6 +1608,8 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
     state.flowCheck.sawFlow = true;
   }
   if (state.modeSecondsLeft <= 0) return;
+  // Stuck on a connection or a trip: nothing moves until the string is free.
+  if (state.stuck.pipe && (state.mode === 'connection' || state.mode === 'trip')) return;
   state.modeSecondsLeft -= Math.min(state.modeSecondsLeft, 1);
   if (state.modeSecondsLeft > 0) return;
 

@@ -40,6 +40,9 @@
 //   v15.json       the first save offshore: a Toolpush on the jackup, a
 //                  greybanks-01 well at its casing point at 8,530 ft in
 //                  140 ft of water, waiting on weather with 11 ft seas
+//   v16.json       the first save with stuck pipe: the practice well 20
+//                  minutes in, stuck (differential) at 550 ft, two jar
+//                  hits missed and the third half done
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -375,6 +378,36 @@ describe('the depth log (version 7)', () => {
     expect(() => migrate(dry)).toThrow(SaveFormatError);
     const stream = JSON.parse(fixture('v15.json'));
     delete stream.tour.rng.sea;
+    expect(() => migrate(stream)).toThrow(SaveFormatError);
+  });
+
+  it('loads v16.json stuck mid-jar, and the hit finishes where it left off', () => {
+    const save = migrate(JSON.parse(fixture('v16.json')));
+    expect(save.tour.stuck.pipe).toMatchObject({ kind: 'differential', depthFt: 550, hits: 2, jarLeft: 300 });
+    const session = sessionFromSave(save, settings());
+    const still: Inputs = { wobKlb: 0, rpm: 0, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0 };
+    for (let i = 0; i < 300; i++) step(session.tour, still, 1);
+    // The third hit is done: free, or a third miss.
+    expect(session.tour.stuck.pipe === null || session.tour.stuck.pipe.hits === 3).toBe(true);
+  });
+
+  it('loads every older save never stuck, with its own stuck stream', () => {
+    for (const name of ['v15.json', 'v14.json', 'v8.json']) {
+      const save = migrate(JSON.parse(fixture(name)));
+      expect(save.tour.stuck).toEqual({ pipe: null, dollars: 0, times: 0, sidetracks: 0 });
+      expect(save.tour.rng.stuck).toHaveLength(4);
+    }
+  });
+
+  it('refuses a bent stuck pipe', () => {
+    const kind = JSON.parse(fixture('v16.json'));
+    kind.tour.stuck.pipe.kind = 'glued';
+    expect(() => migrate(kind)).toThrow(SaveFormatError);
+    const cost = JSON.parse(fixture('v16.json'));
+    delete cost.tour.stuck.dollars;
+    expect(() => migrate(cost)).toThrow(SaveFormatError);
+    const stream = JSON.parse(fixture('v16.json'));
+    delete stream.tour.rng.stuck;
     expect(() => migrate(stream)).toThrow(SaveFormatError);
   });
 

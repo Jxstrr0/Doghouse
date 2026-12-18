@@ -128,6 +128,7 @@ const SCENES = [
   },
   { name: 'end of well', query: '?scene=done', root: '.overlay:not(.overlay--cover)', open: async () => {} },
   { name: 'incident card', query: '?scene=incident', root: '[role="alertdialog"]', open: async () => {} },
+  { name: 'stuck pipe', query: '?scene=stuck', open: async () => {} },
   {
     // The career screen with a fresh career's job board, from the pause card.
     name: 'career screen',

@@ -1,6 +1,5 @@
 // The Sound group on the pause card: one volume slider each for alarms, the
-// radio and the machinery (plan v2: separate sliders; music joins them when
-// there is music). Letting go of a slider plays a short sample at its new
+// radio, the machinery and the region music (plan v2: separate sliders). Letting go of a slider plays a short sample at its new
 // level. Kept apart from screen.ts so the pause card can grow without clashes.
 
 import { t, type StringKey } from '../data/strings';
@@ -18,6 +17,7 @@ const SLIDERS: { bus: Bus; label: StringKey }[] = [
   { bus: 'alarms', label: 'sound.alarms' },
   { bus: 'radio', label: 'sound.radio' },
   { bus: 'machinery', label: 'sound.machinery' },
+  { bus: 'music', label: 'sound.music' },
 ];
 
 /** What a slider's level reads as: "Off" or a percentage. */

@@ -2,7 +2,7 @@
 // rule that it never plays during well control or a stop-work.
 
 import { describe, expect, it } from 'vitest';
-import { calmAfter, dbToGain, fadeStep, mayStart, musicGain, musicUrl, stingerFor, trackFor, wellIsQuiet, type MusicWatch } from '../../src/audio/music';
+import { calmAfter, dbToGain, directMusic, fadeStep, mayStart, musicGain, musicUrl, newDirector, stingerFor, trackFor, wellIsQuiet, type MusicFrame, type MusicWatch } from '../../src/audio/music';
 
 const calm: MusicWatch = { lamps: { KICK: 'off', PUMP: 'on' }, mode: 'drilling', stopWork: false, lost: false, killing: false };
 
@@ -73,5 +73,59 @@ describe('modest: mostly silence (Kelbo, 18 Dec 2026)', () => {
     expect(mayStart('cab', Infinity, 500, false)).toBe(false);
     expect(mayStart('cab', 600, 500, true)).toBe(false);
     expect(mayStart('cab', 900, 500, true)).toBe(true);
+  });
+});
+
+describe('the director, frame by frame', () => {
+  const frame = (f: Partial<MusicFrame>): MusicFrame => ({ scene: 'menu', regionId: null, quiet: true, dt: 1, ended: false, stinger: null, ...f });
+
+  it('starts the menu piece on arrival, fades it in, then waits five minutes after it ends', () => {
+    const d = newDirector();
+    expect(directMusic(d, frame({})).start).toBe('menu');
+    expect(directMusic(d, frame({ dt: 4 })).gain).toBeCloseTo(0.5);
+    expect(directMusic(d, frame({ ended: true })).start).toBeNull();
+    for (let s = 0; s < 298; s++) expect(directMusic(d, frame({})).start).toBeNull();
+    expect(directMusic(d, frame({})).start).toBe('menu');
+  });
+
+  it('fades a menu piece out for good at spud, and the cab waits for the calm and the gap', () => {
+    const d = newDirector();
+    for (let s = 0; s < 10; s++) directMusic(d, frame({ scene: 'region', regionId: 'greyBanks' }));
+    expect(d.playing).toBe('greybanks');
+    expect(d.gain).toBe(1);
+    // Into the cab: the piece is over and fades out over two seconds.
+    expect(directMusic(d, frame({ scene: 'cab', regionId: 'greyBanks' })).stop).toBe(false);
+    expect(directMusic(d, frame({ scene: 'cab', regionId: 'greyBanks' })).stop).toBe(true);
+    expect(d.playing).toBeNull();
+    // Fifteen quiet minutes (the gap) also cover the three calm ones.
+    let started: string | null = null;
+    for (let s = 0; s < 900 && !started; s++) started = directMusic(d, frame({ scene: 'cab', regionId: 'greyBanks' })).start;
+    expect(started).toBe('greybanks');
+  });
+
+  it('drops a cab piece the moment a lamp lights, and it doesn\'t come back when the lamp goes out', () => {
+    const d = newDirector();
+    d.sinceEnd = 1e6;
+    d.calm = 200;
+    const cab = (quiet: boolean): ReturnType<typeof directMusic> => directMusic(d, frame({ scene: 'cab', regionId: 'frostbank', quiet }));
+    expect(cab(true).start).toBe('frostbank');
+    for (let s = 0; s < 10; s++) cab(true);
+    expect(d.gain).toBeCloseTo(dbToGain(-18));
+    // A lamp: the piece fades out (two seconds from full; it was 18 dB under, so it's gone at once).
+    expect(cab(false).stop).toBe(true);
+    expect(d.playing).toBeNull();
+    // Quiet again, but nothing new for the fifteen-minute gap.
+    for (let s = 0; s < 600; s++) expect(cab(true).start).toBeNull();
+  });
+
+  it('plays a stinger at once over whatever is on, then the silence counts from its end', () => {
+    const d = newDirector();
+    directMusic(d, frame({}));
+    const o = directMusic(d, frame({ stinger: 'handedOver' }));
+    expect(o.start).toBe('sting-td');
+    expect(o.gain).toBe(1);
+    directMusic(d, frame({ ended: true }));
+    expect(d.playing).toBeNull();
+    expect(d.sinceEnd).toBeLessThanOrEqual(1);
   });
 });

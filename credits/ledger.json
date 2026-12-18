@@ -3,25 +3,14 @@
   "rows": [
     {
       "id": "font-001",
-      "file": "npm:@fontsource-variable/sofia-sans-condensed",
-      "title": "Sofia Sans Condensed (variable)",
-      "author": "The Sofia Sans Project Authors (Lettersoup)",
-      "source_url": "https://github.com/lettersoup/Sofia-Sans",
+      "file": "npm:@fontsource/ibm-plex-sans-condensed",
+      "title": "IBM Plex Sans Condensed",
+      "author": "IBM Corp. (Mike Abbink, Bold Monday)",
+      "source_url": "https://github.com/IBM/plex",
       "licence": "OFL-1.1",
-      "changes": "none; bundled from the Fontsource package",
-      "fetched": "2026-12-17",
+      "changes": "none; weights 400 to 700 bundled from the Fontsource package",
+      "fetched": "2026-12-18",
       "used_in": "all text"
-    },
-    {
-      "id": "font-002",
-      "file": "npm:dseg",
-      "title": "DSEG7 Classic Bold",
-      "author": "keshikan",
-      "source_url": "https://github.com/keshikan/DSEG",
-      "licence": "OFL-1.1",
-      "changes": "none; only the DSEG7 Classic Bold woff2 is used",
-      "fetched": "2026-12-17",
-      "used_in": "gauge digits"
     },
     {
       "id": "tex-001",

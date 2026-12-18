@@ -6,8 +6,7 @@ Flare Stack is made by Kelbo / Longlight Interactive.
 
 | What | By | Licence | Source | Changes |
 | --- | --- | --- | --- | --- |
-| Sofia Sans Condensed (variable) | The Sofia Sans Project Authors (Lettersoup) | OFL-1.1 | [link](https://github.com/lettersoup/Sofia-Sans) | none; bundled from the Fontsource package |
-| DSEG7 Classic Bold | keshikan | OFL-1.1 | [link](https://github.com/keshikan/DSEG) | none; only the DSEG7 Classic Bold woff2 is used |
+| IBM Plex Sans Condensed | IBM Corp. (Mike Abbink, Bold Monday) | OFL-1.1 | [link](https://github.com/IBM/plex) | none; weights 400 to 700 bundled from the Fontsource package |
 | three.js | three.js authors | MIT | [link](https://github.com/mrdoob/three.js) | none; bundled from the npm package (the 3D window and its glTF loader) |
 | Sundog (menu theme), instrumental music | ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack | ElevenLabs | [link](https://elevenlabs.io) | generation 5jZkjqZxkDbmlrOU5lF2; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game) |
 | Esker Plains, instrumental music | ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack | ElevenLabs | [link](https://elevenlabs.io) | generation DnPZIVSDY0c8ISsC7MzV; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game) |

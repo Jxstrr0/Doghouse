@@ -121,3 +121,24 @@ describe('the guided first tour, played by the book', () => {
     expect(g.seen).toContain('gain');
   });
 });
+
+describe('the brake moment (landscape cab, milestone 9)', () => {
+  it('shows once, the first time the brake holds the weight while drilling', () => {
+    const s = createTour('first', 'guide-brake');
+    const g = createGuide(s) as GuideState;
+    expect(dueGuide(s, g)).toBeNull(); // the fader holds the weight: nothing to say
+    expect(dueGuide(s, g, true)).toBe('brake');
+    showGuide(g, 'brake');
+    expect(g.seen).toEqual(['brake']); // it marks no other moment seen
+    g.showing = null;
+    expect(dueGuide(s, g, true)).toBeNull();
+  });
+
+  it('still comes after the other moments, for a player who turns the phone later', () => {
+    const s = createTour('first', 'guide-brake-late');
+    const g = createGuide(s) as GuideState;
+    showGuide(g, 'connection');
+    g.showing = null;
+    expect(dueGuide(s, g, true)).toBe('brake');
+  });
+});

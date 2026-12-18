@@ -170,7 +170,7 @@ Numbers are in `hookload.json`.
 | --- | --- | --- |
 | Buoyancy | `BF = 1 - MW / 65.5` | 0.847 in 10 ppg mud |
 | Tube weight | `3.4 x pi/4 x (OD^2 - ID^2)` lb/ft | drill pipe x 1.08 for tool joints: 4.5 in pipe 16.2 lb/ft, 6.25 in collars 90.8 |
-| String in mud | `(collars + pipe) x BF` | collars at the bottom (780 ft on the single, 930 on the double), sized so the rig's top weight on bit stays inside 85% of their weight in mud |
+| String in mud | `(collars + pipe) x BF` | collars at the bottom (780 ft on the single, 930 on the double, 900 ft of 8 in on the triple), sized so the rig's top weight on bit stays inside 85% of their weight in mud |
 | Hook load | block + string in mud - WOB | picking up adds the drag; sliding down without turning takes off 80% of it; in the slips the hook holds only the block (12 klb single, 35 double) |
 | Stretch | `k = E x A / L` | klb per ft of block travel; 3,000 ft of 4.5 in pipe is 44 klb a foot |
 | Brake feed | `60 ft/min x release^2` | release 0 is the brake set, 1 fully off; a quarter off is 225 ft/hr |

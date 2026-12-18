@@ -9,13 +9,15 @@ import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
-import { NO_MARGIN, budgetLeft, getWell, holePct, shownGasUnits, type TourState } from '../sim/tour';
+import { NO_MARGIN, budgetLeft, getWell, holePct, rigOf, shownGasUnits, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
 import { buildReport } from '../game/report';
 import { settle } from '../game/economy';
 import { reportView, type ReportView } from './report';
+import { feedFtPerSec } from '../sim/hookload';
+import type { WeightView } from './weight';
 
 export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit', 'h2s'] as const;
 
@@ -82,6 +84,10 @@ export interface CabView {
   killSheet: KillSheetView;
   helper: string;
   faders: Record<'wob' | 'rotary' | 'pumps' | 'mud' | 'choke', FaderView>;
+  /** The weight indicator on the landscape cab's console. */
+  weight: WeightView;
+  /** The brake handle's readout: how fast the block is coming down (landscape cab). */
+  brake: FaderView;
   actions: Record<'flowCheck' | 'shutIn' | 'casing' | 'bitTrip', ActionView>;
   /** The end-of-well report: handed over, or lost in a blowout (src/ui/report.ts). */
   done: ReportView | null;
@@ -118,6 +124,8 @@ export interface FaderSettings {
   gpm: number;
   mudTargetPpg: number;
   chokeOpen: number;
+  /** The brake handle, when it drives weight on bit (src/sim/hookload.ts). */
+  brakeRelease?: number;
 }
 
 export function cabView(state: TourState, units: Units, faders: FaderSettings, selected: GaugeId): CabView {
@@ -195,6 +203,8 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     killSheet: killSheetView(state, f),
     helper: helperLine(state, f, gauges, selected, pore, frac),
     faders: faderViews(state, f, faders),
+    weight: weightView(state, f),
+    brake: brakeView(state, f, faders.brakeRelease ?? 0),
     actions: actionViews(state, well.tdFt),
     done: state.mode === 'done' || state.mode === 'lost' ? finishedReport(state, f) : null,
     hole: holeLabels(state, f),
@@ -433,6 +443,35 @@ function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['
     choke: shut
       ? { readout: `${num(s.chokeOpen * 100)}%`, spoken: choke, disabled: false }
       : { readout: t('fader.chokeLocked'), spoken: t('fader.chokeLocked'), disabled: true },
+  };
+}
+
+/** The weight indicator: hook load against the off-bottom weight, and the weight on bit between them. */
+export function weightView(state: TourState, f: Formatter): WeightView {
+  const live = state.live;
+  const rig = rigOf(state);
+  const wob = f.weight.value(live.wobKlb);
+  const hook = f.weight.value(live.hookLoadKlb);
+  return {
+    hookKlb: live.hookLoadKlb,
+    offBottomKlb: live.offBottomKlb,
+    maxKlb: rig.hookLoadKlb,
+    wob,
+    hook: t('weight.hook', { unit: f.weight.unit, hook }),
+    level: live.wobKlb > rig.wobKlb[1] ? 'warn' : 'off',
+    spoken: t('weight.spoken', { wob: f.full(f.weight, live.wobKlb), hook: f.full(f.weight, live.hookLoadKlb) }),
+  };
+}
+
+/** The brake handle's readout: the feed rate, or that the crew has the string. */
+export function brakeView(state: TourState, f: Formatter, release: number): FaderView {
+  if (state.mode !== 'drilling') return { readout: t('brake.crew'), spoken: t('brake.crew'), disabled: true };
+  const ftHr = feedFtPerSec(release) * 3600;
+  if (ftHr <= 0) return { readout: t('brake.held'), spoken: t('brake.held'), disabled: false };
+  return {
+    readout: f.full(f.rate, ftHr),
+    spoken: t('brake.spoken', { pct: num(release * 100), rate: f.full(f.rate, ftHr) }),
+    disabled: false,
   };
 }
 

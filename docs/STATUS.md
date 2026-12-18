@@ -206,12 +206,31 @@ plan asks. The work, in the order it lands:
 - [ ] Balance bot run on Coldspring against the targets
 - [ ] Release 0.8.0.0
 
+## Milestone 9: full 3D cab with the brake (in progress)
+
+How the landscape cab works is in `docs/CAB.md`; the hook-load model in
+`docs/SIM.md`. Kelbo's call (18 Dec 2026): in the landscape cab the brake
+handle drives weight on bit, a setting switches back to the WOB fader, and a
+rig with the autodriller holds the weight for you. Portrait keeps the fader.
+
+- [x] Hook load in the sim: string weight in mud, the block, drag, the brake
+      letting the block down and the string's stretch turning that into
+      weight on bit (save version 10, PR 60)
+- [x] Landscape and desktop layout: the weight indicator and brake handle
+      under the left hand, the window and gauges in front, the lamp panel,
+      faders and buttons under the right hand; the "Weight in the cab"
+      setting; the toolpush teaches the brake on the first tour
+- [ ] The cab in 3D: the chair's view, the brake handle, the joystick, the
+      screens, the annunciator and the radio handset
+- [ ] Keyboard map, gamepad, look around by dragging, tap to zoom
+- [ ] Release
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
 and the newcomer catches a kick by their second tour.
 
-**The wider world**: 9 full 3D cab (in progress), 10 Fireweed
+**The wider world**: 10 Fireweed
 Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
 
 **Release**: 12, version 1.0.

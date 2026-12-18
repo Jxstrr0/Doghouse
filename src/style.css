@@ -2178,3 +2178,349 @@ a.studio__link {
 .studio__thanks {
   color: var(--derrick);
 }
+
+/* --- Landscape cab (milestone 9, src/ui/layout.ts) ---------------------------
+ * A phone on its side or a computer: three columns. On the left, the
+ * driller's left hand: the weight indicator and the brake handle (or the WOB
+ * fader). In front: the readouts, the window, the radio and the gauges. On
+ * the right: the lamp panel, the faders and the buttons. The screen only
+ * gets data-layout="cab" when CAB_QUERY in layout.ts matches (at least 37.5
+ * by 18.75 lines of text), so with big text a phone on its side keeps the
+ * portrait panel, which scrolls and never clips.
+ */
+.screen[data-layout='cab'] {
+  max-width: none;
+  /* The hands' columns grow with the screen but never squeeze the window:
+     the right one keeps 44 px taps for four faders and two buttons a row. */
+  grid-template-columns: minmax(6.5rem, 17%) minmax(0, 1fr) minmax(12rem, 28%);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.cab-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* The kill sheet drops over the front column. */
+.cab-col--centre {
+  position: relative;
+}
+
+.cab-col--centre .cab {
+  flex: 1 1 auto;
+  min-height: 4.5rem;
+}
+
+.cab-col--centre .gauges__page {
+  gap: 4px;
+}
+
+/* The left hand: the dial on top, the handle filling the rest. */
+.weight-box {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-1);
+}
+
+.weight-box__lever {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.weight-box__lever .fader {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.weight-box__lever .fader__track,
+.cab-col--right .fader__track {
+  height: 100%;
+  min-height: 3rem;
+}
+
+/* The weight indicator: a cream dial like the gauges, bigger. */
+.weight {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.weight__face {
+  position: relative;
+  width: min(100%, 34dvh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--face);
+  color: var(--face-ink);
+  display: grid;
+  place-items: center;
+  /* The words on the face grow with the dial (cqi = 1% of its width). */
+  container-type: inline-size;
+}
+
+.weight__dial {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.weight__track {
+  fill: none;
+  stroke: var(--face-track);
+  stroke-width: 3;
+}
+
+.weight__wob {
+  fill: none;
+  stroke: var(--face-band);
+  stroke-width: 7;
+}
+
+.weight[data-level='warn'] .weight__wob {
+  stroke: var(--warn);
+}
+
+.weight__tick {
+  stroke: var(--face-ink);
+  stroke-width: 1.2;
+}
+
+.weight__limit {
+  stroke: var(--danger);
+  stroke-width: 2.5;
+}
+
+.weight__pointer {
+  fill: var(--sodium);
+}
+
+.weight__needle {
+  stroke: var(--face-ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.weight__hub {
+  fill: var(--face-ink);
+}
+
+.weight__caption {
+  position: absolute;
+  top: 27%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.6rem;
+  font-size: max(0.6rem, 7cqi);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* The digits sit in the open bottom of the scale, clear of the needle. */
+.weight__readings {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 7%;
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+}
+
+.weight__hook {
+  font-size: 0.58rem;
+  font-size: max(0.58rem, 6.5cqi);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.weight__value {
+  font-family: var(--font-digits);
+  font-weight: 700;
+  font-size: 1.15rem;
+  font-size: max(1.15rem, 15cqi);
+  font-variant-numeric: tabular-nums;
+}
+
+.weight__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+
+.weight[data-level='warn'] .weight__label {
+  color: var(--warn);
+}
+
+/* The brake handle: a slot with a chunky grip; up lets the block down. */
+.brake {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.brake__readout {
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.brake__slot {
+  position: relative;
+  width: min(100%, 4.5rem);
+  height: 100%;
+  min-height: 3rem;
+  border-radius: 10px;
+  background: var(--cab-0);
+  border: 1px solid var(--cab-line);
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.brake__fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* --brake (0 to 1) is set by brake.ts; the grip travels inside the slot. */
+  height: calc(15px + (100% - 30px) * var(--brake, 0));
+  border-radius: 0 0 9px 9px;
+  background: linear-gradient(to top, rgba(242, 194, 48, 0.12), rgba(242, 194, 48, 0.35));
+}
+
+.brake__grip {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  height: 22px;
+  bottom: calc(4px + (100% - 30px) * var(--brake, 0));
+  border-radius: 7px;
+  background: repeating-linear-gradient(to bottom, var(--derrick) 0 3px, #c99b1c 3px 5px);
+  border: 1px solid var(--warn-ink);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.brake__mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.brake__mark--off {
+  top: 3px;
+}
+
+.brake__mark--set {
+  bottom: 3px;
+}
+
+.brake__set {
+  min-height: var(--tap);
+  width: 100%;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-2);
+  font-weight: 700;
+  font-size: 0.85rem;
+  line-height: 1.1;
+}
+
+.brake[data-disabled='true'] .brake__slot {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.brake[data-disabled='true'] .brake__readout {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.brake[data-disabled='true'] .brake__set {
+  opacity: 0.4;
+}
+
+/* The right hand: the lamp panel, the faders, the buttons two by two. */
+.cab-col--right .lamps {
+  overflow: visible;
+  grid-auto-flow: row;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.cab-col--right .lamps__page {
+  display: contents;
+}
+
+.cab-col--right .lamp--more {
+  display: none;
+}
+
+.cab-col--right .faders {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+}
+
+.cab-col--right .fader {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.cab-col--right .actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A short screen (a phone on its side with its bars showing): the gauge
+   page dots and the helper line give their room to the window. The gauges
+   still swipe. */
+@media (max-height: 25em) {
+  .cab-col--centre .dots,
+  .cab-col--centre .helper {
+    display: none;
+  }
+}
+
+
+/* A short screen without the cab layout (a phone on its side with big text):
+   the portrait panel scrolls down, as it does at big text, so nothing clips. */
+@media (max-height: 25em) {
+  .screen:not([data-layout='cab']) {
+    height: auto;
+    min-height: 100dvh;
+    grid-template-rows: auto auto auto;
+    overflow: visible;
+  }
+
+  .screen:not([data-layout='cab']) .cab {
+    height: max(240px, 11rem);
+  }
+
+  /* As at big text in portrait: the depth readout already says where the
+     bit is, and its label would sit on the pressure label. */
+  .screen:not([data-layout='cab']) .cab__label--bit {
+    display: none;
+  }
+}

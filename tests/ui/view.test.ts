@@ -102,3 +102,44 @@ describe('the cab view', () => {
     expect(cabView(s, 'oilfield', GOOD, 'ecd').helper).toContain('under the pore pressure');
   });
 });
+
+describe('the weight indicator and the brake handle', () => {
+  it('reads the hook load, the off-bottom weight and the weight on bit', () => {
+    const s = createTour('practice', 'weight');
+    step(s, GOOD, 1);
+    const w = cabView(s, 'oilfield', GOOD, 'ecd').weight;
+    expect(w.maxKlb).toBe(150); // the single's hook load rating tops the scale
+    expect(w.offBottomKlb).toBeGreaterThan(w.hookKlb); // weight on the bit comes off the hook
+    // Within a klb or so: the rotating string's drag moves the hook a little too.
+    expect(Math.abs(w.offBottomKlb - w.hookKlb - s.live.wobKlb)).toBeLessThan(1);
+    expect(w.wob).toBe('35');
+    expect(w.hook).toMatch(/^klb · hook \d+$/);
+    expect(cabView(s, 'metric', GOOD, 'ecd').weight.hook).toMatch(/^kdaN · hook [\d,.]+$/);
+  });
+
+  it('warns past the bit\u2019s top weight', () => {
+    const s = createTour('practice', 'weight-warn');
+    step(s, { ...GOOD, wobKlb: 50 }, 1);
+    expect(cabView(s, 'oilfield', GOOD, 'ecd').weight.level).toBe('off');
+    s.live.wobKlb = 55;
+    expect(cabView(s, 'oilfield', GOOD, 'ecd').weight.level).toBe('warn');
+  });
+
+  it('says how fast the block comes down, or that the brake is set', () => {
+    const s = createTour('practice', 'brake');
+    step(s, GOOD, 1);
+    expect(cabView(s, 'oilfield', { ...GOOD, brakeRelease: 0 }, 'ecd').brake).toMatchObject({ readout: 'Set', disabled: false });
+    const half = cabView(s, 'oilfield', { ...GOOD, brakeRelease: 0.5 }, 'ecd').brake;
+    expect(half.readout).toBe('900 ft/hr'); // 60 ft/min x 0.5 squared
+    expect(half.spoken).toContain('50% off');
+  });
+
+  it('hands the string to the crew off the drilling clock', () => {
+    const s = createTour('practice', 'brake-crew');
+    step(s, GOOD, 1);
+    act(s, 'flowCheck');
+    const b = cabView(s, 'oilfield', { ...GOOD, brakeRelease: 0.5 }, 'ecd').brake;
+    expect(b.disabled).toBe(true);
+    expect(b.readout).toBe('Crew\u2019s got it');
+  });
+});

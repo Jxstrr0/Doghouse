@@ -8,6 +8,8 @@
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
 import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
 import { createTour, getWell, kickReport, rigOf, type Inputs, type TourState } from '../sim/tour';
+import { feedFtPerSec, releaseFor } from '../sim/hookload';
+import { hasKit } from '../sim/kit';
 import { buyKit, buyRig, finishWell, newCareer, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
@@ -23,6 +25,12 @@ import { isSlotNo, type SlotNo } from './save/slots';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
 export type View = 'rig' | 'hole' | 'kill';
+/**
+ * What drives weight on bit in the landscape cab (Kelbo, 18 Dec 2026): the
+ * brake handle, or the weight fader as in portrait. A rig with the
+ * autodriller holds the weight for you either way.
+ */
+export type WeightControl = 'brake' | 'fader';
 
 /**
  * The wells a tour can start on, in menu order: the guided first tour (where
@@ -48,6 +56,8 @@ export interface Settings {
   well: WellChoice;
   /** The assists that are on (plan v2.1, Assists): set when a career starts, changeable any time. */
   assists: Assists;
+  /** Weight on bit in the landscape cab: the brake handle (the default) or the fader. */
+  weight: WeightControl;
 }
 
 export interface Session {
@@ -62,6 +72,17 @@ export interface Session {
   tips: TipState | null;
   /** Set for a test scene (src/game/scenes.ts): nothing is saved. */
   scene?: string;
+  /**
+   * True while the landscape cab is on screen (src/ui/layout.ts). Not saved:
+   * it follows the phone's shape.
+   */
+  cab?: boolean;
+  /**
+   * The brake handle, 0 (set) to 1 (fully off). Not saved: a loaded tour, or
+   * a turn into the cab, sets the handle to hold the bit where it is
+   * (handleToMatch).
+   */
+  brake?: number;
   /**
    * True while the plan screen is up, before spud: the clock doesn't run.
    * Not saved; a tour that hasn't started yet opens on the plan screen again.
@@ -85,6 +106,7 @@ const DEFAULT_SETTINGS: Settings = {
   // A new player starts on the guided first tour (plan v2).
   well: 'first',
   assists: { ...NO_ASSISTS },
+  weight: 'brake',
 };
 
 /** Kick's usual drilling settings, as fader positions on the starter rig. */
@@ -102,11 +124,39 @@ function startingFaders(tour: TourState): FaderPositions {
   };
 }
 
+/**
+ * True when the brake handle drives weight on bit: in the landscape cab, with
+ * the brake chosen, on a rig without the autodriller (which holds the weight
+ * at the fader's setting, as the portrait fader does).
+ */
+export function brakeInCharge(session: Session): boolean {
+  return !!session.cab && session.settings.weight === 'brake' && !hasKit(session.tour.kit, 'autodriller');
+}
+
+/**
+ * Puts the brake handle where it holds the bit as it is: feeding at today's
+ * drilling rate while drilling on bottom, set otherwise. Called when the
+ * brake takes over (a turn into the cab, a loaded tour), so the weight
+ * doesn't jump.
+ */
+export function handleToMatch(session: Session): void {
+  const live = session.tour.live;
+  const drilling = session.tour.mode === 'drilling' && live.wobKlb > 0 && live.ropFtHr > 0;
+  session.brake = drilling ? releaseFor(live.ropFtHr / 3600) : 0;
+}
+
+/** The brake handle's feed rate now, ft/hr (0 with the brake set). */
+export function brakeFeedFtHr(session: Session): number {
+  return feedFtPerSec(session.brake ?? 0) * 3600;
+}
+
 /** Fader positions turned into the sim's inputs, in real units. */
 export function inputsFrom(session: Session): Inputs {
   const rig = rigOf(session.tour);
   const p = session.faders;
+  const brake = brakeInCharge(session) ? { brakeRelease: session.brake ?? 0 } : {};
   return {
+    ...brake,
     wobKlb: Math.round(fromPosition(p.wob, rig.wobKlb)),
     rpm: Math.round(fromPosition(p.rotary, rig.rpm) / 5) * 5,
     gpm: Math.round(fromPosition(p.pumps, rig.gpm) / 10) * 10,
@@ -333,7 +383,8 @@ export function loadSettings(): Settings {
   // Assists the same way: an unknown or missing one is off.
   const assists = { ...NO_ASSISTS };
   for (const id of ASSISTS) assists[id] = saved.assists?.[id] === true;
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists };
+  const weight: WeightControl = saved.weight === 'fader' ? 'fader' : 'brake';
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

@@ -188,7 +188,7 @@ How the sound works is in `docs/SOUND.md`; the voices in `docs/VOICES.md`.
 - [x] The saves and account Workers uploaded to Cloudflare with Doghouse in
       them (17 December 2026), and cloud backup switched on
 
-## Milestone 8: Coldspring Foothills (in progress)
+## Milestone 8: Coldspring Foothills (done, 0.8.0.0)
 
 The region's rules are in `docs/rules/COLDSPRING.md`, written first as the
 plan asks. The work, in the order it lands:
@@ -214,7 +214,9 @@ plan asks. The work, in the order it lands:
       (`docs/BALANCE-COLDSPRING.md`): Coldspring pays half the markup
       (`markupScale`); a shut-in with kick fluid but no pressure gets a kill
       sheet
-- [ ] Release 0.8.0.0
+- [x] Release 0.8.0.0 (18 Dec 2026). It also carries the milestone 10 and
+      11 work merged by then (directional and Fireweed wells, pads, region
+      music, the crew card); those milestones keep their own releases.
 
 ## Milestone 9: full 3D cab with the brake (done, 0.7.1.0)
 

@@ -253,8 +253,8 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
       assist
 - [x] Fireweed Basin region and its eight horizontal templates; the plan
       screen, par and the Hole view by true vertical depth
-- [ ] Pads and walking the triple
-- [ ] Toolpush, crew skill and the Crew card (save version 13)
+- [x] Pads and walking the triple (save version 13, with the crew's stars)
+- [ ] Toolpush, crew skill and the Crew card
 - [ ] The heavy desert rig, salt creep and washout, heat and the MWD
 - [ ] Ossara Dunes region
 - [ ] Templates for both regions, the balance bot on them

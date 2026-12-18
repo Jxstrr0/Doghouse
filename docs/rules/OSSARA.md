@@ -196,13 +196,15 @@ desert wind layer in place of the prairie wind (synth, free).
 
 ## 10. Save
 
-The career changes (crew skill and stars, hires on offer, the wells
-toward the next star, a pad in progress from `docs/rules/FIREWEED.md`) are
-one save change, version 13, claimed with the other thread before it is
-written. The tour gains `tour.salt` (`tightPct`, `washoutPct`) and
-`tour.heat` (T_bit, the MWD's state) in the same version. A version 12
-save loads with a 3-star crew, no pad, open salt untouched and the tool
-alive.
+The career changes (the crew's stars and its clean wells toward the next
+star, a pad in progress from `docs/rules/FIREWEED.md`) and the stars the
+tour plays (`tour.crew.stars`) are save version 13,
+written first so the other thread's 14 can follow. A version 12 save loads
+with a 3-star crew and no pad. Hires on offer aren't saved: they are drawn
+from the career's seed and well count, like the job board. The tour's
+changes (`tour.salt` with `tightPct` and `washoutPct`, `tour.heat` with
+T_bit and the MWD's state) take the next free version when they are built;
+an older save loads with open salt untouched and the tool alive.
 
 ## Picks for Kelbo to check
 

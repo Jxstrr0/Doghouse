@@ -267,8 +267,31 @@ lateral length, the true dip), and `tour.path` holds the bit's inclination
 and TVD, the surveys, the toolface, the slide in progress, the in-zone
 footage and the DD's last call. A version 11 save is a vertical well, so
 it loads with no path (TVD = MD) and nothing to steer. The pad (template,
-wells left) lives in the career and comes with the career save change for
-Toolpush (`docs/rules/OSSARA.md`, section 8).
+seed, wells, wells done) lives in the career: save version 13, with the
+crew's stars (`docs/rules/OSSARA.md`, section 10).
+
+## As built (Fireweed region and templates)
+
+- Region `fireweed` in `regions.json` as in section 1; eight templates in
+  `src/data/templates/fireweed/` (table in `docs/WELLS.md`), reputation 45
+  to 70, all on the triple.
+- The plan screen and par read true vertical depth: the casing marker stops
+  above the kickoff, each section's mud, weakest rock and kick tolerance go
+  by its base's TVD, and the depth chart and the Hole view draw by TVD (down
+  to the target's base), with "Bit 7,512 ft TVD" on the bit.
+- The DD gives up on a slide that hangs (the bit getting under 30% of the
+  brake's weight, 10 klb or more set) for 10 minutes: "Forget it, she won't
+  slide", rotate on and make it up further along (`dd.giveUpSeconds`). Long
+  laterals need it; without it a hung slide stopped the well.
+- The balance bot turns on "DD slides for you" on directional wells. Its
+  first probe (2 drivers, 8 templates, one seed each): every well handed
+  over, 90 to 100% in zone, 10 to 47 real minutes, rotating rate with the
+  motor up to about 900 ft/hr in the lateral (a balance item for the run
+  at the end of the milestone).
+- Pads as section 7, save version 13 (`docs/CAREER.md`, "Pads"). Not built
+  yet: the walk's crew task (`walkRig` and its incident roll) and the short
+  scene of the rig sliding sideways; the career screen says "The rig walks
+  to the next well on the pad: 3 hours" instead.
 
 ## As built (Fireweed region and templates)
 

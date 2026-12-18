@@ -52,6 +52,18 @@ screen to show as a goal.
 A well from a single's template drilled on the double uses the double
 (`wellForOffer`).
 
+## Pads (Fireweed Basin)
+
+A job from a region in `career.json` `pads.regions` (Fireweed) is a pad:
+2 to 4 wells (drawn per offer from its own stream, so other boards come out
+as before) from one template, each with its own seed (`<pad seed>-<n>`),
+report and pay. Taking the first well takes the pad (`takePad`): until it
+ends, the board is only the pad's next well. Between pad wells the rig walks
+`walkHours` (3) in place of the rig move day, and every pad well after the
+first pays the operator's `bonusDollars` ($30,000), in the career log's
+profit. A lost well ends the pad. Walking away between wells (`quitPad`,
+two taps on the career screen) costs `quitReputation` (5).
+
 ## The shop
 
 - Upgrades (`buyKit`) cost the plan's prices, or 60% second-hand. Money on

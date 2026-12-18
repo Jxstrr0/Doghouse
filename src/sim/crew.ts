@@ -43,6 +43,8 @@ export interface CrewState {
   work: CrewWork | null;
   /** A weight-up is under way at the hopper (it rolled when it started). */
   mixing: boolean;
+  /** The crew's skill, 1 to 5 stars (docs/rules/OSSARA.md, section 7); 3 changes nothing. Save version 13. */
+  stars: number;
 }
 
 export interface FreezeState {
@@ -60,8 +62,8 @@ export interface WeatherState {
   offsetF: number;
 }
 
-export function newCrew(): CrewState {
-  return { incidents: [], fast: false, downUntil: null, stopUntil: null, work: null, mixing: false };
+export function newCrew(stars = 3): CrewState {
+  return { incidents: [], fast: false, downUntil: null, stopUntil: null, work: null, mixing: false, stars };
 }
 
 export function newFreeze(): FreezeState {

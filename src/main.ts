@@ -41,6 +41,7 @@ import {
   activeSlot,
   buyKitFor,
   buyRigFor,
+  quitPadFor,
   holdSaves,
   inputsFrom,
   loadSettings,
@@ -371,6 +372,12 @@ async function boot(): Promise<void> {
         screen.showCareer(careerOpen, careerChange);
       }
       return refusal;
+    },
+    onQuitPad(): void {
+      quitPadFor(session);
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
     },
     onSpud(choices: PlanChoices): void {
       spud(session, choices);

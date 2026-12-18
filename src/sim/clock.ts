@@ -16,6 +16,7 @@ import time from '../data/tuning/time.json';
 import { lamps, slowsClock } from './alarms';
 import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
+import { REGIONS } from './data';
 import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
 
 export type Speed = 'normal' | 'fast';
@@ -80,10 +81,18 @@ export function timeScale(state: TourState, speed: Speed): number {
       return time.played;
     case 'leakOff':
       return warningSign(state) ? time.played : time.crew.leakOff;
-    default:
-      if (speed === 'fast' && !warningSign(state) && !recentCrewCall(state)) return time.fast;
+    default: {
+      const quiet = !warningSign(state) && !recentCrewCall(state);
+      if (speed === 'fast' && quiet) return time.fast;
+      if (state.mode === 'drilling' && quiet) return time.played * quietDrillingScale(state);
       return time.played;
+    }
   }
+}
+
+/** The region's quiet drilling clock, a multiple of the played clock (regions.json quietDrillingScale; 1 if not set). */
+export function quietDrillingScale(state: TourState): number {
+  return REGIONS[getWell(state.wellId).region]?.quietDrillingScale ?? 1;
 }
 
 /**
@@ -96,7 +105,8 @@ export function killCirculationScale(state: TourState): number {
   const sheet = state.killSheet;
   if (!sheet) return time.killCirculation;
   const circulationSeconds = ((sheet.strokesToBit + sheet.strokesBitToSurface) / sheet.scrSpm) * 60;
-  return Math.max(time.killCirculation, circulationSeconds / (time.killCirculationMaxRealMinutes * 60));
+  const maxMinutes = REGIONS[getWell(state.wellId).region]?.killCirculationMaxRealMinutes ?? time.killCirculationMaxRealMinutes;
+  return Math.max(time.killCirculation, circulationSeconds / (maxMinutes * 60));
 }
 
 /** True while the crew is running the clock fast (for the screen to say so). */

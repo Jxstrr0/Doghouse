@@ -105,6 +105,20 @@ export interface RegionSpec {
    * docs/rules/COLDSPRING.md section 8: a well pays two to four Esker wells).
    */
   markupScale?: number;
+  /**
+   * Quiet drilling runs this many times the played clock (time.json played)
+   * while no warning sign shows and the crew has made no call; left out, 1.
+   * A deep well's long hard-rock stretches would otherwise take most of an
+   * hour to play (balance bot, docs/rules/COLDSPRING.md section 8). Any sign
+   * drops the clock straight back to played time, like the fast button.
+   */
+  quietDrillingScale?: number;
+  /**
+   * One full kill circulation never takes more real minutes than this
+   * (time.json killCirculationMaxRealMinutes when left out). Coldspring's
+   * deep kills run a little quicker so a kick doesn't double the well.
+   */
+  killCirculationMaxRealMinutes?: number;
   /** Hold every casing section to the worst-seed check in src/sim/wellcheck.ts (Coldspring). */
   sectionCheck?: boolean;
   /** Chance that a well flagged with a possible transition zone really has one. */

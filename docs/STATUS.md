@@ -281,7 +281,9 @@ lands after those.
       and call-outs (save version 14 with the two regions)
 - [ ] Grey Banks and Frostbank regions and templates, the balance bot on them
 - [ ] The 3D window offshore and in the Arctic
-- [ ] Region music (quote for Kelbo first) and the Music slider
+- [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
+      about 6,900 credits), on the assets host, played once then quiet and
+      rarely in the cab (docs/MUSIC.md)
 - [ ] Release 0.10.0.0
 
 ## Next milestones (plan v2)
@@ -294,8 +296,8 @@ and the newcomer catches a kick by their second tour.
 ## Decided since the plan
 
 - Big files may go on assets.longlight.games, in `flarestack/` (Kelbo,
-  18 Dec 2026). The page policy allows that folder; the Esker packs still
-  ship inside the game, so nothing loads from it yet.
+  18 Dec 2026). The page policy allows that folder; the voice packs still
+  ship inside the game, and the region music streams from it (milestone 11).
 
 ## Open questions (Kelbo's calls)
 

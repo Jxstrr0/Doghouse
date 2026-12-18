@@ -1,7 +1,9 @@
-// A round gauge: a cream face with a 270° arc, a seven-segment value and a
-// label. The arc fills with the reading; its colour follows the meaning
-// (white normal, amber warning, red danger). Tap it to put its helper line
-// under the gauges.
+// A gauge as a bar indicator, the way rig control screens draw one: the label
+// and reading on top, and under them a bar with the safe range shaded grey and
+// a pointer at the reading. A light fill runs from the gauge's origin to the
+// pointer, so a pit gain grows out of the middle. The pointer and the reading
+// follow the meaning (white normal, amber warning, red danger). Tap it to put
+// its helper line under the gauges.
 
 import { el, setAttr, setData, setText, svg } from './dom';
 
@@ -10,44 +12,43 @@ export type Level = 'off' | 'warn' | 'danger';
 export interface GaugeOptions {
   id: string;
   label: string;
-  /** Reading range shown by the arc. */
+  /** Reading range shown by the bar. */
   min: number;
   max: number;
-  /** Where the arc starts filling from (0 for most, the middle for pit gain). */
+  /** Where the bar starts filling from (0 for most, the middle for pit gain). */
   origin?: number;
   onSelect: (id: string) => void;
 }
 
 export interface Gauge {
   root: HTMLButtonElement;
-  /** value: number for the arc; text: what the face shows; unit: under it. */
+  /** value: where the pointer sits; text: the reading; unit: after it. */
   show(value: number, text: string, unit: string, level: Level, spoken: string): void;
-  /** Marks a band on the arc (the ECD gauge's safe window). */
+  /** Shades the safe range on the bar (the ECD gauge's mud window). */
   band(from: number | null, to: number | null): void;
   setSelected(selected: boolean): void;
 }
 
-// Arc geometry: a circle of radius 40 in a 100 x 100 box, 270° open at the bottom.
-const R = 40;
-const CIRC = 2 * Math.PI * R;
-const ARC = CIRC * 0.75;
+/** The bar's drawing box: 100 wide, so positions are percentages. */
+const W = 100;
+const H = 12;
 
 export function createGauge(o: GaugeOptions): Gauge {
-  const track = svg('circle', { class: 'gauge__track', cx: 50, cy: 50, r: R });
-  const bandArc = svg('circle', { class: 'gauge__band', cx: 50, cy: 50, r: R });
-  const fill = svg('circle', { class: 'gauge__fill', cx: 50, cy: 50, r: R });
-  for (const c of [track, bandArc, fill]) c.setAttribute('transform', 'rotate(135 50 50)');
-  track.setAttribute('stroke-dasharray', `${ARC} ${CIRC}`);
-  const dial = svg('svg', { class: 'gauge__dial', viewBox: '0 0 100 100', 'aria-hidden': 'true' }, [
-    track,
-    bandArc,
-    fill,
-  ]);
+  const track = svg('rect', { class: 'gauge__track', x: 0, y: 4, width: W, height: 4 });
+  const bandRect = svg('rect', { class: 'gauge__band', x: 0, y: 1, width: 0, height: 10 });
+  const fill = svg('rect', { class: 'gauge__fill', x: 0, y: 4, width: 0, height: 4 });
+  const pointer = svg('rect', { class: 'gauge__pointer', x: 0, y: 0, width: 2.4, height: H });
+  const bar = svg(
+    'svg',
+    { class: 'gauge__bar', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    [track, bandRect, fill, pointer],
+  );
   const value = el('span', { class: 'gauge__value' });
   const unit = el('span', { class: 'gauge__unit' });
-  const face = el('span', { class: 'gauge__face' }, [dial, value, unit]);
+  const reading = el('span', { class: 'gauge__reading' }, [value, unit]);
   const label = el('span', { class: 'gauge__label' }, [o.label]);
-  const root = el('button', { class: 'gauge', type: 'button', 'data-gauge': o.id }, [face, label]);
+  const head = el('span', { class: 'gauge__head' }, [label, reading]);
+  const root = el('button', { class: 'gauge', type: 'button', 'data-gauge': o.id }, [head, bar]);
   root.addEventListener('click', () => o.onSelect(o.id));
 
   const span = o.max - o.min;
@@ -61,20 +62,23 @@ export function createGauge(o: GaugeOptions): Gauge {
       setText(unit, u);
       setData(root, 'level', level);
       setAttr(root, 'aria-label', spoken);
-      // Fill from the origin to the value, whichever side it's on.
+      // Fill from the origin to the value, whichever side it's on; the
+      // pointer sits on the value (kept inside the bar at either end).
       const f = toFrac(v);
       const start = Math.min(f, originFrac);
-      const length = Math.abs(f - originFrac) * ARC;
-      setAttr(fill, 'stroke-dasharray', `0 ${(start * ARC).toFixed(2)} ${length.toFixed(2)} ${CIRC}`);
+      setAttr(fill, 'x', (start * W).toFixed(2));
+      setAttr(fill, 'width', (Math.abs(f - originFrac) * W).toFixed(2));
+      setAttr(pointer, 'x', Math.min(W - 2.4, Math.max(0, f * W - 1.2)).toFixed(2));
     },
     band(from, to) {
       if (from === null || to === null || to <= from) {
-        setAttr(bandArc, 'stroke-dasharray', `0 ${CIRC}`);
+        setAttr(bandRect, 'width', '0');
         return;
       }
-      const a = toFrac(from);
-      const b = toFrac(to);
-      setAttr(bandArc, 'stroke-dasharray', `0 ${(a * ARC).toFixed(2)} ${((b - a) * ARC).toFixed(2)} ${CIRC}`);
+      const lo = toFrac(from);
+      const hi = toFrac(to);
+      setAttr(bandRect, 'x', (lo * W).toFixed(2));
+      setAttr(bandRect, 'width', ((hi - lo) * W).toFixed(2));
     },
     setSelected(selected) {
       setAttr(root, 'aria-pressed', selected ? 'true' : 'false');

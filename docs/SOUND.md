@@ -7,7 +7,7 @@ How the game's sound is put together. The crew's voices have their own page,
   what should be heard (a lamp going red, a new radio call, a connection
   starting, the hum's pitch and level). `src/audio/synth.ts` makes the noise
   with Web Audio. Every number is in `src/data/tuning/audio.json`.
-- **Three sliders** on the pause card: Alarms, Radio, Machinery.
+- **Four sliders** on the pause card: Alarms, Radio, Machinery and Music (milestone 11; music starts at 35%, docs/MUSIC.md).
 
 ## Recorded machinery (milestone 7)
 

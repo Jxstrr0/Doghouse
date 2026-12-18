@@ -53,6 +53,8 @@ export interface DdCall {
   atSeconds: number;
   /** The DD makes his next call once the bit is past this MD (the next stand in the curve). */
   untilMd: number;
+  /** Game second the called slide was last taking weight (one that hangs up too long gets called off). */
+  progressAt?: number;
 }
 
 /** The path the bit has drilled, saved with the tour (save version 12). */

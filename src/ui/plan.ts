@@ -17,7 +17,7 @@
 // tour. The words and numbers come from planview.ts.
 
 import { t } from '../data/strings';
-import { REGIONS, type WellSpec } from '../sim/data';
+import { REGIONS, chartDepthFt, tvdOfMd, type WellSpec } from '../sim/data';
 import { defaultChoices, sectionsOf, type ContractType, type PlanChoices } from '../sim/plan';
 import { getWell } from '../sim/tour';
 import type { Session } from '../game/session';
@@ -100,7 +100,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const box = plot.getBoundingClientRect();
     if (box.height <= 0) return null;
     const { minFt, maxFt, stepFt } = lastView.marker;
-    const ft = ((clientY - box.top) / box.height) * well.tdFt;
+    const ft = ((clientY - box.top) / box.height) * chartDepthFt(well);
     return Math.min(maxFt, Math.max(minFt, Math.round(ft / stepFt) * stepFt));
   }
   function moveMarker(ft: number | null): void {
@@ -203,16 +203,19 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
 
   /** The parts of the chart that only change with the well. */
   function buildChart(w: WellSpec): void {
-    chart.setAttribute('viewBox', `0 0 ${W} ${w.tdFt}`);
+    // The chart's depth is true vertical depth: on a horizontal well the
+    // lateral runs along the target layer, so the chart ends just under it.
+    const bottom = chartDepthFt(w);
+    chart.setAttribute('viewBox', `0 0 ${W} ${bottom}`);
     const offset = w.truthIsForecast ? 0 : (REGIONS[w.region]?.offsetPpg ?? 0);
-    const layers = w.layers.filter((l) => l.topFt < w.tdFt);
+    const layers = w.layers.filter((l) => l.topFt < bottom);
     const lo = Math.floor(Math.min(...layers.map((l) => l.porePpg)) - offset - 0.5);
     const hi = Math.ceil(Math.max(...layers.map((l) => l.fracPpg)) + offset + 0.5);
     xOf = (ppg) => COLUMN + ((Math.min(hi, Math.max(lo, ppg)) - lo) / (hi - lo)) * (W - COLUMN);
     layersGroup.replaceChildren();
     for (const layer of layers) {
       const y = layer.topFt;
-      const height = Math.min(layer.baseFt, w.tdFt) - y;
+      const height = Math.min(layer.baseFt, bottom) - y;
       const pore = xOf(layer.porePpg);
       const frac = xOf(layer.fracPpg);
       layersGroup.append(
@@ -235,12 +238,12 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       layersGroup.append(
         svg('rect', { class: 'plan__zone', x: COLUMN, y: zone.topFt, width: W - COLUMN, height: zone.baseFt - zone.topFt }),
       );
-      placeAt(transitionLabel, zone.topFt, w.tdFt);
+      placeAt(transitionLabel, zone.topFt, bottom);
     }
     transitionLabel.hidden = !zone;
     setAttr(shoeLine, 'y1', String(w.shoeFt));
     setAttr(shoeLine, 'y2', String(w.shoeFt));
-    placeAt(shoeLabel, w.shoeFt, w.tdFt);
+    placeAt(shoeLabel, w.shoeFt, bottom);
   }
   let xOf = (ppg: number): number => ppg;
 
@@ -269,7 +272,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const points: string[] = [];
     for (const s of sectionsOf(w, c.casingPoints)) {
       const x = xOf(s.mudPpg).toFixed(2);
-      points.push(`${x},${s.shoeFt}`, `${x},${s.baseFt}`);
+      points.push(`${x},${s.shoeFt}`, `${x},${tvdOfMd(w, s.baseFt)}`);
     }
     setAttr(mudLine, 'points', points.join(' '));
 
@@ -279,7 +282,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     setAttr(markerLine, 'y1', String(at));
     setAttr(markerLine, 'y2', String(at));
     // The handle sits beside the plot, which has 24 px of room above and below.
-    handle.style.top = `calc(24px + (100% - 48px) * ${(at / w.tdFt).toFixed(4)})`;
+    handle.style.top = `calc(24px + (100% - 48px) * ${(at / chartDepthFt(w)).toFixed(4)})`;
     setData(handle, 'state', m.ft === null ? 'none' : 'set');
     setText(handle, m.short);
     setAttr(handle, 'aria-valuemin', String(m.minFt));

@@ -10,7 +10,7 @@ import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
 import { createTour, getWell, kickReport, rigOf, type Inputs, type TourState } from '../sim/tour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
-import { buyKit, buyRig, finishWell, newCareer, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, quitPad, RANKS, takePad, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
@@ -88,6 +88,12 @@ export interface Session {
    * Not saved; a tour that hasn't started yet opens on the plan screen again.
    */
   planning?: boolean;
+  /**
+   * The kill sheet the player filled in that checked out, by the time the
+   * toolpush made it (KillSheet.atSeconds). Not saved: after a reload the
+   * player checks their sheet again, unless the kill has started.
+   */
+  sheetChecked?: number;
 }
 
 /** The tour being played: written on every autosave (localStorage finishes before the page closes). */
@@ -150,16 +156,44 @@ export function brakeFeedFtHr(session: Session): number {
   return feedFtPerSec(session.brake ?? 0) * 3600;
 }
 
+/**
+ * True when the player fills in the kill sheet themselves: a career tour at
+ * Senior driller or above, without the Kill coach assist (plan v2: "filled
+ * in by the player from Senior driller"; the assist fills it in again).
+ */
+export function sheetDuty(session: Session): boolean {
+  const career = session.career;
+  if (!career || session.tour.assists.killCoach) return false;
+  return RANKS.indexOf(career.rank) >= RANKS.indexOf('senior');
+}
+
+/**
+ * The state of the player's own kill sheet now: 'none' when there's nothing
+ * for them to fill in (no duty, no sheet for this shut-in, or the kill has
+ * already started), 'open' while it waits to check out, 'checked' once it has.
+ */
+export function sheetState(session: Session): 'none' | 'open' | 'checked' {
+  const tour = session.tour;
+  const sheet = tour.killSheet;
+  if (!sheetDuty(session) || tour.mode !== 'shutIn' || !sheet || sheet.atSeconds < tour.shutIn.startedAt || tour.kill) return 'none';
+  return session.sheetChecked === sheet.atSeconds ? 'checked' : 'open';
+}
+
 /** Fader positions turned into the sim's inputs, in real units. */
 export function inputsFrom(session: Session): Inputs {
   const rig = rigOf(session.tour);
   const p = session.faders;
   const brake = brakeInCharge(session) ? { brakeRelease: session.brake ?? 0 } : {};
+  const duty = sheetDuty(session);
+  // The pumps stay off until the player's own kill sheet checks out (rules
+  // page COLDSPRING.md, section 6): the kill starts when they come up.
+  const held = duty && sheetState(session) === 'open';
   return {
     ...brake,
+    ...(duty ? { sheetYours: true } : {}),
     wobKlb: Math.round(fromPosition(p.wob, rig.wobKlb)),
     rpm: Math.round(fromPosition(p.rotary, rig.rpm) / 5) * 5,
-    gpm: Math.round(fromPosition(p.pumps, rig.gpm) / 10) * 10,
+    gpm: held ? 0 : Math.round(fromPosition(p.pumps, rig.gpm) / 10) * 10,
     mudTargetPpg: Math.round(fromPosition(p.mud, rig.mudPpg) * 10) / 10,
     // Half-percent steps: near shut, a 1% change swings casing pressure by
     // tens of psi, so the kill needs a finer hand than the other faders.
@@ -230,7 +264,9 @@ export function takeOffer(session: Session, offer: Offer): void {
   forgetSavedWells();
   const well = wellForOffer(career, offer);
   useSavedWell(well);
-  const tour = createTour(well.id, newSeed(), undefined, career.upgrades);
+  // A pad's first well takes the whole pad.
+  session.career = takePad(career, offer);
+  const tour = createTour(well.id, newSeed(), undefined, career.upgrades, crewStarsFor(career));
   setAssists(tour, session.settings.assists);
   session.tour = tour;
   session.guide = null;
@@ -258,6 +294,18 @@ export function payCareerWell(session: Session): CareerChange | null {
   });
   session.career = change.career;
   return change;
+}
+
+/** Walks away from the pad part-way (between wells): its other wells go, with some reputation. */
+export function quitPadFor(session: Session): void {
+  if (session.career) session.career = quitPad(session.career);
+}
+
+/** Hires crew `index` off the Crew card: it works from the next well. */
+export function hireCrewFor(session: Session, index: number): void {
+  const career = session.career;
+  const hire = career ? crewHires(career)[index] : undefined;
+  if (career && hire) session.career = hireCrew(career, hire);
 }
 
 /** Buys an upgrade for the career (it goes on the rig from the next well). */
@@ -292,8 +340,8 @@ function needsPlan(tour: TourState, guide: GuideState | null): boolean {
  * the rock is the same rock the plan screen was showing the forecast for.
  */
 export function spud(session: Session, choices: PlanChoices): void {
-  const { wellId, seed, kit, assists, assistedEver } = session.tour;
-  session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices), kit);
+  const { wellId, seed, kit, assists, assistedEver, crew } = session.tour;
+  session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices), kit, crew.stars);
   session.tour.assistedEver = assistedEver;
   setAssists(session.tour, assists);
   session.faders = startingFaders(session.tour);

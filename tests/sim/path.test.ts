@@ -380,6 +380,23 @@ describe('the directional driller', () => {
     }
   });
 
+  it('calls a slide off once it has hung up for ten minutes', () => {
+    useSavedWell({ ...LATERAL, tdFt: 7264 + 1125 + 9000, path: { ...LATERAL.path!, lateralFt: 9000 } });
+    const t = createTour('lateral-test', 'dd-give-up');
+    setAssists(t, { ...NO_ASSISTS, ddSlides: true });
+    while (t.holeDepthFt < 7264 + 1125 + 5000) step(t, ROTATE, 1);
+    setAssists(t, NO_ASSISTS);
+    // Far out the lateral, 30 klb on the brake sliding never reaches the bit.
+    t.path!.call = { kind: 'slide', ft: 30, leftFt: 30, toolface: 'high', atSeconds: t.seconds, untilMd: t.holeDepthFt + 90 };
+    play(t, { ...ROTATE, rpm: 0, toolface: 'high' }, tuning.dd.giveUpSeconds - 60);
+    expect(t.live.bitWobKlb).toBeLessThan(tuning.dd.wontSlideShare * 30);
+    expect(ddKeys(t)).toContain('radio.ddWontSlide');
+    expect(t.path!.call!.leftFt).toBe(30);
+    play(t, { ...ROTATE, rpm: 0, toolface: 'high' }, 120);
+    expect(t.path!.call!.leftFt).toBe(0);
+    expect(ddKeys(t)).toContain('radio.ddGiveUp');
+  });
+
   it('says so when a slide runs with none called, or on the wrong toolface, and when it is done', () => {
     useSavedWell({ ...LATERAL, path: { ...LATERAL.path!, kopFt: 7400 } });
     const t = createTour('lateral-test', 'dd-wrong');

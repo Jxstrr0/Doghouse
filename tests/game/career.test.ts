@@ -57,6 +57,11 @@ import {
   tradeIn,
   wellForOffer,
   type Career,
+  contractsFor,
+  crewHires,
+  hireCrew,
+  quitPad,
+  takePad,
   type WellResult,
 } from '../../src/game/career';
 import type { Settlement } from '../../src/game/economy';
@@ -143,10 +148,19 @@ describe('a finished well', () => {
     expect(finishWell({ ...c, reputation: 30 }, result()).promotedTo).toBeNull();
   });
 
-  it('stops at Senior driller in this build: Toolpush comes with milestone 10', () => {
-    const c: Career = { ...newCareer(), rank: 'senior', reputation: 90, wellsTowardPromotion: 20, kicksKilledCleanly: 5 };
-    expect(promotionProgress(c)).toBeNull();
-    expect(finishWell(c, result()).promotedTo).toBeNull();
+  it('promotes a Senior driller to Toolpush on 7 wells, reputation 70 and a clean kill, and stops there in this build', () => {
+    const c: Career = { ...newCareer(), rank: 'senior', reputation: 70, wellsTowardPromotion: 6, kicksKilledCleanly: 1 };
+    expect(finishWell({ ...c, reputation: 60 }, result()).promotedTo).toBeNull();
+    expect(finishWell({ ...c, kicksKilledCleanly: 0 }, result()).promotedTo).toBeNull();
+    expect(finishWell(c, result()).promotedTo).toBe('toolpush');
+    // Rig manager comes with milestone 11.
+    const top: Career = { ...c, rank: 'toolpush', reputation: 95, wellsTowardPromotion: 20 };
+    expect(promotionProgress(top)).toBeNull();
+    expect(finishWell(top, result()).promotedTo).toBeNull();
+  });
+
+  it('keeps a Toolpush on daywork and footage: turnkey waits for Rig manager', () => {
+    expect(contractsFor('toolpush')).toEqual(['daywork', 'footage']);
   });
 
   it('charges bank line interest on what Sundog owed going in', () => {
@@ -194,6 +208,61 @@ describe('the job board', () => {
         expect(checkWell(well)).toEqual([]);
       }
     }
+  });
+});
+
+describe('pads', () => {
+  const senior = (): Career => ({ ...newCareer('pad'), rank: 'senior', reputation: 60, rig: 'triple', rigSpent: RIGS.triple.price, money: 500000 });
+
+  it('offers Fireweed wells as pads of 2 to 4, and the pad is the whole board until it is done', () => {
+    const c = senior();
+    const pads = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => jobBoard({ ...c, log: Array(n).fill(c.log[0]) }, 'fireweed'));
+    expect(pads.length).toBeGreaterThan(0);
+    for (const o of pads) {
+      expect(o.pad?.well).toBe(1);
+      expect(o.pad!.wells).toBeGreaterThanOrEqual(2);
+      expect(o.pad!.wells).toBeLessThanOrEqual(4);
+      expect(o.wellSeed).toBe(`${o.pad!.seed}-1`);
+    }
+    // Esker and Coldspring wells stay single wells.
+    for (const o of jobBoard(c, 'coldspring')) expect(o.pad).toBeUndefined();
+    const offer = pads[0]!;
+    const onPad = takePad(c, offer);
+    expect(onPad.pad).toEqual({ templateId: offer.templateId, seed: offer.pad!.seed, wells: offer.pad!.wells, done: 0 });
+    expect(jobBoard(onPad)).toEqual([{ ...offer }]);
+    // Taking it again changes nothing; a single well never starts a pad.
+    expect(takePad(onPad, offer)).toBe(onPad);
+    expect(takePad(c, { templateId: 'esker-01', wellSeed: 'x', contracts: ['daywork'] }).pad).toBeNull();
+  });
+
+  it('walks between pad wells, pays the bonus from the second well, and ends with the last', () => {
+    const start = takePad(senior(), { templateId: 'fireweed-01', wellSeed: 'p-1', contracts: ['daywork'], pad: { seed: 'p', wells: 2, well: 1 } });
+    const first = finishWell(start, result({ wellId: 'fireweed-01~p-1' }));
+    expect(first.walking).toBe(true);
+    expect(first.padBonus).toBe(0);
+    expect(first.career.pad?.done).toBe(1);
+    expect(first.career.day - start.day).toBeCloseTo(12 / 24 + 3 / 24);
+    expect(first.career.log.at(-1)?.pad).toEqual({ well: 1, wells: 2 });
+    const next = jobBoard(first.career);
+    expect(next).toHaveLength(1);
+    expect(next[0]).toMatchObject({ templateId: 'fireweed-01', wellSeed: 'p-2', pad: { seed: 'p', wells: 2, well: 2 } });
+    const second = finishWell(first.career, result({ wellId: 'fireweed-01~p-2' }));
+    expect(second.walking).toBe(false);
+    expect(second.padBonus).toBe(30000);
+    expect(second.career.money).toBe(first.career.money + 21000 + 30000);
+    expect(second.career.pad).toBeNull();
+    expect(second.career.day - first.career.day).toBeCloseTo(12 / 24 + 1);
+  });
+
+  it('ends the pad on a lost well, and walking away costs reputation', () => {
+    const start = takePad(senior(), { templateId: 'fireweed-01', wellSeed: 'p-1', contracts: ['daywork'], pad: { seed: 'p', wells: 3, well: 1 } });
+    const lost = finishWell(start, result({}, { outcome: 'lost' }));
+    expect(lost.career.pad).toBeNull();
+    expect(lost.walking).toBe(false);
+    const quit = quitPad(start);
+    expect(quit.pad).toBeNull();
+    expect(quit.reputation).toBe(start.reputation - 5);
+    expect(quitPad(quit)).toBe(quit);
   });
 });
 
@@ -270,5 +339,63 @@ describe('what kit changes', () => {
     expect(mudDriftPpgPer1000Ft([{ id: 'shakers', secondHand: false }], 0.08)).toBe(0.03);
     expect(bounceFactor([{ id: 'autodriller', secondHand: false }])).toBe(0.5);
     expect(freezeFactor([{ id: 'heatedFloor', secondHand: false }])).toBe(0.5);
+  });
+});
+
+describe("the crew's stars", () => {
+  it('play as 3 until Toolpush, who picks the crew', async () => {
+    const { crewStarsFor } = await import('../../src/game/career');
+    const c: Career = { ...newCareer('stars'), crew: { stars: 5, cleanWells: 0 } };
+    expect(crewStarsFor({ ...c, rank: 'senior' })).toBe(3);
+    expect(crewStarsFor({ ...c, rank: 'toolpush' })).toBe(5);
+  });
+});
+
+describe('a Toolpush\'s crew', () => {
+  const toolpush = (stars = 3, cleanWells = 0): Career => ({ ...newCareer('tp'), rank: 'toolpush', reputation: 75, crew: { stars, cleanWells } });
+
+  it('gains a star after 5 clean wells together, up to 5', () => {
+    let c = toolpush(3, 0);
+    for (let i = 0; i < 4; i++) {
+      const ch = finishWell(c, result());
+      expect(ch.crewStar).toBe(0);
+      c = ch.career;
+    }
+    expect(c.crew).toEqual({ stars: 3, cleanWells: 4 });
+    const up = finishWell(c, result());
+    expect(up.crewStar).toBe(1);
+    expect(up.career.crew).toEqual({ stars: 4, cleanWells: 0 });
+    expect(finishWell(toolpush(5, 4), result()).career.crew).toEqual({ stars: 5, cleanWells: 5 });
+  });
+
+  it('starts the count again on a recordable or a lost well, and loses a star at a lost-time incident', () => {
+    expect(finishWell(toolpush(3, 4), result({ recordables: 1 })).career.crew).toEqual({ stars: 3, cleanWells: 0 });
+    expect(finishWell(toolpush(3, 4), result({}, { outcome: 'lost' })).career.crew).toEqual({ stars: 3, cleanWells: 0 });
+    const down = finishWell(toolpush(4, 2), result({ lostTime: 1 }));
+    expect(down.crewStar).toBe(-1);
+    expect(down.career.crew).toEqual({ stars: 3, cleanWells: 0 });
+    expect(finishWell(toolpush(1, 2), result({ lostTime: 1 })).career.crew.stars).toBe(1);
+  });
+
+  it("doesn't learn before Toolpush: Sundog's crew stays as it is", () => {
+    const senior: Career = { ...toolpush(3, 4), rank: 'senior' };
+    const ch = finishWell(senior, result());
+    expect(ch.crewStar).toBe(0);
+    expect(ch.career.crew).toEqual({ stars: 3, cleanWells: 4 });
+  });
+
+  it('offers 3 crews for hire from Toolpush, the same after a reload, new after a well; hiring takes the move day', () => {
+    expect(crewHires({ ...toolpush(), rank: 'senior' })).toEqual([]);
+    const hires = crewHires(toolpush());
+    expect(hires).toHaveLength(3);
+    for (const h of hires) {
+      expect(h.stars).toBeGreaterThanOrEqual(1);
+      expect(h.stars).toBeLessThanOrEqual(5);
+      expect(h.wageDollarsPerDay).toBe(h.stars >= 3 ? (h.stars - 3) * 1500 : (h.stars - 3) * 1000);
+    }
+    expect(crewHires(toolpush())).toEqual(hires);
+    const hired = hireCrew(toolpush(3, 4), { stars: 5, wageDollarsPerDay: 3000 });
+    expect(hired.crew).toEqual({ stars: 5, cleanWells: 0 });
+    expect(hired.day).toBe(1);
   });
 });

@@ -12,6 +12,7 @@ import { useSavedWell, forgetSavedWells } from '../../src/sim/data';
 
 const esker = TEMPLATES.esker ?? [];
 const coldspring = TEMPLATES.coldspring ?? [];
+const fireweed = TEMPLATES.fireweed ?? [];
 
 describe('the well checker', () => {
   it('passes every hand-made well', () => {
@@ -26,6 +27,20 @@ describe('the well checker', () => {
   it('passes all eight Coldspring templates over 50 seeds each', () => {
     expect(coldspring).toHaveLength(8);
     for (const t of coldspring) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('passes all eight Fireweed templates over 50 seeds each', () => {
+    expect(fireweed).toHaveLength(8);
+    for (const t of fireweed) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('catches a horizontal well that misses its target, or a target on a vertical well', () => {
+    const w = generateWell(templateById('fireweed-02')!, 'miss');
+    const off = { ...w, path: { ...w.path!, kopFt: w.path!.kopFt - 300 } };
+    expect(checkWell(off).some((p) => p.includes('misses the target'))).toBe(true);
+    const vertical = { ...(WELLS.practice as WellSpec) };
+    vertical.layers = vertical.layers.map((l, i) => (i === 1 ? { ...l, target: true } : l));
+    expect(checkWell(vertical).some((p) => p.includes('needs a well path'))).toBe(true);
   });
 
   it('catches a Coldspring casing shoe too weak for the worst seed below it', () => {
@@ -106,6 +121,21 @@ describe('generated wells', () => {
     expect(seen.size).toBeGreaterThan(1);
   });
 
+  it('land a horizontal well on its target: KOP from the zone centre, TD at the end of the lateral', () => {
+    const t = templateById('fireweed-06')!;
+    for (const seed of ['p', 'q', 'r']) {
+      const w = generateWell(t, seed);
+      const zone = w.layers.find((l) => l.target)!;
+      expect(w.path!.burPer100Ft).toBe(8);
+      expect(w.path!.lateralFt).toBeGreaterThanOrEqual(t.path!.lateralFt[0]);
+      expect(w.path!.lateralFt).toBeLessThanOrEqual(t.path!.lateralFt[1]);
+      // R = 5,729.6 / 8 = 716 ft: the curve lands at KOP + R, the zone's centre.
+      expect(w.path!.kopFt + 716.2).toBeCloseTo((zone.topFt + zone.baseFt) / 2, -1);
+      expect(Math.abs(w.tdFt - (w.path!.kopFt + 1125 + w.path!.lateralFt))).toBeLessThanOrEqual(10);
+      expect(Math.max(...w.casingPoints)).toBeLessThan(w.path!.kopFt);
+    }
+  });
+
   it('keep each casing point just above the layer it guards', () => {
     const t = templateById('esker-07')!;
     for (const seed of ['x', 'y', 'z']) {
@@ -125,7 +155,7 @@ describe('generated wells', () => {
   });
 
   it('name an operator with a line in the string table', () => {
-    for (const t of [...esker, ...coldspring]) expect(hasString(`operator.${t.operator}`), t.operator).toBe(true);
+    for (const t of [...esker, ...coldspring, ...fireweed]) expect(hasString(`operator.${t.operator}`), t.operator).toBe(true);
     expect(hasString('rig.single') && hasString('rig.double') && hasString('rig.triple')).toBe(true);
   });
 });

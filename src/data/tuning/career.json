@@ -1,19 +1,19 @@
 {
   "about": "The career (plan v2.1, Career and Ranks), read by src/game/career.ts. Money and reputation numbers are in economy.json, rig prices in rigs.json, upgrade prices in upgrades.json.",
   "promotion": {
-    "about": "What each rank needs, counted from the last promotion (or the start of the career) and started again by a lost-time incident (plan v2.1). wells counts wells handed over at TD. Plan v2.1 writes the Senior driller line as '8 wells' from the start of the career: that is 3 as a relief driller plus 5 as a driller. playableRanks are the ranks this build plays: Senior driller came with Coldspring Foothills (milestone 8); Toolpush waits for milestone 10.",
+    "about": "What each rank needs, counted from the last promotion (or the start of the career) and started again by a lost-time incident (plan v2.1). wells counts wells handed over at TD. Plan v2.1 writes the Senior driller line as '8 wells' from the start of the career: that is 3 as a relief driller plus 5 as a driller. playableRanks are the ranks this build plays: Senior driller came with Coldspring Foothills (milestone 8), Toolpush with milestone 10 (plan v2.1 also asks reputation 70 for it); Rig manager waits for milestone 11.",
     "driller": { "wells": 3, "reputation": 0, "kicksKilledCleanly": 0 },
     "senior": { "wells": 5, "reputation": 40, "kicksKilledCleanly": 0 },
-    "toolpush": { "wells": 7, "reputation": 0, "kicksKilledCleanly": 1 },
+    "toolpush": { "wells": 7, "reputation": 70, "kicksKilledCleanly": 1 },
     "manager": { "wells": 10, "reputation": 70, "kicksKilledCleanly": 0 }
   },
-  "playableRanks": ["relief", "driller", "senior"],
+  "playableRanks": ["relief", "driller", "senior", "toolpush"],
   "contracts": {
-    "about": "The contracts each rank may take (plan v2.1, Ranks: footage from Driller). Turnkey comes with a later rank.",
+    "about": "The contracts each rank may take (plan v2.1, Ranks: footage from Driller). Turnkey comes with Rig manager (plan v2.1), so Toolpush stays on daywork and footage until that rank is built.",
     "relief": ["daywork"],
     "driller": ["daywork", "footage"],
     "senior": ["daywork", "footage"],
-    "toolpush": ["daywork", "footage", "turnkey"],
+    "toolpush": ["daywork", "footage"],
     "manager": ["daywork", "footage", "turnkey"]
   },
   "rigs": {
@@ -30,5 +30,17 @@
     "offers": 3,
     "cheapTemplates": 3
   },
-  "rigMoveDays": 1
+  "rigMoveDays": 1,
+  "pads": {
+    "about": "Pads (docs/rules/FIREWEED.md, section 7). A job in one of these regions is a pad: wells (2 to 4, drawn per offer) from one template, drilled one after another from one surface spot, each with its own seed, report and pay. Taking a pad takes all its wells; walking away part-way costs quitReputation. Between pad wells the rig walks walkHours in place of the rig move day (rigMoveDays), and the operator pays bonusDollars for every pad well after the first (the move it didn't have to pay for). A lost well ends the pad.",
+    "regions": ["fireweed"],
+    "wells": [2, 4],
+    "quitReputation": 5,
+    "walkHours": 3,
+    "bonusDollars": 30000
+  },
+  "crew": {
+    "about": "Sundog's crew (docs/rules/OSSARA.md, section 7): its skill in stars, 1 to 5. A career starts with startStars; the stars change nothing until Toolpush. What the stars do, experience and hiring: crew.json.",
+    "startStars": 3
+  }
 }

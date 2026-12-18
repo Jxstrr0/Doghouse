@@ -6,6 +6,7 @@
 //   alarms     the danger horn, amber lamp chimes, the all-clear note
 //   radio      the click and static of someone keying the radio, and the crew's voices
 //   machinery  the diesel, the mud pump, the rotary whine, the choke, the slips
+//   music      the region music, streamed (milestone 11, src/audio/musicplayer.ts)
 //
 // Each group has its own volume slider on the pause card. The cues come from
 // src/audio/cues.ts, which reads the sim; this file only makes the noise.
@@ -15,12 +16,14 @@
 // sound is in src/data/tuning/audio.json.
 
 import t from '../data/tuning/audio.json';
+import musicTuning from '../data/tuning/music.json';
 import type { TourState } from '../sim/tour';
 import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, sirenOnly, snapshot, type Cue, type SoundSnapshot } from './cues';
 import { voiceFile, voiceLineForEvent, type VoiceEvent } from './voice';
+import { createMusicPlayer, type MusicInput, type MusicPlayer } from './musicplayer';
 
-export type Bus = 'alarms' | 'radio' | 'machinery';
+export type Bus = 'alarms' | 'radio' | 'machinery' | 'music';
 
 /** Slider positions, 0 (off) to 1 (full). */
 export type Volumes = Record<Bus, number>;
@@ -29,6 +32,8 @@ export const DEFAULT_VOLUMES: Volumes = {
   alarms: t.volumes.alarms,
   radio: t.volumes.radio,
   machinery: t.volumes.machinery,
+  // Music starts low (Kelbo, 18 Dec 2026: recorded audio stays modest).
+  music: musicTuning.defaultVolume,
 };
 
 export interface Sound {
@@ -44,6 +49,8 @@ export interface Sound {
    * `n` picks from the line's pool.
    */
   event(event: VoiceEvent, n?: number): void;
+  /** Call once a frame: the region music's scene and whether the well is calm (src/audio/music.ts). */
+  music(input: MusicInput): void;
 }
 
 /** Sliders feel even when the level goes with the square of their position. */
@@ -55,6 +62,7 @@ interface Engine {
   buses: Record<Bus, GainNode>;
   noise: AudioBuffer;
   hum: Hum;
+  music: MusicPlayer;
 }
 
 /** The machinery layers: long-running sources whose pitch and level follow the rig. */
@@ -96,8 +104,10 @@ export function createSound(): Sound {
   // The first touch or key press lets the browser start sound; later ones
   // wake it up again if the phone put it to sleep.
   const wake = (): void => {
-    if (!engine) engine = start();
-    else if (engine.ctx.state === 'suspended') void engine.ctx.resume().catch(() => undefined);
+    if (!engine) {
+      engine = start();
+      engine?.music.unlock();
+    } else if (engine.ctx.state === 'suspended') void engine.ctx.resume().catch(() => undefined);
   };
   for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
     window.addEventListener(type, wake, { capture: true, passive: true });
@@ -186,6 +196,8 @@ export function createSound(): Sound {
   return {
     update(state, volumes, paused) {
       const snap = snapshot(state);
+      // The music plays on the menus and plan screen too, where the rest is still.
+      if (engine) engine.buses.music.gain.setTargetAtTime(loudness(volumes.music), engine.ctx.currentTime, 0.05);
       if (paused) {
         // Nothing from the rig sounds under the pause cover, and the hum fades
         // out. The snapshot isn't kept, so whatever changed shows up on
@@ -240,6 +252,7 @@ export function createSound(): Sound {
         radioClick(engine, now, 'info', false);
         voices.say(engine, t.voice.previewLine, 'info');
       }
+      else if (bus === 'music') engine.music.preview();
       // The machinery is heard as soon as play resumes.
     },
     event(event, n = 0) {
@@ -247,6 +260,11 @@ export function createSound(): Sound {
       if (!engine || !line) return;
       radioClick(engine, engine.ctx.currentTime, 'info', false);
       voices.say(engine, line, 'info');
+    },
+    music(input) {
+      // Nothing plays before the first tap allows sound, and nothing is missed:
+      // the first piece starts once it does.
+      engine?.music.frame(input);
     },
   };
 }
@@ -270,7 +288,7 @@ function start(): Engine | null {
     g.connect(master);
     return g;
   };
-  const buses: Record<Bus, GainNode> = { alarms: bus(), radio: bus(), machinery: bus() };
+  const buses: Record<Bus, GainNode> = { alarms: bus(), radio: bus(), machinery: bus(), music: bus() };
 
   // Two seconds of white noise, looped wherever static or hiss is needed.
   // (Math.random is fine here: sound is not the sim.)
@@ -278,7 +296,7 @@ function start(): Engine | null {
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
-  const e: Engine = { ctx, buses, noise, hum: startHum(ctx, buses.machinery, noise) };
+  const e: Engine = { ctx, buses, noise, hum: startHum(ctx, buses.machinery, noise), music: createMusicPlayer(ctx, buses.music) };
   loadMachinery(e);
   return e;
 }
@@ -491,7 +509,7 @@ function shot(e: Engine, buffer: AudioBuffer | null | undefined, at: number, lev
 
 function setVolumes(e: Engine, volumes: Volumes): void {
   const now = e.ctx.currentTime;
-  for (const bus of ['alarms', 'radio', 'machinery'] as const) {
+  for (const bus of ['alarms', 'radio', 'machinery', 'music'] as const) {
     e.buses[bus].gain.setTargetAtTime(loudness(volumes[bus]), now, 0.05);
   }
 }

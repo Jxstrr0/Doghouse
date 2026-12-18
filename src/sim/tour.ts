@@ -75,6 +75,7 @@ import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
 import { bounceFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, type KitItem } from './kit';
+import { callFactor, connectionFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
   crewWork,
@@ -94,16 +95,20 @@ import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sStat
 import upgrades from '../data/upgrades.json';
 import {
   advanceKill,
+  checkSheet,
   kickGrade,
   makeKillSheet,
   scheduleTargetPsi,
   slowRateDue,
   startKill,
   takeSlowRate,
+  SHEET_LINES,
   type Kill,
   type KillEvent,
   type KillSheet,
   type KickRecord,
+  type SheetEntries,
+  type SheetMarks,
   type SlowRate,
 } from './kill';
 import { defaultChoices, holeInFor, makePlan, rigHourDollars, type TourPlan } from './plan';
@@ -176,7 +181,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 12; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream)
+export const TOUR_STATE_VERSION = 13; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew
 
 /** What the rig is doing. */
 export type Mode =
@@ -209,6 +214,13 @@ export interface Inputs {
    * straight, as the portrait fader does (src/sim/hookload.ts).
    */
   brakeRelease?: number;
+  /**
+   * The driller fills in the kill sheet (Senior driller and up, without the
+   * Kill coach assist; src/game/session.ts decides). The toolpush hands the
+   * sheet over instead of reading out the kill mud. Left out, the toolpush
+   * fills it in, as at Relief driller and Driller.
+   */
+  sheetYours?: boolean;
   /**
    * The Toolface switch on a directional well: which way a slide steers
    * (high side builds angle, low side drops it). Left out, it stays as it was.
@@ -478,7 +490,11 @@ export const FREE_PLAY_KIT: readonly KitItem[] = Object.freeze([
 
 /** The tour's rig with its kit (connection time, pump range). */
 export function rigOf(state: TourState): RigSpec {
-  return rigWithKit(getWell(state.wellId).rig, state.kit);
+  const rig = rigWithKit(getWell(state.wellId).rig, state.kit);
+  const stars = state.crew.stars;
+  if (stars === 3) return rig;
+  // The crew's skill: quicker (or slower) connections, and its wages on the day rate.
+  return { ...rig, connectionMinutes: rig.connectionMinutes * connectionFactor(stars), dayRate: rig.dayRate + wageDollarsPerDay(stars) };
 }
 
 /**
@@ -486,7 +502,7 @@ export function rigOf(state: TourState): RigSpec {
  * The plan (from the plan screen) sets the bit, the casing points and the
  * contract; without one the tour takes the well file's own plan.
  */
-export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: readonly KitItem[] = FREE_PLAY_KIT): TourState {
+export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: readonly KitItem[] = FREE_PLAY_KIT, crewStars = 3): TourState {
   const well = getWell(wellId);
   const planned = plan ?? makePlan(well, defaultChoices(well));
   const streams = createStreams(`${wellId}:${seed}`);
@@ -514,7 +530,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     kit: kit.map((k) => ({ ...k })),
     assists: { ...NO_ASSISTS },
     assistedEver: false,
-    crew: newCrew(),
+    crew: newCrew(crewStars),
     freeze: newFreeze(),
     h2s: newH2s(),
     weather,
@@ -884,7 +900,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   checkBlowout(state, rig.bopPsi);
 
   // 16. The crew speaks up when something changes.
-  crewCalls(state);
+  crewCalls(state, inputs.sheetYours === true);
 
   // 17. The report's depth log.
   logDepth(state);
@@ -1463,12 +1479,16 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
 }
 
 /** The crew's warnings, each with a cooldown so the radio doesn't nag. */
-function crewCalls(state: TourState): void {
+function crewCalls(state: TourState, sheetYours: boolean): void {
   const t = state.seconds;
   const live = state.live;
   const shown = state.pit.shownBbl;
   const a = drill.calls;
   const at = callThresholds(state.assists);
+  // A better crew calls the warning signs sooner (docs/rules/OSSARA.md, section 7).
+  const sooner = callFactor(state.crew.stars);
+  at.pitGainBbl *= sooner;
+  at.gasUnits *= sooner;
   if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
   const gas = shownGasUnits(state);
@@ -1498,7 +1518,8 @@ function crewCalls(state: TourState): void {
       openedAt: null,
       openedLive: false,
     });
-    say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
+    if (sheetYours) say(state.radio, t, 'toolpush', 'radio.killSheetYours', 'warn', {}, 0);
+    else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
   }
   const dead = drill.shutIn.deadWithinPsi;
   const wellDead = live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < 0.5;
@@ -1616,6 +1637,22 @@ function openLayers(well: WellSpec): Layer[] {
 /** A fresh shut-in record. */
 function newShutIn(atSeconds: number, sizeBbl: number, dpPsi: number): TourState['shutIn'] {
   return { startedAt: atSeconds, sizeBbl, announced: false, settledSeconds: 0, lastDpPsi: dpPsi, stillSeconds: 0 };
+}
+
+/**
+ * The driller hands their kill sheet to the toolpush to check (Senior
+ * driller and up). The toolpush says whether it checks out; the marks say
+ * which lines are off. Null when there's no kill sheet for this shut-in.
+ * Nothing in the tour changes but the radio: the sim always kills on the
+ * toolpush's own working, and a sheet that checks out matches it.
+ */
+export function checkKillSheet(state: TourState, entries: SheetEntries): SheetMarks | null {
+  const sheet = state.killSheet;
+  if (state.mode !== 'shutIn' || !sheet || sheet.atSeconds < state.shutIn.startedAt) return null;
+  const marks = checkSheet(sheet, entries);
+  const right = SHEET_LINES.every((line) => marks[line]);
+  say(state.radio, state.seconds, 'toolpush', right ? 'radio.killSheetRight' : 'radio.killSheetWrong', 'info', {}, 0);
+  return marks;
 }
 
 /** The kick record for the present shut-in, if the shut-in found a kick. */
@@ -1998,8 +2035,16 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
   if (!path || !plan || !zone || state.mode !== 'drilling') return;
   const dd = pathTuning.dd;
   const md = state.holeDepthFt;
-  if (now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb) {
-    say(state.radio, state.seconds, 'directional', 'radio.ddWontSlide', 'info', {}, dd.outQuietSeconds);
+  const hanging = now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb;
+  if (hanging) say(state.radio, state.seconds, 'directional', 'radio.ddWontSlide', 'info', {}, dd.outQuietSeconds);
+  // A called slide that hangs up (the drag holds the weight off the bit) for
+  // giveUpSeconds of sliding: he calls it off.
+  const pending = path.call;
+  if (pending && pending.leftFt > 0 && !hanging) pending.progressAt = state.seconds;
+  if (pending && pending.leftFt > 0 && hanging && state.seconds - (pending.progressAt ?? pending.atSeconds) > dd.giveUpSeconds) {
+    pending.leftFt = 0;
+    pending.untilMd = md + dd.settleFt;
+    say(state.radio, state.seconds, 'directional', 'radio.ddGiveUp', 'warn', {}, 0);
   }
   if (md < plan.kopFt) return;
   const at = state.seconds;

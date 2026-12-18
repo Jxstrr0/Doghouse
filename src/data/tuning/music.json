@@ -1,0 +1,26 @@
+{
+  "about": "Region music (docs/MUSIC.md), read by src/audio/music.ts. Kelbo's rule (18 Dec 2026): keep recorded audio modest and never saturate the game, so music is the quietest layer and mostly silence. The pieces are files on the studio's assets host under baseUrl, named <track>-<version>.mp3; regions maps a region id to its track (a region without one plays the menu track). A piece plays once, never looped. Off the rig floor (menus, plan, report) a piece starts on arriving and then not again until gapMenuSeconds after the last one ended. In the cab a piece starts only once every lamp has been dark (or white) and the well calm for calmSeconds, and not again until gapCabSeconds after the last one ended; it plays cabDuckDb under the slider's level, under the rig sounds. It fades out over fadeOutSeconds the moment a lamp turns amber or red, the well is shut in, a flow check or kill starts, a stop-work or incident is called, or the well is lost (and that piece is over), and in over fadeInSeconds. defaultVolume is the Music slider's starting place.",
+  "baseUrl": "https://assets.longlight.games/flarestack/music/",
+  "version": "v1",
+  "regions": {
+    "esker": "esker",
+    "coldspring": "coldspring",
+    "fireweed": "fireweed",
+    "ossara": "ossara",
+    "greyBanks": "greybanks",
+    "frostbank": "frostbank"
+  },
+  "menuTrack": "menu",
+  "stingers": {
+    "handedOver": "sting-td",
+    "promotion": "sting-promotion",
+    "lost": "sting-lost"
+  },
+  "cabDuckDb": -18,
+  "calmSeconds": 180,
+  "gapMenuSeconds": 300,
+  "gapCabSeconds": 900,
+  "fadeOutSeconds": 2,
+  "fadeInSeconds": 8,
+  "defaultVolume": 0.35
+}

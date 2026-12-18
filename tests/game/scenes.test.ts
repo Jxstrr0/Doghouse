@@ -36,6 +36,16 @@ describe('test scenes', () => {
     expect(s.tour.kicks[0]?.deadAt).not.toBeNull();
   });
 
+  it('lateral: sliding round the curve on the directional driller\'s call', () => {
+    const s = sceneSession('lateral', loadSettings());
+    const path = s.tour.path!;
+    expect(path.incDeg).toBeGreaterThan(5);
+    expect(path.incDeg).toBeLessThan(80);
+    expect(path.call?.kind).toBe('slide');
+    expect(path.call!.leftFt).toBeGreaterThan(5);
+    expect(s.tour.mode).toBe('drilling');
+  });
+
   it('never save', () => {
     const setItem = vi.fn();
     vi.stubGlobal('localStorage', { getItem: () => null, setItem, removeItem: vi.fn() });

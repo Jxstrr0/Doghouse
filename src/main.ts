@@ -44,6 +44,8 @@ import {
   activeSlot,
   buyKitFor,
   buyRigFor,
+  quitPadFor,
+  hireCrewFor,
   holdSaves,
   inputsFrom,
   loadSettings,
@@ -93,6 +95,10 @@ import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createScreen } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
+import { wellIsQuiet, type MusicScene, type Stinger } from './audio/music';
+import type { MusicInput } from './audio/musicplayer';
+import { stoppedWork } from './sim/crew';
+import { wellById } from './sim/data';
 import type { Stage } from './render/stage';
 import { keyCommand, padCommands, type Command, type PadReading } from './ui/controls';
 import controlsTuning from './data/tuning/controls.json';
@@ -367,6 +373,18 @@ async function boot(): Promise<void> {
       }
       return refusal;
     },
+    onHireCrew(index: number): void {
+      hireCrewFor(session, index);
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
+    },
+    onQuitPad(): void {
+      quitPadFor(session);
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
+    },
     onSpud(choices: PlanChoices): void {
       spud(session, choices);
       sound.reset();
@@ -387,6 +405,8 @@ async function boot(): Promise<void> {
   let careerOpen = false;
   /** What the last career well did, for the career screen to say. */
   let careerChange: CareerChange | null = null;
+  /** The well that earned a promotion, for the report's stinger. */
+  let promotedOn: TourState | null = null;
   function careerWell(): boolean {
     return session.career !== null && !session.scene && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
   }
@@ -400,6 +420,7 @@ async function boot(): Promise<void> {
     const change = payCareerWell(session);
     if (!change) return;
     careerChange = change;
+    if (change.promotedTo) promotedOn = session.tour;
     // The company man on how it went, then the office (each waits its turn).
     const verdict = buildReport(session.tour, settle(session.tour)).verdict;
     if (verdict === 'clean') sound.event('underPar');
@@ -523,6 +544,35 @@ async function boot(): Promise<void> {
     padBefore = now;
   }
 
+  // --- Region music (milestone 11, docs/MUSIC.md) -----------------------------
+  // The rules live in src/audio/music.ts; this only says where the player is.
+  /** The well whose report a stinger last looked at, and whether its report was up. */
+  let musicTour: TourState | null = null;
+  let reportWasUp = false;
+  function musicInput(dt: number): MusicInput {
+    const tour = session.tour;
+    const ended = tour.mode === 'done' || tour.mode === 'lost';
+    const reportUp = ended && !(stage?.holdingDone(tour) ?? false);
+    // A stinger plays once as a well's report opens; a save that loads
+    // already finished gets none.
+    if (musicTour !== tour) {
+      musicTour = tour;
+      reportWasUp = reportUp;
+    }
+    let stinger: Stinger | null = null;
+    if (reportUp && !reportWasUp) stinger = tour.mode === 'lost' ? 'lost' : promotedOn === tour ? 'promotion' : 'handedOver';
+    reportWasUp = reportUp;
+    // Off the rig floor: the career screen is the menu; the plan screen and
+    // the report belong to the well's region. The rest is the cab, the
+    // blowout scene included (no music there).
+    const scene: MusicScene = careerOpen ? 'menu' : session.planning || reportUp ? 'region' : 'cab';
+    const inCab = scene === 'cab';
+    // In the cab the calm only counts while the clock runs.
+    const clockStill = paused || !!session.guide?.showing || incidentOpen;
+    const quiet = !inCab || wellIsQuiet({ lamps: lamps(tour), mode: tour.mode, stopWork: stoppedWork(tour), lost: tour.mode === 'lost', killing: tour.kill !== null });
+    return { scene, regionId: wellById(tour.wellId)?.region ?? null, quiet, dt: inCab && clockStill ? 0 : dt, stinger };
+  }
+
   let last = performance.now();
   let sinceSave = 0;
   function frame(now: number): void {
@@ -588,6 +638,7 @@ async function boot(): Promise<void> {
     }
     const still = paused || !!session.planning;
     sound.update(session.tour, session.settings.sound, still);
+    sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
     stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics, cabin: screen.cabin() }, now);
     requestAnimationFrame(frame);

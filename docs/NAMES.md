@@ -16,8 +16,8 @@ and every name lives in the string table, never in code.
 | --- | --- | --- |
 | `gullwing` | Gullwing Petroleum | Esker Plains light oil |
 | `redCoulee` | Red Coulee Resources | Esker Plains oil and gas |
-| `copperline` | Copperline Gas | Esker Plains and Coldspring gas |
-| `skarholt` | Skarholt Offshore | Grey Banks (milestone 11) |
+| `copperline` | Copperline Gas | Esker Plains and Coldspring gas; Frostbank (milestone 11) |
+| `skarholt` | Skarholt Offshore | Grey Banks and Frostbank (milestone 11) |
 | `ossara` | Ossara National Oil | Ossara Dunes (milestone 10) |
 
 ## Places

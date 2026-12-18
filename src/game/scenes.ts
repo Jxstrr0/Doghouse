@@ -3,6 +3,7 @@
 // can see screens that take minutes of play to reach.
 //
 //   ?scene=killSheet   shut in on the kick, the kill sheet up, Kill tab open
+//   ?scene=seniorSheet the same, as a Senior driller who fills the sheet in
 //   ?scene=kill        circulating kill mud, a minute into the kill
 //   ?scene=done        the tour handed over, with the kick on the end card
 //   ?scene=blowout     drilling on through the kick: the well blows out a
@@ -21,9 +22,10 @@ import { slowRateGpm } from '../sim/kill';
 import { sectionsOf } from '../sim/plan';
 import { generateWell, templateById } from '../sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
+import { newCareer } from './career';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'kill', 'done', 'blowout', 'incident', 'lateral'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -103,7 +105,7 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   act(tour, 'shutIn');
   runUntil(tour, () => still, () => tour.killSheet !== null);
   const sheet = tour.killSheet;
-  if (id === 'killSheet' || !sheet) return { tour, inputs: still };
+  if (id === 'killSheet' || id === 'seniorSheet' || !sheet) return { tour, inputs: still };
 
   // Wait and weight: weight up, then pump kill mud, the choke holding the schedule.
   const mix = sheet.mixPpg;
@@ -135,7 +137,8 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
   return {
     tour,
-    career: null,
+    // A Senior driller's career, so the player fills in the kill sheet (src/ui/killform.ts).
+    career: id === 'seniorSheet' ? { ...newCareer('scene'), rank: 'senior' } : null,
     faders: positionsFor(tour, inputs),
     settings: { ...settings, view: id === 'done' || id === 'lateral' ? settings.view : id === 'blowout' ? 'rig' : 'kill' },
     guide: null,

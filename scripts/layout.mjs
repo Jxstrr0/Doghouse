@@ -96,6 +96,24 @@ const SCENES = [
     layer: '.kill-sheet',
     open: async (page) => page.click('.cab__killview'),
   },
+  {
+    name: 'senior kill sheet open',
+    query: '?scene=seniorSheet',
+    layer: '.kill-sheet',
+    open: async (page) => page.click('.cab__killview'),
+  },
+  {
+    // Every line wrong: the longest the player's working gets (each mark carries its formula).
+    name: 'senior kill sheet, marked, metric',
+    query: '?scene=seniorSheet',
+    units: 'metric',
+    layer: '.kill-sheet',
+    open: async (page) => {
+      await page.click('.cab__killview');
+      for (const line of ['kmw', 'icp', 'fcp', 'toBit']) await page.fill(`#kill-form-${line}`, '1');
+      await page.click('.kill-form__check');
+    },
+  },
   { name: 'end of well', query: '?scene=done', root: '.overlay:not(.overlay--cover)', open: async () => {} },
   { name: 'incident card', query: '?scene=incident', root: '[role="alertdialog"]', open: async () => {} },
   {

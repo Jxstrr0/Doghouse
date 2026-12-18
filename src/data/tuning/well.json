@@ -33,7 +33,16 @@
     "coachGraceSeconds": 90,
     "bleedAbovePsi": 100,
     "goodGainBbl": 10,
-    "writeUpGainBbl": 25
+    "writeUpGainBbl": 25,
+    "sheetCheck": {
+      "about": "The driller's own kill sheet, from Senior driller (rules page COLDSPRING.md, section 6). A line passes when it is close to the toolpush's working: kill mud from kmwUnderPpg under the worked-out weight (the player works from rounded numbers on the sheet) to kmwOverPpg over the mixed weight (rounding up is right); ICP and FCP within psiShare of the right answer, or psiMin psi if that is more; strokes to the bit within strokesShare, or strokesMin strokes if that is more.",
+      "kmwUnderPpg": 0.02,
+      "kmwOverPpg": 0.1,
+      "psiShare": 0.02,
+      "psiMin": 15,
+      "strokesShare": 0.02,
+      "strokesMin": 10
+    }
   },
   "influx": {
     "about": "Kick influx rate in bbl/min = cPerm x underbalance psi x open permeable ft / 1000. cPerm runs from tight sand to fractured carbonate.",

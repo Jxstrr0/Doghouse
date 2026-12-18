@@ -1,4 +1,4 @@
-# Deploy: puts the game live on GitHub Pages at https://doghouse.longlight.games/
+# Deploy: puts the game live on GitHub Pages at https://flarestack.longlight.games/
 #
 # Runs on every push to main (so merging a PR is the deploy), or by hand from
 # the Actions tab ("Run workflow"). Each run:
@@ -10,7 +10,7 @@
 #      giving up.
 #
 # For this to work, Settings > Pages > Source must be "GitHub Actions", and the
-# custom domain there is doghouse.longlight.games (no CNAME file is needed for
+# custom domain there is flarestack.longlight.games (no CNAME file is needed for
 # an Actions deploy). The DNS line lives in Jxstrr0/longlight-assets.
 # Free: GitHub Pages and Actions cost nothing on a public repo.
 

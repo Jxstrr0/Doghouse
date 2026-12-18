@@ -15,7 +15,7 @@
 // through numbers, true or false and short plain words only. Never a save, a
 // save code, a name, anything typed, or any id.
 //
-// Off on itch.io, off on any address but doghouse.longlight.games (a local
+// Off on itch.io, off on any address but flarestack.longlight.games (a local
 // copy, a preview), and off when the player switches Play counts off on the
 // pause card. That choice is `doghouse.analytics` on this phone, "off" only
 // while switched off. It is not part of the tour save, so it never goes in a
@@ -31,7 +31,7 @@ export const ANALYTICS = {
   /** Where a batch of notes goes. */
   url: 'https://us.i.posthog.com/i/v0/e/',
   /** Notes are sent only from the live game. */
-  host: 'doghouse.longlight.games',
+  host: 'flarestack.longlight.games',
   /** "off" on this phone once the player switches play counts off. */
   key: 'doghouse.analytics',
   /** Notes go out together this long after the first one is queued, ms. */

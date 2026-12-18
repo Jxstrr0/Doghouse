@@ -95,7 +95,7 @@ export function onSupporter(fn: Listener): () => void {
 }
 
 /** The check only runs on the live game: the account service answers that address alone. */
-const LIVE_HOST = 'doghouse.longlight.games';
+const LIVE_HOST = 'flarestack.longlight.games';
 
 /** Starts the check, and checks again when the player comes back from signing in in another tab. */
 export function startSupporter(): void {

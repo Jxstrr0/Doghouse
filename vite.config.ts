@@ -21,7 +21,7 @@ const CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "media-src 'self' blob:",
-  "connect-src 'self' https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/doghouse/ https://account.longlight.games/api/me",
+  "connect-src 'self' https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/flarestack/ https://account.longlight.games/api/me",
   "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -66,7 +66,7 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  // Relative paths, so the build works at doghouse.longlight.games and on any
+  // Relative paths, so the build works at flarestack.longlight.games and on any
   // GitHub Pages address.
   base: './',
   define: {

@@ -46,7 +46,7 @@ async function open(browser, query = '') {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.addInitScript(() => localStorage.setItem('doghouse.analytics', 'off'));
+  await page.addInitScript(() => localStorage.setItem('flarestack.analytics', 'off'));
   await page.goto(URL + query);
   return { context, page, errors };
 }

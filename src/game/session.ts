@@ -1,7 +1,7 @@
 // The game session: the tour being played, the fader positions, the player's
 // settings, and saving them in this browser.
 //
-// Saves go in localStorage under doghouse.* only (never touch another key).
+// Saves go in localStorage under flarestack.* only (src/game/save/moved.ts also reads the old doghouse.* names once, to bring Doghouse saves over) (never touch another key).
 // A tour resumes where it stopped, with no rewinding (Kelbo, 17 Dec 2026):
 // it autosaves as it runs, so reloading can't undo a bad call.
 
@@ -70,10 +70,10 @@ export interface Session {
 }
 
 /** The tour being played: written on every autosave (localStorage finishes before the page closes). */
-export const TOUR_KEY = 'doghouse.tour.v1';
-const SETTINGS_KEY = 'doghouse.settings.v1';
+export const TOUR_KEY = 'flarestack.tour.v1';
+const SETTINGS_KEY = 'flarestack.settings.v1';
 /** Which save slot (1 to 3) the tour being played belongs to. */
-export const ACTIVE_SLOT_KEY = 'doghouse.slots.v1';
+export const ACTIVE_SLOT_KEY = 'flarestack.slots.v1';
 
 const DEFAULT_SETTINGS: Settings = {
   units: 'oilfield',
@@ -261,7 +261,7 @@ export function loadWorkingSave(): SaveData | null {
     const raw = typeof saved === 'object' && 'version' in saved ? saved : fromLocalRecord(saved);
     return migrate(raw);
   } catch (err) {
-    console.warn('Doghouse: the saved tour could not be read; starting a new one', err);
+    console.warn('Flare Stack: the saved tour could not be read; starting a new one', err);
     return null;
   }
 }

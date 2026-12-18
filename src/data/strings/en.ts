@@ -379,7 +379,7 @@ export const en = {
   'slots.reload': 'Load the newer save',
   'save.error.empty': 'Paste a save code first.',
   'save.error.tooLong': 'That text is far too long to be a Doghouse save code.',
-  'save.error.notCode': 'That doesn\u2019t look like a Doghouse save code. It starts with DOG1:',
+  'save.error.notCode': 'That doesn\u2019t look like a Flare Stack save code. It starts with FLR1: (or DOG1: from before the game was renamed).',
   'save.error.cutOff': 'That save code looks cut off. Copy the whole thing and try again.',
   'save.error.damaged': 'That save code is damaged or incomplete (its check doesn\u2019t match). Copy it again and try once more.',
   'save.error.unpack': 'That save code couldn\u2019t be unpacked. It may be damaged.',

@@ -1,4 +1,4 @@
-// Anonymous play counts (Kelbo, 17 Dec 2026: Doghouse's full studio setup),
+// Anonymous play counts (Kelbo, 17 Dec 2026: the game's full studio setup),
 // the same way Prairie Engine Works and Hull Down do it.
 // Adapted from Hull-Down src/ui/analytics.ts and src/data/analytics.ts (17 Dec 2026).
 //
@@ -17,7 +17,7 @@
 //
 // Off on itch.io, off on any address but flarestack.longlight.games (a local
 // copy, a preview), and off when the player switches Play counts off on the
-// pause card. That choice is `doghouse.analytics` on this phone, "off" only
+// pause card. That choice is `flarestack.analytics` on this phone, "off" only
 // while switched off. It is not part of the tour save, so it never goes in a
 // save code, a backup or a cloud copy.
 //
@@ -33,7 +33,7 @@ export const ANALYTICS = {
   /** Notes are sent only from the live game. */
   host: 'flarestack.longlight.games',
   /** "off" on this phone once the player switches play counts off. */
-  key: 'doghouse.analytics',
+  key: 'flarestack.analytics',
   /** Notes go out together this long after the first one is queued, ms. */
   waitMs: 1500,
   /** At most this many notes a visit, so a loop can never flood the plan. */

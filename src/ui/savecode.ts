@@ -1,7 +1,7 @@
 // The Save code and Backups groups on the pause card.
 //
 // "Copy save code" puts this tour on the clipboard as one line of text
-// (DOG1:..., src/game/save/code.ts); the box below takes a pasted code, and
+// (FLR1:..., src/game/save/code.ts); the box below takes a pasted code, and
 // holding "Load" replaces the tour with it.
 //
 // Backups: "Save a backup file" hands the player a text file of every slot's

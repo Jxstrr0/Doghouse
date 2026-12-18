@@ -125,5 +125,5 @@ export function verdictOf(tour: TourState, grades: Record<KickGrade, number>, vs
 export function shareFileName(wellId: string, today: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0');
   const d = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
-  return `doghouse-${wellId.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${d}.png`;
+  return `flarestack-${wellId.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${d}.png`;
 }

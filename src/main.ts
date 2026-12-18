@@ -1,4 +1,4 @@
-// Doghouse entry point: loads the fonts and the saved tour, builds the cab
+// Flare Stack entry point: loads the fonts and the saved tour, builds the cab
 // screen, and runs the clock.
 //
 // The game pauses whenever the phone hides it (another app, a locked screen,
@@ -60,6 +60,7 @@ import {
   type Session,
 } from './game/session';
 import { openSlotStore, switchSlot, type SlotNo, type SlotRecord, type SlotStore } from './game/save/slots';
+import { moveSavesIn } from './game/save/moved';
 import { encodeSaveCode } from './game/save/code';
 import {
   backupFileName,
@@ -140,6 +141,10 @@ async function boot(): Promise<void> {
   const scene = sceneFromUrl(location.search);
   counting = scene === null;
   if (counting) startCounts();
+  // Saves from when the game was called Doghouse come over first, once
+  // (src/game/save/moved.ts): the first visit may wait a few seconds for the
+  // old address to hand them over.
+  if (!scene) await moveSavesIn();
   // The save slots open in the background; a scene never touches them.
   const storeReady: Promise<SlotStore | null> = scene ? Promise.resolve(null) : openSlotStore();
   let store: SlotStore | null = null;

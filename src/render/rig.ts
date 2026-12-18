@@ -329,7 +329,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     },
     (err: unknown) => {
       if (disposed) return;
-      console.warn('Doghouse: the baked rig did not load; showing the stand-in.', err);
+      console.warn('Flare Stack: the baked rig did not load; showing the stand-in.', err);
       buildStandIn();
       rigKind = 'stand-in';
       ready = true;

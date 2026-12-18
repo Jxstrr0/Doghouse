@@ -231,6 +231,13 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
     if (linePx + labelHeightPx * 2.3 > stripTopPx) label.hidden = true;
   }
 
+  /** True when two labels' boxes cross (only measured while the Hole view shows). */
+  function overlapping(a: HTMLElement, b: HTMLElement): boolean {
+    const ra = a.getBoundingClientRect();
+    const rb = b.getBoundingClientRect();
+    return ra.left < rb.right && rb.left < ra.right && ra.top < rb.bottom && rb.top < ra.bottom;
+  }
+
   function buildHole(state: TourState): void {
     const well = getWell(state.wellId);
     layersGroup.replaceChildren();
@@ -377,6 +384,9 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
       place(poreLabel, topFt, depth, xOf(layer.porePpg));
       place(fracLabel, topFt, depth, xOf(layer.fracPpg));
       for (const label of [poreLabel, fracLabel]) keepClearOfStrip(label);
+      // The bit's label gives way to the pressure label where they meet (big
+      // text in a narrow window): the depth readout already says where the bit is.
+      if (!bitLabel.hidden && !ecdLabel.hidden && overlapping(bitLabel, ecdLabel)) bitLabel.hidden = true;
     },
   };
 }

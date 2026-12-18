@@ -11,7 +11,7 @@ import lossesWell from '../data/wells/losses.json';
 import rockJson from '../data/tuning/rock.json';
 import type { Layer } from './well';
 import type { ContractType } from './plan';
-import type { PathPlan } from './path';
+import { plannedTvdAt, type PathPlan } from './path';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
@@ -84,8 +84,10 @@ export interface RegionSpec {
   sectionCheck?: boolean;
   /** Chance that a well flagged with a possible transition zone really has one. */
   transitionChance: number;
-  /** The range of well depths (TD) the region's templates may reach, ft. */
+  /** The range of well depths (TD) the region's templates may reach, ft TVD. */
   depthFt: [number, number];
+  /** Directional regions (Fireweed): the range of lateral lengths, ft. */
+  lateralFt?: [number, number];
   /** The air the sim feels (docs/rules/ESKER.md, section 1). */
   climate?: { monthMeanF: number[]; daySpreadF: number; swingF: number; warmestHour: number };
   /** How shallow water sands behave (section 3). */
@@ -235,6 +237,31 @@ export function toPressureLayer(layer: WellLayer): Layer {
     cPerm: permeable ? layer.cPerm : 0,
     cLoss: layer.cLoss ?? ROCKS[layer.rock].cLoss,
   };
+}
+
+/**
+ * The planned TVD at a measured depth, ft: the same on a vertical well, the
+ * well path's on a directional one (layers, pressures and the plan screen
+ * go by TVD; hole length, time and strokes by MD).
+ */
+export function tvdOfMd(well: WellSpec, md: number): number {
+  return well.path ? plannedTvdAt(well.path, md) : md;
+}
+
+/** The deepest planned TVD of a well: TD's TVD (TD itself on a vertical well). */
+export function deepestTvd(well: WellSpec): number {
+  return tvdOfMd(well, well.tdFt);
+}
+
+/**
+ * How deep a depth chart of the well draws, ft TVD: TD on a vertical well;
+ * on a directional well the deeper of TD's TVD and the target layer's base,
+ * so the whole target shows under the lateral.
+ */
+export function chartDepthFt(well: WellSpec): number {
+  if (!well.path) return well.tdFt;
+  const target = well.layers.find((l) => l.target);
+  return Math.max(deepestTvd(well), target?.baseFt ?? 0);
 }
 
 /** The layer at a depth (the deepest one if the depth is past the last). */

@@ -262,6 +262,8 @@ from the kickoff point:
 - Slid feet on the called toolface count off the call ("That's the slide");
   10 ft on the wrong toolface, or 15 ft with no slide called, gets a word, and
   so does a slide where under 30% of the set weight reaches the bit.
+- A slide that stays hung up like that for 10 minutes (`giveUpSeconds`) he
+  calls off: rotate ahead and he makes it up further on.
 
 The **Toolface** switch is an action (`act(state, 'toolface')`, the TF gauge
 on the section page, H on a keyboard, the left stick press on a gamepad) or

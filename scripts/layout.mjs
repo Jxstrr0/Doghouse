@@ -9,6 +9,7 @@
 //   LAYOUT_SHOTS=1 npm run layout   also saves a picture of each screen in
 //                                   layout-shots/ (not committed)
 //   LAYOUT_ONLY=computer npm run layout   checks one of the VIEWPORTS only
+//   LAYOUT_SCENE=lateral npm run layout   checks only the scenes whose name holds that word
 //
 // "200% text" is the browser's own text size setting doubled (16 px to 32 px),
 // the same knob as the text size in Chrome's settings. Our CSS sizes text in
@@ -127,6 +128,10 @@ const SCENES = [
   },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
+  // The section page shows only on a directional well (a Fireweed horizontal, mid-slide).
+  { name: 'section gauges, sliding', query: '?scene=lateral', open: async (page) => gaugePage(page, 3) },
+  { name: 'section gauges, metric', query: '?scene=lateral', units: 'metric', open: async (page) => gaugePage(page, 3) },
+  { name: 'lateral, hole view', query: '?scene=lateral', open: async (page) => page.click('.tab >> nth=1') },
   {
     name: 'lamps, page 2',
     open: async (page) => {
@@ -297,6 +302,8 @@ async function main() {
     for (const viewport of VIEWPORTS.filter((v) => !only || v.name === only)) for (const { scale, strict } of TEXT_SIZES) {
       for (const scene of SCENES) {
         if (viewport.skip?.includes(scene.name)) continue;
+        // LAYOUT_SCENE=section checks only the scenes whose name holds that word.
+        if (process.env.LAYOUT_SCENE && !scene.name.includes(process.env.LAYOUT_SCENE)) continue;
         const context = await browser.newContext({
           viewport: { width: viewport.width, height: viewport.height },
           deviceScaleFactor: SHOTS ? 2 : 1,

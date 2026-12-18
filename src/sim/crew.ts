@@ -15,6 +15,7 @@ import h2sTuning from '../data/tuning/h2s.json';
 import type { RegionSpec, WellSpec } from './data';
 import type { Incident, CrewTask, IncidentCause, IncidentKind, IncidentWhat } from './incidents';
 import { hasKit, freezeFactor, secondHandKit, type KitId } from './kit';
+import { incidentFactor } from './crewskill';
 import { say } from './radio';
 import type { Rng } from './rng';
 import type { TourState } from './tour';
@@ -43,6 +44,8 @@ export interface CrewState {
   work: CrewWork | null;
   /** A weight-up is under way at the hopper (it rolled when it started). */
   mixing: boolean;
+  /** The crew's skill, 1 to 5 stars (docs/rules/OSSARA.md, section 7); 3 changes nothing. Save version 13. */
+  stars: number;
 }
 
 export interface FreezeState {
@@ -60,8 +63,8 @@ export interface WeatherState {
   offsetF: number;
 }
 
-export function newCrew(): CrewState {
-  return { incidents: [], fast: false, downUntil: null, stopUntil: null, work: null, mixing: false };
+export function newCrew(stars = 3): CrewState {
+  return { incidents: [], fast: false, downUntil: null, stopUntil: null, work: null, mixing: false, stars };
 }
 
 export function newFreeze(): FreezeState {
@@ -216,7 +219,8 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
     kit *= m.kit;
     if (secondHandKit(state.kit, id)) factors.secondHandKit = m.secondHand;
   }
-  const scale = Object.values(factors).reduce((a, b) => a * b, 1) * kit;
+  // The crew's skill comes after the other multipliers (docs/rules/OSSARA.md, section 7).
+  const scale = Object.values(factors).reduce((a, b) => a * b, 1) * kit * incidentFactor(state.crew.stars);
   const b = safety.base;
   let kind: IncidentKind | null = null;
   if (u < b.lostTime * scale) kind = 'lostTime';

@@ -10,8 +10,10 @@
 // upgrades.json.
 
 import careerTuning from '../data/tuning/career.json';
+import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
 import { RIGS, type RigId, type WellSpec } from '../sim/data';
+import { wageDollarsPerDay } from '../sim/crewskill';
 import { KIT, KIT_DATA, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
 import type { ContractType } from '../sim/plan';
 import { Rng } from '../sim/rng';
@@ -51,6 +53,27 @@ export interface CareerWell {
   assisted: boolean;
   /** Career day the well finished. */
   day: number;
+  /** Which well of a pad it was ("2 of 3"), if it was a pad well. */
+  pad?: { well: number; wells: number };
+}
+
+/** A pad in progress (docs/rules/FIREWEED.md, section 7): wells from one template off one surface spot. */
+export interface Pad {
+  templateId: string;
+  /** Pad well n is drilled from seed `${seed}-${n}`. */
+  seed: string;
+  /** Wells on the pad, 2 to 4. */
+  wells: number;
+  /** Pad wells finished so far. */
+  done: number;
+}
+
+/** Sundog's crew (docs/rules/OSSARA.md, section 7). */
+export interface CrewSkill {
+  /** 1 to 5; 3 changes nothing. */
+  stars: number;
+  /** Wells together since the last star with no recordable or worse. */
+  cleanWells: number;
 }
 
 export interface Career {
@@ -75,6 +98,10 @@ export interface Career {
   upgrades: OwnedUpgrade[];
   safety: SafetyRecord;
   log: CareerWell[];
+  /** The pad being drilled, or null between pads (save version 13). */
+  pad: Pad | null;
+  /** The crew's skill (save version 13). */
+  crew: CrewSkill;
 }
 
 /** A new career: plan v2's starting money, reputation 20, a relief driller on the starter single. */
@@ -93,6 +120,8 @@ export function newCareer(seed = 'career'): Career {
     upgrades: [],
     safety: { nearMisses: 0, recordables: 0, lostTime: 0, lastLostTimeDay: null },
     log: [],
+    pad: null,
+    crew: { stars: careerTuning.crew.startStars, cleanWells: 0 },
   };
 }
 
@@ -142,6 +171,14 @@ export function rigsFor(rank: RankId): RigId[] {
   return careerTuning.rigs[rank] as RigId[];
 }
 
+/**
+ * The crew's stars as the tour plays them: the career's crew from Toolpush,
+ * who picks the crew; before that Sundog's own crew, 3 stars, changing nothing.
+ */
+export function crewStarsFor(career: Career): number {
+  return RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush') ? career.crew.stars : 3;
+}
+
 // ---------------------------------------------------------- a finished well
 
 /** What a finished well brings to the career: the settlement plus what happened on it. */
@@ -164,6 +201,12 @@ export interface CareerChange {
   reputationChange: number;
   /** The rank the player was promoted to, if they were. */
   promotedTo: RankId | null;
+  /** The operator's pad bonus paid for this well (a pad well after the first), dollars. */
+  padBonus: number;
+  /** The pad goes on: the rig walks to its next well. */
+  walking: boolean;
+  /** The crew gained a star (+1), lost one at a lost-time incident (-1), or neither (0). Toolpush and up only. */
+  crewStar: number;
 }
 
 /**
@@ -175,16 +218,25 @@ export interface CareerChange {
 export function finishWell(career: Career, result: WellResult): CareerChange {
   const s = result.settlement;
   const r = economy.reputation;
-  const days = s.hours / 24 + careerTuning.rigMoveDays;
+  const pads = careerTuning.pads;
+  const handedOver = s.outcome === 'handedOver';
+  // While a pad is on, the board offers only its next well, so this is it.
+  // A lost well ends the pad; otherwise the rig walks to the next one.
+  const padWell = career.pad ? career.pad.done + 1 : 0;
+  const padLeft = career.pad && handedOver && padWell < career.pad.wells;
+  const walking = padLeft === true;
+  const nextPad: Pad | null = career.pad && walking ? { ...career.pad, done: padWell } : null;
+  const padBonus = career.pad && handedOver && padWell >= 2 ? pads.bonusDollars : 0;
+  const moveDays = walking ? pads.walkHours / 24 : careerTuning.rigMoveDays;
+  const days = s.hours / 24 + moveDays;
   // Interest on what Sundog owed going into the well.
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
   // The settlement's reputation already counts the incidents (settle()).
   const reputationChange = s.reputation.change;
-  const handedOver = s.outcome === 'handedOver';
   const day = career.day + days;
   const next: Career = {
     ...career,
-    money: Math.round(career.money + s.profit - interest),
+    money: Math.round(career.money + s.profit + padBonus - interest),
     reputation: Math.min(r.max, Math.max(r.min, career.reputation + reputationChange)),
     wellsDrilled: career.wellsDrilled + (handedOver ? 1 : 0),
     // A lost-time incident starts the count again; this well counts only without one.
@@ -203,15 +255,33 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
         wellId: result.wellId,
         contract: s.contract,
         outcome: handedOver ? 'handedOver' : 'lost',
-        profit: Math.round(s.profit),
+        profit: Math.round(s.profit + padBonus),
         reputationChange,
         recordables: result.recordables,
         lostTime: result.lostTime,
         assisted: result.assisted,
         day,
+        ...(career.pad ? { pad: { well: padWell, wells: career.pad.wells } } : {}),
       },
     ],
+    pad: nextPad,
   };
+  // A Toolpush's own crew learns: a star after clean wells together, one lost at a lost-time incident.
+  let crewStar = 0;
+  if (RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush')) {
+    const crew = career.crew;
+    if (result.lostTime > 0) {
+      crewStar = crew.stars > 1 ? -1 : 0;
+      next.crew = { stars: crew.stars + crewStar, cleanWells: 0 };
+    } else if (result.recordables > 0 || !handedOver) {
+      next.crew = { ...crew, cleanWells: 0 };
+    } else if (crew.cleanWells + 1 >= crewTuning.starAfterWells && crew.stars < 5) {
+      crewStar = 1;
+      next.crew = { stars: crew.stars + 1, cleanWells: 0 };
+    } else {
+      next.crew = { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) };
+    }
+  }
   const progress = promotionProgress(next);
   let promotedTo: RankId | null = null;
   if (progress && meets(progress)) {
@@ -219,7 +289,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo };
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar };
 }
 
 /** Whole days since the last lost-time incident, or null if there has never been one. */
@@ -236,6 +306,8 @@ export interface Offer {
   /** Seeds the generated well (generateWell) and then the tour. */
   wellSeed: string;
   contracts: ContractType[];
+  /** A pad job: its seed, how many wells, and which one this offer drills. */
+  pad?: { seed: string; wells: number; well: number };
 }
 
 /** Why a template isn't on the board yet, for the career screen to show as a goal. */
@@ -308,19 +380,60 @@ export function lockedTemplates(career: Career, region?: string): LockedTemplate
  * template's, cut to what the rank may take (daywork only past the bank line).
  */
 export function jobBoard(career: Career, region?: string): Offer[] {
+  const allowed = pastBankLine(career) ? (['daywork'] as ContractType[]) : contractsFor(career.rank);
+  // On a pad, the board is the pad's next well and nothing else.
+  if (career.pad) return [padOffer(career.pad, allowed)];
   const open = openTemplates(career, region);
   const board = career.log.length;
   const rng = Rng.fromSeed(`${career.seed}:${board}:board`);
   const pool = [...open];
   const offers: Offer[] = [];
-  const allowed = pastBankLine(career) ? (['daywork'] as ContractType[]) : contractsFor(career.rank);
+  const pads = careerTuning.pads;
   while (offers.length < careerTuning.board.offers && pool.length > 0) {
     const t = pool.splice(rng.int(0, pool.length - 1), 1)[0] as WellTemplate;
     const contracts = (t.contracts ?? ['daywork']).filter((c) => allowed.includes(c));
     if (contracts.length === 0) continue;
-    offers.push({ templateId: t.id, wellSeed: `${career.seed}-${board}-${offers.length}`, contracts });
+    const seed = `${career.seed}-${board}-${offers.length}`;
+    if (pads.regions.includes(t.region)) {
+      // Drawn from its own stream, so boards without pads come out as they always did.
+      const wells = Rng.fromSeed(`${seed}:pad`).int(pads.wells[0] ?? 2, pads.wells[1] ?? 4);
+      offers.push({ templateId: t.id, wellSeed: `${seed}-1`, contracts, pad: { seed, wells, well: 1 } });
+    } else {
+      offers.push({ templateId: t.id, wellSeed: seed, contracts });
+    }
   }
   return offers;
+}
+
+/** The pad's next well as an offer. */
+function padOffer(pad: Pad, allowed: readonly ContractType[]): Offer {
+  const t = templateById(pad.templateId);
+  const contracts = (t?.contracts ?? ['daywork']).filter((c) => allowed.includes(c));
+  const well = pad.done + 1;
+  return {
+    templateId: pad.templateId,
+    wellSeed: `${pad.seed}-${well}`,
+    // Past the bank line a pad keeps its daywork well even if the template has none.
+    contracts: contracts.length > 0 ? contracts : ['daywork'],
+    pad: { seed: pad.seed, wells: pad.wells, well },
+  };
+}
+
+/** Taking an offer: a pad's first well starts the pad (the career is otherwise unchanged). */
+export function takePad(career: Career, offer: Offer): Career {
+  if (!offer.pad || career.pad) return career;
+  return { ...career, pad: { templateId: offer.templateId, seed: offer.pad.seed, wells: offer.pad.wells, done: 0 } };
+}
+
+/** Walks away from the pad part-way: the rest of its wells go, and so does some reputation. */
+export function quitPad(career: Career): Career {
+  if (!career.pad) return career;
+  const r = economy.reputation;
+  return {
+    ...career,
+    pad: null,
+    reputation: Math.min(r.max, Math.max(r.min, career.reputation - careerTuning.pads.quitReputation)),
+  };
 }
 
 /**
@@ -332,6 +445,38 @@ export function wellForOffer(career: Career, offer: Offer): WellSpec {
   const template = templateById(offer.templateId);
   if (!template) throw new Error(`No well template ${offer.templateId}`);
   return { ...generateWell(template, offer.wellSeed), rig: career.rig, contracts: [...offer.contracts] };
+}
+
+// ------------------------------------------------------------ the crew
+
+/** A crew for hire on the Crew card. */
+export interface Hire {
+  stars: number;
+  /** What it adds to the day rate (negative: it costs less), dollars a day. */
+  wageDollarsPerDay: number;
+}
+
+/**
+ * The crews a Toolpush can hire between wells: `hires` crews of 1 to 5
+ * stars, drawn from the career's seed and well count (the same after a
+ * reload, new after each well). None before Toolpush.
+ */
+export function crewHires(career: Career): Hire[] {
+  if (RANKS.indexOf(career.rank) < RANKS.indexOf('toolpush')) return [];
+  const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:crew`);
+  return Array.from({ length: crewTuning.hires }, () => {
+    const stars = rng.int(1, 5);
+    return { stars, wageDollarsPerDay: wageDollarsPerDay(stars) };
+  });
+}
+
+/** Hires a crew off the card: it starts with no clean wells together, and the change takes the rig move day. */
+export function hireCrew(career: Career, hire: Hire): Career {
+  return {
+    ...career,
+    crew: { stars: hire.stars, cleanWells: 0 },
+    day: career.day + careerTuning.rigMoveDays,
+  };
 }
 
 // ------------------------------------------------------------ the shop

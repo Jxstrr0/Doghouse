@@ -75,6 +75,7 @@ import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
 import { bounceFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, type KitItem } from './kit';
+import { callFactor, connectionFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
   crewWork,
@@ -180,7 +181,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 12; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream)
+export const TOUR_STATE_VERSION = 13; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew
 
 /** What the rig is doing. */
 export type Mode =
@@ -489,7 +490,11 @@ export const FREE_PLAY_KIT: readonly KitItem[] = Object.freeze([
 
 /** The tour's rig with its kit (connection time, pump range). */
 export function rigOf(state: TourState): RigSpec {
-  return rigWithKit(getWell(state.wellId).rig, state.kit);
+  const rig = rigWithKit(getWell(state.wellId).rig, state.kit);
+  const stars = state.crew.stars;
+  if (stars === 3) return rig;
+  // The crew's skill: quicker (or slower) connections, and its wages on the day rate.
+  return { ...rig, connectionMinutes: rig.connectionMinutes * connectionFactor(stars), dayRate: rig.dayRate + wageDollarsPerDay(stars) };
 }
 
 /**
@@ -497,7 +502,7 @@ export function rigOf(state: TourState): RigSpec {
  * The plan (from the plan screen) sets the bit, the casing points and the
  * contract; without one the tour takes the well file's own plan.
  */
-export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: readonly KitItem[] = FREE_PLAY_KIT): TourState {
+export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: readonly KitItem[] = FREE_PLAY_KIT, crewStars = 3): TourState {
   const well = getWell(wellId);
   const planned = plan ?? makePlan(well, defaultChoices(well));
   const streams = createStreams(`${wellId}:${seed}`);
@@ -525,7 +530,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     kit: kit.map((k) => ({ ...k })),
     assists: { ...NO_ASSISTS },
     assistedEver: false,
-    crew: newCrew(),
+    crew: newCrew(crewStars),
     freeze: newFreeze(),
     h2s: newH2s(),
     weather,
@@ -1480,6 +1485,10 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
   const shown = state.pit.shownBbl;
   const a = drill.calls;
   const at = callThresholds(state.assists);
+  // A better crew calls the warning signs sooner (docs/rules/OSSARA.md, section 7).
+  const sooner = callFactor(state.crew.stars);
+  at.pitGainBbl *= sooner;
+  at.gasUnits *= sooner;
   if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
   const gas = shownGasUnits(state);

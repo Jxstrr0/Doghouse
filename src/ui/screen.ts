@@ -116,6 +116,8 @@ export interface ScreenHooks {
   onBuyRig: (rig: RigId) => ShopRefusal | null;
   /** Walk away from the pad, between its wells. */
   onQuitPad: () => void;
+  /** Hire a crew off the Crew card (Toolpush and up), between wells. */
+  onHireCrew: (index: number) => void;
   /** Studio groups for the pause card, after Backups (cloud backup): built with the card's hold button. */
   pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => HTMLElement[];
 }
@@ -598,6 +600,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onBuyKit: (id, secondHand) => hooks.onBuyKit(id, secondHand),
     onBuyRig: (rig) => hooks.onBuyRig(rig),
     onQuitPad: () => hooks.onQuitPad(),
+    onHireCrew: (index) => hooks.onHireCrew(index),
   });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),

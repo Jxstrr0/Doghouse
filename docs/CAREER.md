@@ -25,8 +25,26 @@ single rig (valued at $300k).
   incident starts the count again. Relief driller → Driller after 3 wells.
   Driller → Senior driller needs 5 more and reputation 40 (plan v2.1's "8
   wells" counts from the start). Senior driller came with Coldspring
-  Foothills (milestone 8); this build stops there until Toolpush arrives in
-  milestone 10.
+  Foothills (milestone 8). Senior driller → Toolpush (milestone 10) needs 7
+  more wells, reputation 70 and a kick killed cleanly; this build stops
+  there until Rig manager arrives in milestone 11. A Toolpush takes daywork
+  and footage: turnkey waits for Rig manager (plan v2.1).
+
+## The crew (Toolpush and up)
+
+Sundog's crew has 1 to 5 stars (`career.crew`; numbers in `crew.json`,
+sums in `src/sim/crewskill.ts`). Until Toolpush every tour plays a 3-star
+crew, which changes nothing (`crewStarsFor`). From Toolpush the tour gets
+the career crew's stars (`tour.crew.stars`), and each star over 3 makes
+connections 8% quicker, incidents 15% rarer (after every other multiplier),
+the pit gain and gas calls 15% sooner, and adds $1,500 a day to the rig's
+day rate (each star under 3: the reverse, and $1,000 a day less). The crew
+gains a star after 5 clean wells together (no recordable or worse, handed
+over), up to 5, and loses one at a lost-time incident. The **Crew card**
+on the career screen shows the crew and three crews for hire
+(`crewHires`, drawn from the career's seed and well count); hiring one
+(`hireCrew`, two taps) takes the rig move day and starts its clean-well
+count at 0.
 
 ## The job board (`jobBoard`)
 

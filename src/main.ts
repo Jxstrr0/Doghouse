@@ -42,6 +42,7 @@ import {
   buyKitFor,
   buyRigFor,
   quitPadFor,
+  hireCrewFor,
   holdSaves,
   inputsFrom,
   loadSettings,
@@ -372,6 +373,12 @@ async function boot(): Promise<void> {
         screen.showCareer(careerOpen, careerChange);
       }
       return refusal;
+    },
+    onHireCrew(index: number): void {
+      hireCrewFor(session, index);
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
     },
     onQuitPad(): void {
       quitPadFor(session);

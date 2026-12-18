@@ -184,12 +184,16 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
   // or the text size changes. A label that sits above its line hides when it
   // would run under the chips (the line itself always shows).
   let chipsBottomPx = 0;
+  // And where the tab strip starts: a label under its line hides before it
+  // would run into the strip's buttons (a short window: a phone on its side).
+  let stripTopPx = Infinity;
   let viewHeightPx = 0;
   let labelHeightPx = 0;
   if (typeof ResizeObserver !== 'undefined') {
     const measure = (): void => {
       const box = holeView.getBoundingClientRect();
       chipsBottomPx = top.getBoundingClientRect().bottom - box.top;
+      stripTopPx = bottom.getBoundingClientRect().top - box.top;
       viewHeightPx = box.height;
       // One line of label text: font size times the 1.2 line height in style.css.
       labelHeightPx = parseFloat(getComputedStyle(bitLabel).fontSize) * 1.2;
@@ -197,6 +201,7 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
     const watcher = new ResizeObserver(measure);
     watcher.observe(holeView);
     watcher.observe(top);
+    watcher.observe(bottom);
     // The kill view stops just above the tab strip, which grows to two rows
     // in big text, so its bottom edge follows the strip's real height.
     const fitKillView = (): void => {
@@ -213,6 +218,17 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
     const linePx = (parseFloat(label.style.top) / 100) * viewHeightPx;
     // The label sits 115% of its own height above its line (see .cab__label--bit).
     if (linePx - labelHeightPx * 1.15 < chipsBottomPx) label.hidden = true;
+  }
+
+  /**
+   * Hides a label placed under its line if it would run into the tab strip.
+   * Pore and frac sit up to two label rows under the bit's line (the big-text
+   * layout stacks them), so this allows for two.
+   */
+  function keepClearOfStrip(label: HTMLElement): void {
+    if (label.hidden || viewHeightPx <= 0) return;
+    const linePx = (parseFloat(label.style.top) / 100) * viewHeightPx;
+    if (linePx + labelHeightPx * 2.3 > stripTopPx) label.hidden = true;
   }
 
   function buildHole(state: TourState): void {
@@ -360,6 +376,7 @@ export function createCabWindow(onView: (view: CabWindowView) => void): CabWindo
       for (const label of [bitLabel, shoeLabel, planLabel]) keepClearOfChips(label);
       place(poreLabel, topFt, depth, xOf(layer.porePpg));
       place(fracLabel, topFt, depth, xOf(layer.fracPpg));
+      for (const label of [poreLabel, fracLabel]) keepClearOfStrip(label);
     },
   };
 }

@@ -1,9 +1,14 @@
 // Layout check: opens every screen on a 360 x 560 phone, at normal text and at
 // 200% text, and fails if any label is clipped (plan v2, "Automated checks").
+// The landscape cab (milestone 9) is checked the same way on a phone on its
+// side with the browser's bars showing (740 x 300) and on a computer
+// (1280 x 720). At normal text it must fit both with no scrolling; with big
+// text a phone on its side drops back to the portrait panel, which scrolls.
 //
 //   npm run layout          after `npm run build`; part of `npm run check`
 //   LAYOUT_SHOTS=1 npm run layout   also saves a picture of each screen in
 //                                   layout-shots/ (not committed)
+//   LAYOUT_ONLY=computer npm run layout   checks one of the VIEWPORTS only
 //
 // "200% text" is the browser's own text size setting doubled (16 px to 32 px),
 // the same knob as the text size in Chrome's settings. Our CSS sizes text in
@@ -31,8 +36,18 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-const WIDTH = 360;
-const HEIGHT = 560;
+/**
+ * The screens to check on. `skip` names scenes that don't apply there (the
+ * landscape cab shows every lamp at once, so there is no second lamp page).
+ * `landscape` marks the cab's sizes: there the guided tour opens with the
+ * toolpush's brake moment, which is tapped away before each scene except the
+ * guide card's own (that scene checks the brake moment's card instead).
+ */
+const VIEWPORTS = [
+  { name: 'phone', width: 360, height: 560 },
+  { name: 'phone on its side', width: 740, height: 300, landscape: true, skip: ['lamps, page 2'] },
+  { name: 'computer', width: 1280, height: 720, landscape: true, skip: ['lamps, page 2'] },
+];
 const PORT = 4174;
 const URL = `http://localhost:${PORT}/`;
 const SHOTS = process.env.LAYOUT_SHOTS === '1';
@@ -260,10 +275,12 @@ async function main() {
   let failures = 0;
   let reported = 0;
   try {
-    for (const { scale, strict } of TEXT_SIZES) {
+    const only = process.env.LAYOUT_ONLY;
+    for (const viewport of VIEWPORTS.filter((v) => !only || v.name === only)) for (const { scale, strict } of TEXT_SIZES) {
       for (const scene of SCENES) {
+        if (viewport.skip?.includes(scene.name)) continue;
         const context = await browser.newContext({
-          viewport: { width: WIDTH, height: HEIGHT },
+          viewport: { width: viewport.width, height: viewport.height },
           deviceScaleFactor: SHOTS ? 2 : 1,
           hasTouch: true,
           isMobile: true,
@@ -285,6 +302,10 @@ async function main() {
         await page.waitForSelector('.screen');
         await page.evaluate(() => document.fonts.ready);
         await page.waitForTimeout(400); // a few frames, so every readout has its words
+        if (viewport.landscape && !scene.name.startsWith('guide card')) {
+          const brakeMoment = page.locator('.guide:not([hidden])');
+          if (await brakeMoment.count()) await brakeMoment.click();
+        }
         await scene.open(page);
         await page.waitForTimeout(250);
         const problems = await page.evaluate(findProblems, {
@@ -293,7 +314,7 @@ async function main() {
           mustFit: scale === 1 && !scene.root,
         });
         problems.push(...errors.map((e) => `page error: ${e}`));
-        const label = `${scene.name}, ${scale * 100}% text`;
+        const label = `${viewport.name}: ${scene.name}, ${scale * 100}% text`;
         if (SHOTS) {
           const file = `layout-shots/${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`;
           await page.screenshot({ path: file, fullPage: true });
@@ -321,7 +342,8 @@ async function main() {
     process.exit(1);
   }
   const note = reported ? ` (${reported} report-only problem(s) at sizes not checked strictly yet)` : '';
-  console.log(`\nLayout check passed: nothing clipped at 360 x 560, at 100%, 150% and 200% text${note}.`);
+  const sizes = VIEWPORTS.map((v) => `${v.width} x ${v.height}`).join(', ');
+  console.log(`\nLayout check passed: nothing clipped at ${sizes}, at 100%, 150% and 200% text${note}.`);
 }
 
 main().catch((e) => {

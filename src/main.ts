@@ -58,6 +58,7 @@ import {
   type WellChoice,
   TOUR_KEY,
   type Session,
+  brakeInCharge,
 } from './game/session';
 import { openSlotStore, switchSlot, type SlotNo, type SlotRecord, type SlotStore } from './game/save/slots';
 import { encodeSaveCode } from './game/save/code';
@@ -505,7 +506,7 @@ async function boot(): Promise<void> {
       // Steady fast mode (an assist): a warning sign turns fast mode off,
       // and it stays off until the player turns it on again.
       if (steadyFastDrops(session.tour, session.settings.speed)) session.settings.speed = 'normal';
-      const moment = session.guide && dueGuide(session.tour, session.guide);
+      const moment = session.guide && dueGuide(session.tour, session.guide, brakeInCharge(session));
       if (session.guide && moment) {
         showGuide(session.guide, moment);
         saveSession(session);

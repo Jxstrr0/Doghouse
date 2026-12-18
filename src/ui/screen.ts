@@ -10,6 +10,11 @@
 //   faders     WOB, rotary, pumps, mud, choke
 //   actions    flow check, shut in (hold), casing, bit trip (hold)
 //
+// On a phone on its side (or a computer) the same parts are laid out as the
+// landscape cab (milestone 9, src/ui/layout.ts): the brake handle and the
+// weight indicator under the driller's left hand, the window and the gauges
+// in front, the lamp panel, faders and buttons on the right.
+//
 // The screen reads the session and sends it inputs; it never changes the
 // sim's state itself. All words come from the string table.
 
@@ -19,8 +24,23 @@ import { act, getWell, type Action } from '../sim/tour';
 import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
 import { formatter } from './format';
-import { faderSteps, inputsFrom, WELL_CHOICES, type FaderId, type Session, type WellChoice } from '../game/session';
+import {
+  brakeInCharge,
+  faderSteps,
+  handleToMatch,
+  inputsFrom,
+  positionsFor,
+  WELL_CHOICES,
+  type FaderId,
+  type Session,
+  type WeightControl,
+  type WellChoice,
+} from '../game/session';
+import { createBrake } from './brake';
+import { createWeightIndicator } from './weight';
+import { currentLayout, type Layout } from './layout';
 import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
+import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
 import { tipView } from './tips';
 import { countsWanted, setCountsOn } from '../game/analytics';
@@ -298,6 +318,24 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     FADERS.map((s) => (faders.get(s.id) as Fader).root),
   );
 
+  // --- The driller's left hand (landscape cab) ---------------------------------
+  // The weight indicator, and under it the brake handle, or the WOB fader
+  // when the player picks it (or the rig's autodriller holds the weight).
+  const weightDial = createWeightIndicator(t('weight.label'), t('weight.caption'));
+  const brake = createBrake({
+    label: t('brake.label'),
+    longLabel: t('brake.long'),
+    setLabel: t('brake.set'),
+    offMark: t('brake.offMark'),
+    setMark: t('brake.setMark'),
+    onChange: (v) => {
+      getSession().brake = v;
+      hooks.onGuideDone();
+    },
+  });
+  const leverSlot = el('div', { class: 'weight-box__lever' }, [brake.root]);
+  const weightBox = el('section', { class: 'weight-box', 'aria-label': t('weight.label') }, [weightDial.root, leverSlot]);
+
   // --- Actions -----------------------------------------------------------------
   const actionButton = (id: string, onFire: () => void): HTMLButtonElement => {
     const fill = el('span', { class: 'action__fill', 'aria-hidden': 'true' });
@@ -345,6 +383,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         session.faders[id] = 0;
         faders.get(id)?.set(0);
       }
+      session.brake = 0;
+      brake.set(0);
     }
     hooks.onSettings(); // saves straight away after a button
   };
@@ -372,6 +412,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const countsOffButton = el('button', { class: 'choice', type: 'button' }, [t('pause.countsOff')]);
   countsOnButton.addEventListener('click', () => setCountsOn(true));
   countsOffButton.addEventListener('click', () => setCountsOn(false));
+  // Weight in the landscape cab: the brake handle or the WOB fader (Kelbo, 18 Dec 2026).
+  const weightChoices = (['brake', 'fader'] as const).map((id) => {
+    const button = el('button', { class: 'choice', type: 'button', 'data-weight': id }, [tDynamic(`pause.weight.${id}`)]);
+    button.addEventListener('click', () => {
+      getSession().settings.weight = id;
+      hooks.onSettings();
+    });
+    return button;
+  });
   const sound = createSoundControls(getSession, hooks.onSettings, hooks.onSoundPreview);
   const graphics = createGraphicsControls(getSession, hooks.onSettings);
   const assists = createAssistControls(getSession, hooks.onSettings);
@@ -426,6 +475,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           unitsMetric,
         ]),
         assists.root,
+        el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.weight') }, [
+          el('span', { class: 'choices__label' }, [t('pause.weight')]),
+          ...weightChoices,
+        ]),
+        el('p', { class: 'overlay__fine' }, [t('pause.weightNote')]),
         sound.root,
         graphics.root,
         el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.counts') }, [
@@ -475,6 +529,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     shutIn: actions.shutIn,
     openUp: actions.shutIn,
     killTab: cab.tabs.kill,
+    brake: brake.root,
   };
   const incident = createIncidentCard();
   const career = createCareerScreen({
@@ -495,6 +550,56 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     incident.root,
     career.root,
   ]);
+
+  // --- Portrait panel or landscape cab -------------------------------------------
+  // The same parts, moved into three columns for the cab (CSS lays them out).
+  const cabLeft = el('div', { class: 'cab-col cab-col--left' });
+  const cabCentre = el('div', { class: 'cab-col cab-col--centre' });
+  const cabRight = el('div', { class: 'cab-col cab-col--right' });
+  const wobFader = (faders.get('wob') as Fader).root;
+  let layout: Layout | null = null;
+  let leverIs: 'brake' | 'fader' | null = null;
+  function arrange(next: Layout): void {
+    if (next === layout) return;
+    layout = next;
+    leverIs = null;
+    setData(root, 'layout', next);
+    if (next === 'cab') {
+      cabLeft.replaceChildren(weightBox);
+      cabCentre.replaceChildren(readouts, cab.root, guideBox, radioBox, gaugesBox, cab.sheet);
+      cabRight.replaceChildren(lampRow, faderRow, actionBar);
+      panel.remove();
+      root.insertBefore(cabLeft, plan.root);
+      root.insertBefore(cabCentre, plan.root);
+      root.insertBefore(cabRight, plan.root);
+    } else {
+      faderRow.prepend(wobFader);
+      pointWeightTipAt(wobFader);
+      panel.replaceChildren(cab.sheet, lampRow, guideBox, radioBox, gaugesBox, faderRow, actionBar);
+      cabLeft.remove();
+      cabCentre.remove();
+      cabRight.remove();
+      root.insertBefore(readouts, plan.root);
+      root.insertBefore(cab.root, plan.root);
+      root.insertBefore(panel, plan.root);
+    }
+  }
+  /** Under the left hand: the brake handle, or the WOB fader. */
+  function placeLever(want: 'brake' | 'fader'): void {
+    if (want === leverIs) return;
+    leverIs = want;
+    leverSlot.replaceChildren(want === 'brake' ? brake.root : wobFader);
+    if (want === 'brake') faderRow.querySelector('[data-fader="wob"]')?.remove();
+    pointWeightTipAt(want === 'brake' ? brake.root : wobFader);
+  }
+  /** A weight tip rings whichever control holds the weight; a tip that's up moves with it. */
+  function pointWeightTipAt(target: HTMLElement): void {
+    if (tipTargets.wob === target) return;
+    delete tipTargets.wob.dataset.tip;
+    tipTargets.wob = target;
+    tipShown = null;
+  }
+  arrange(currentLayout());
 
   let lastRadioId = -1;
   let lastLogId = -1;
@@ -522,6 +627,22 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     },
     render(session, paused, holdDone = false) {
       const { tour, settings } = session;
+      // The layout follows the phone's shape; the brake takes over in the cab.
+      arrange(currentLayout());
+      const wasBrake = brakeInCharge(session);
+      session.cab = layout === 'cab';
+      const brakeOn = brakeInCharge(session);
+      if (brakeOn && (!wasBrake || session.brake === undefined)) {
+        // The handle starts where it holds the bit as it is, so nothing jumps.
+        handleToMatch(session);
+        brake.set(session.brake ?? 0);
+      } else if (!brakeOn && wasBrake) {
+        // Back to the fader: it picks up the weight the brake had on.
+        session.faders.wob = positionsFor(tour, { ...inputsFrom(session), wobKlb: tour.live.wobKlb }).wob;
+        (faders.get('wob') as Fader).set(session.faders.wob);
+        delete session.brake;
+      }
+      if (layout === 'cab') placeLever(brakeOn ? 'brake' : 'fader');
       const inputs = inputsFrom(session);
       const view = cabView(tour, settings.units, inputs, settings.gauge);
 
@@ -549,6 +670,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
               joint: f.full(f.depth, RIGS[getWell(tour.wellId).rig].standFt),
               // The kill rate, as the pumps fader shows it (to the nearest 10 gpm).
               rate: f.full(f.flow, Math.round(slowRateGpm() / 10) * 10),
+              wob: f.full(f.weight, guideTuning.brakeWobKlb),
             }),
           );
           const target = GUIDE_TARGET[showing];
@@ -627,6 +749,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         if (!fv.disabled) fader.show(fv.readout, fv.spoken);
       }
 
+      if (layout === 'cab') {
+        weightDial.show(view.weight);
+        brake.setDisabled(view.brake.disabled, view.brake.readout);
+        if (!view.brake.disabled) brake.show(view.brake.readout, view.brake.spoken);
+      }
+
       for (const [id, button] of Object.entries(actions)) {
         const a = view.actions[id as keyof typeof actions];
         setText(button.querySelector('.action__label') as HTMLElement, a.label);
@@ -646,10 +774,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       setData(root, 'paused', paused ? 'true' : 'false');
       const planning = !!session.planning;
       plan.show(session, planning && !paused);
-      setAttr(panel, 'inert', paused || planning ? '' : null);
+      for (const part of [panel, cabLeft, cabCentre, cabRight]) setAttr(part, 'inert', paused || planning ? '' : null);
       if (paused && !wasPaused) resume.focus();
       wasPaused = paused;
       for (const b of wellChoices) setAttr(b, 'aria-pressed', b.dataset.well === settings.well ? 'true' : 'false');
+      for (const b of weightChoices) setAttr(b, 'aria-pressed', (b.dataset.weight as WeightControl) === settings.weight ? 'true' : 'false');
       setAttr(unitsOilfield, 'aria-pressed', settings.units === 'oilfield' ? 'true' : 'false');
       setAttr(unitsMetric, 'aria-pressed', settings.units === 'metric' ? 'true' : 'false');
       if (paused) {

@@ -1,36 +1,43 @@
 /*
- * Flare Stack look: "Night tour". A steel-blue cab at night, safety-yellow derrick,
- * sodium-orange floodlights, cream instrument faces, and annunciator lamps in
- * red, amber and white. Every colour is a variable here; nothing inline.
- * One accent per meaning: white normal, amber warning, red danger.
+ * Flare Stack look: "Driller's chair" (Kelbo, 18 Dec 2026). The touch screens
+ * in a modern driller's chair: calm greys, flat panels, plain numbers. Colour
+ * only ever means something is wrong: white is normal, amber a warning, red
+ * danger (the high-performance HMI idea rig control systems use). Selected and
+ * main buttons are light grey (--accent), never yellow, so nothing that isn't a
+ * warning looks like one. Every colour is a variable here; nothing inline.
+ * The 3D rig keeps its own colours: the derrick stays safety yellow.
  *
  * Portrait first: everything fits a 360 x 560 phone screen with the browser
  * bars showing. The cab window takes whatever height is left.
  */
 :root {
-  --cab-0: #0b121b;      /* deepest steel blue: page background */
-  --cab-1: #131e2b;      /* panels */
-  --cab-2: #1c2a3b;      /* raised panels, fader tracks */
-  --cab-3: #26384d;      /* pressed and hover */
-  --cab-line: #2f4157;   /* hairlines */
-  --text: #e8eef5;       /* normal text */
-  --text-dim: #9aabbe;   /* helper text */
-  --face: #f1e9d2;       /* cream gauge face */
-  --face-ink: #1b1e22;   /* ink on the face */
-  --face-track: #d6ccb1; /* empty arc on the face */
-  --face-band: #a9b89a;  /* the safe window marked on the ECD gauge */
-  --derrick: #f2c230;    /* safety yellow */
-  --sodium: #ff9a3c;     /* floodlight orange */
+  --cab-0: #2d3033;      /* page background */
+  --cab-1: #383c40;      /* panels */
+  --cab-2: #43484d;      /* raised panels, buttons, fader tracks */
+  --cab-3: #4f555b;      /* pressed and hover */
+  --cab-line: #565c62;   /* hairlines and panel edges */
+  --text: #e6e8ea;       /* normal text */
+  --text-dim: #b4bac0;   /* helper text */
+  --accent: #e6e8ea;     /* selected tab, main button: light grey, not a colour */
+  --accent-ink: #202325; /* words on --accent */
+  --lamp-off-ink: #8b9197; /* an unlit lamp's name */
+  --glass: rgba(45, 48, 51, 0.88); /* chips and buttons over the cab window */
+  --face: #383c40;       /* gauge face */
+  --face-ink: #e6e8ea;   /* ink on the face and the reading's arc */
+  --face-track: #25282b; /* empty arc on the face */
+  --face-band: #6a7178;  /* the safe window marked on the ECD gauge */
+  --derrick: #f2c230;    /* safety yellow: the rig drawings, never UI chrome */
+  --sodium: #ff9a3c;     /* floodlight orange: the rig drawings */
   --sky-top: #070b12;
   --sky-low: #1a2433;
   --ground: #10161e;
-  --ok: #e8eef5;         /* normal: white */
+  --ok: #e6e8ea;         /* normal: white */
   --warn: #ffb020;       /* warning: amber */
   --danger: #ff4a3d;     /* danger: red */
   --warn-ink: #241500;
   --danger-ink: #2a0503;
-  --band: rgba(232, 238, 245, 0.16); /* the mud window on the hole view */
-  --focus: #7cc4ff;      /* keyboard focus ring */
+  --band: rgba(230, 232, 234, 0.16); /* the mud window on the hole view */
+  --focus: #7cc4ff;      /* keyboard focus ring: the one blue, so it never hides */
   --ll-purple: #7b3fc4;  /* Longlight purple: the Supporter badge */
   --ll-ivory: #faf9f5;   /* Longlight ivory: words on the badge */
 
@@ -44,16 +51,17 @@
   --rock-coal: #23272c;
 
   /* Radio speakers. */
-  --speaker-toolpush: #f2c230;
-  --speaker-mudLogger: #8fd3ff;
-  --speaker-derrickhand: #c9b6ff;
-  --speaker-floorhand: #ffc7a1;
+  /* Radio speakers: soft tints, never amber or red (those mean trouble). */
+  --speaker-toolpush: #e6e8ea;
+  --speaker-mudLogger: #a9d4f5;
+  --speaker-derrickhand: #cdbff5;
+  --speaker-floorhand: #c9d6c2;
   --speaker-directional: #9fe8dc;
 
-  --font: 'Sofia Sans Condensed Variable', 'Sofia Sans Condensed', system-ui, sans-serif;
-  --font-digits: 'DSEG7', var(--font);
+  --font: 'IBM Plex Sans Condensed', system-ui, sans-serif;
+  --font-digits: var(--font); /* plain figures, all one width (tabular-nums on body) */
   --gap: 6px;
-  --radius: 10px;
+  --radius: 3px;
   --tap: 44px;
   color-scheme: dark;
 }
@@ -72,6 +80,7 @@ body {
   color: var(--text);
   font-family: var(--font);
   font-size: 100%; /* the player's own text size setting, so 200% text works */
+  font-variant-numeric: tabular-nums; /* readouts don't jitter as digits change */
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -115,9 +124,9 @@ button {
 .boot__title {
   margin: 0;
   font-size: 2.5rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--derrick);
+  color: var(--text);
 }
 
 .boot__line {
@@ -156,8 +165,7 @@ button {
 
 .readout__label {
   font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0;
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -166,7 +174,7 @@ button {
 
 .readout__value {
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -358,7 +366,7 @@ button {
 }
 
 .kill__status {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .cab__killview[data-empty='true'] .kill__status {
@@ -541,7 +549,7 @@ button {
   background: var(--cab-0);
   color: var(--text);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 
@@ -555,12 +563,12 @@ button {
   position: absolute;
   transform: translateY(-50%);
   white-space: nowrap;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.65rem; /* Plex is a little wider than the old face */
+  font-weight: 600;
   line-height: 1.2;
   padding: 0 4px;
   border-radius: 4px;
-  background: rgba(11, 18, 27, 0.78);
+  background: var(--glass);
   color: var(--text);
 }
 
@@ -613,9 +621,9 @@ button {
 }
 
 .chip {
-  background: rgba(11, 18, 27, 0.8);
+  background: var(--glass);
   border: 1px solid var(--cab-line);
-  border-radius: 999px;
+  border-radius: var(--radius);
   padding: 2px 10px;
   font-size: 0.8rem;
   font-weight: 600;
@@ -629,9 +637,9 @@ button {
 
 .cab__tabs {
   display: flex;
-  background: rgba(11, 18, 27, 0.8);
+  background: var(--glass);
   border: 1px solid var(--cab-line);
-  border-radius: 999px;
+  border-radius: var(--radius);
   padding: 2px;
 }
 
@@ -640,7 +648,7 @@ button {
   min-width: 56px;
   padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: transparent;
   font-weight: 600;
 }
@@ -653,12 +661,12 @@ button {
 .speed-button {
   min-width: var(--tap);
   min-height: var(--tap);
-  border-radius: 999px;
+  border-radius: var(--radius);
   border: 1px solid var(--cab-line);
-  background: rgba(11, 18, 27, 0.8);
+  background: var(--glass);
   display: grid;
   place-items: center;
-  font-weight: 700;
+  font-weight: 600;
   padding: 0 10px;
 }
 
@@ -706,13 +714,12 @@ button {
   position: relative;
   text-align: center;
   font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
   letter-spacing: 0;
   padding: 5px 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   border: 1px solid var(--cab-line);
-  color: #5d6c7d;
+  color: var(--lamp-off-ink);
   background: var(--cab-1);
   overflow: hidden;
   white-space: nowrap;
@@ -805,9 +812,8 @@ button {
 .radio__speaker {
   flex: none;
   font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 700;
+  letter-spacing: 0;
   color: var(--speaker-toolpush);
 }
 
@@ -855,9 +861,8 @@ button {
 .guide__speaker {
   flex: none;
   font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 700;
+  letter-spacing: 0;
   color: var(--speaker-toolpush);
 }
 
@@ -1012,7 +1017,7 @@ button {
 .gauge__value {
   position: relative;
   font-family: var(--font-digits);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.78rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -1026,9 +1031,8 @@ button {
 
 .gauge__label {
   font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--text-dim);
 }
 
@@ -1092,7 +1096,7 @@ button {
 
 .fader__readout {
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -1105,7 +1109,7 @@ button {
   width: 100%;
   max-width: 64px;
   height: clamp(84px, 16dvh, 140px);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--cab-2);
   border: 1px solid var(--cab-line);
   touch-action: none;
@@ -1118,7 +1122,7 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(to top, #3b5674, #577aa0);
+  background: linear-gradient(to top, var(--cab-2), var(--cab-3));
 }
 
 .fader__thumb {
@@ -1133,9 +1137,8 @@ button {
 
 .fader__label {
   font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -1168,7 +1171,7 @@ button {
   border-radius: var(--radius);
   border: 1px solid var(--cab-line);
   background: var(--cab-2);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.9rem;
   padding: 4px 6px;
   line-height: 1.1;
@@ -1213,7 +1216,7 @@ button {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(7, 11, 18, 0.94);
+  background: rgba(30, 32, 34, 0.94);
 }
 
 /* The pause cover is solid: nothing on the panel shows through it. */
@@ -1223,7 +1226,7 @@ button {
 
 .overlay__clock {
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .overlay__card {
@@ -1233,7 +1236,7 @@ button {
   display: grid;
   gap: 12px;
   padding: 20px;
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--cab-1);
   border: 1px solid var(--cab-line);
 }
@@ -1241,7 +1244,7 @@ button {
 .overlay__title {
   margin: 0;
   font-size: 1.6rem;
-  color: var(--derrick);
+  color: var(--text);
 }
 
 .overlay__note,
@@ -1267,9 +1270,9 @@ button {
   min-height: 52px;
   border-radius: var(--radius);
   border: 0;
-  background: var(--derrick);
-  color: var(--face-ink);
-  font-weight: 800;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
   font-size: 1.1rem;
 }
 
@@ -1280,8 +1283,7 @@ button {
 
 .choices__label {
   font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   color: var(--text-dim);
 }
 
@@ -1332,7 +1334,7 @@ button {
 
 .summary dd {
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -1353,7 +1355,7 @@ button {
 }
 
 .assist__name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .assist__about {
@@ -1399,8 +1401,8 @@ button {
 }
 
 .career__change[data-promoted='true'] {
-  border-left-color: var(--derrick);
-  font-weight: 700;
+  border-left-color: var(--accent);
+  font-weight: 600;
 }
 
 .career__board {
@@ -1421,7 +1423,7 @@ button {
 }
 
 .career__offer-title {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .career__offer-facts {
@@ -1519,18 +1521,17 @@ button {
 .report__kicker {
   margin: 0;
   font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   color: var(--text-dim);
 }
 
 /* The "Assisted" mark (plan v2: wells drilled with an assist on say so). */
 .report__assisted {
   border: 1px solid var(--cab-line);
-  border-radius: 999px;
+  border-radius: var(--radius);
   padding: 0 8px;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-dim);
 }
 
@@ -1559,7 +1560,7 @@ button {
 
 .report__hero-value {
   font-size: 2.2rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -1577,7 +1578,7 @@ button {
   padding-top: 6px;
   border-top: 1px solid var(--cab-line);
   color: var(--text);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* The total's line runs unbroken across the column gap. */
@@ -1627,7 +1628,7 @@ button {
   width: 18px;
   margin-right: 6px;
   vertical-align: middle;
-  border-top: 3px solid var(--derrick);
+  border-top: 3px solid var(--accent);
 }
 
 .report__key--par::before {
@@ -1663,7 +1664,7 @@ button {
 }
 
 .report__you {
-  stroke: var(--derrick);
+  stroke: var(--accent);
   stroke-width: 3;
 }
 
@@ -1681,15 +1682,15 @@ button {
 
 .report__share {
   text-align: center;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* A kick's grade: the word says it, the colour backs it up. */
 .report__grade {
   flex: none;
-  border-radius: 999px;
+  border-radius: var(--radius);
   padding: 0 8px;
-  font-weight: 800;
+  font-weight: 700;
   border: 1px solid var(--cab-line);
   color: var(--text);
 }
@@ -1757,7 +1758,7 @@ button {
   width: 100%;
   min-height: var(--tap);
   margin: 0;
-  accent-color: var(--derrick);
+  accent-color: var(--accent);
 }
 
 /* --- Big text ----------------------------------------------------------------
@@ -1968,7 +1969,7 @@ button {
 }
 
 .slot__title {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .slot__detail {
@@ -2018,13 +2019,13 @@ button {
 .plan__safety {
   margin: 0;
   padding: 0.4em 0.6em;
-  border-left: 3px solid var(--derrick);
+  border-left: 3px solid var(--accent);
   font-size: 0.9em;
 }
 
 .plan__well {
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* The chart leaves room above and below for the marker handle at either end. */
@@ -2036,7 +2037,7 @@ button {
 .plan__plot {
   position: relative;
   height: 240px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   overflow: hidden;
   background: var(--cab-0);
   cursor: pointer;
@@ -2065,7 +2066,7 @@ button {
 
 .plan__mud {
   fill: none;
-  stroke: var(--derrick);
+  stroke: var(--accent);
   stroke-width: 2.5;
   vector-effect: non-scaling-stroke;
 }
@@ -2073,10 +2074,10 @@ button {
 .plan__label {
   position: absolute;
   left: 16%;
-  max-width: 50%;
+  max-width: 80%;
   padding: 0 4px;
   border-radius: 4px;
-  background: rgba(11, 18, 27, 0.8);
+  background: var(--glass);
   font-size: 0.75rem;
   line-height: 1.2;
   pointer-events: none;
@@ -2100,7 +2101,7 @@ button {
   border: 2px solid var(--text);
   background: var(--cab-3);
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 600;
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -2179,7 +2180,7 @@ button {
 }
 
 .plan-card__title {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .plan-card__note {
@@ -2188,7 +2189,7 @@ button {
 
 .plan-card__figure {
   font-size: 0.85rem;
-  color: var(--derrick);
+  color: var(--text);
 }
 
 .summary dd[data-low='true'] {
@@ -2217,8 +2218,8 @@ button {
   background: var(--cab-2);
   color: var(--text);
   border: 1px solid var(--cab-line);
-  border-left: 4px solid var(--derrick);
-  border-radius: 6px;
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 .update-bar span {
@@ -2229,9 +2230,9 @@ button {
   min-width: 44px;
   padding: 0 1rem;
   font: inherit;
-  font-weight: 700;
-  color: var(--face-ink);
-  background: var(--derrick);
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
   border: 0;
   border-radius: 4px;
 }
@@ -2258,8 +2259,7 @@ button {
 }
 .cloud__box {
   min-height: 44px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
 }
 
 /* ------------------------------------------------------------ Longlight group */
@@ -2271,7 +2271,7 @@ a.studio__link {
   text-decoration: none;
 }
 .studio__thanks {
-  color: var(--derrick);
+  color: var(--text);
 }
 
 /* --- Landscape cab (milestone 9, src/ui/layout.ts) ---------------------------
@@ -2418,7 +2418,7 @@ a.studio__link {
   text-align: center;
   font-size: 0.6rem;
   font-size: max(0.6rem, 7cqi);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
 }
 
@@ -2436,13 +2436,13 @@ a.studio__link {
 .weight__hook {
   font-size: 0.58rem;
   font-size: max(0.58rem, 6.5cqi);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .weight__value {
   font-family: var(--font-digits);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.15rem;
   font-size: max(1.15rem, 15cqi);
   font-variant-numeric: tabular-nums;
@@ -2450,9 +2450,8 @@ a.studio__link {
 
 .weight__label {
   font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--text-dim);
 }
 
@@ -2471,7 +2470,7 @@ a.studio__link {
 
 .brake__readout {
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -2496,7 +2495,7 @@ a.studio__link {
   /* --brake (0 to 1) is set by brake.ts; the grip travels inside the slot. */
   height: calc(15px + (100% - 30px) * var(--brake, 0));
   border-radius: 0 0 9px 9px;
-  background: linear-gradient(to top, rgba(242, 194, 48, 0.12), rgba(242, 194, 48, 0.35));
+  background: linear-gradient(to top, rgba(230, 232, 234, 0.08), rgba(230, 232, 234, 0.24));
 }
 
 .brake__grip {
@@ -2517,8 +2516,7 @@ a.studio__link {
   right: 0;
   text-align: center;
   font-size: 0.62rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--text-dim);
   pointer-events: none;
 }
@@ -2537,7 +2535,7 @@ a.studio__link {
   border-radius: var(--radius);
   border: 1px solid var(--cab-line);
   background: var(--cab-2);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.85rem;
   line-height: 1.1;
 }
@@ -2613,6 +2611,22 @@ a.studio__link {
     height: max(240px, 11rem);
   }
 
+  /* IBM Plex runs a touch wider than the old face; the panel scrolls here,
+     so the radio shows the whole call, as it does at big text. */
+  .screen:not([data-layout='cab']) .lamp {
+    font-size: 0.66rem;
+  }
+
+  .screen:not([data-layout='cab']) .readout__value {
+    font-size: 0.94rem;
+  }
+
+  .screen:not([data-layout='cab']) .radio__text {
+    display: block;
+    -webkit-line-clamp: none;
+    overflow: visible;
+  }
+
   /* As at big text in portrait: the depth readout already says where the
      bit is, and its label would sit on the pressure label. */
   .screen:not([data-layout='cab']) .cab__label--bit {
@@ -2639,13 +2653,13 @@ a.studio__link {
   display: flex;
   align-items: center;
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 
 .keys-help__head {
   margin: 6px 0 2px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 

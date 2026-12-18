@@ -22,16 +22,17 @@ import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import type { CabinInput } from '../render/cabin';
 import type { Command } from './controls';
-import { act, getWell, type Action } from '../sim/tour';
+import { act, checkKillSheet, getWell, type Action } from '../sim/tour';
 import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
-import { formatter } from './format';
+import { formatter, readNumber } from './format';
 import {
   brakeInCharge,
   faderSteps,
   handleToMatch,
   inputsFrom,
   positionsFor,
+  sheetState,
   WELL_CHOICES,
   type FaderId,
   type Session,
@@ -183,11 +184,29 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const readouts = el('header', { class: 'readouts' }, [depthBox, rateBox, budgetBox]);
 
   // --- Cab window ------------------------------------------------------------
-  const cab = createCabWindow((view) => {
-    getSession().settings.view = view;
-    hooks.onSettings();
-    if (view === 'kill') hooks.onGuideDone();
-  });
+  const cab = createCabWindow(
+    (view) => {
+      getSession().settings.view = view;
+      hooks.onSettings();
+      if (view === 'kill') hooks.onGuideDone();
+    },
+    // The player's own kill sheet (Senior driller): read what they typed in
+    // their units, and hand it to the toolpush (the sim) to check.
+    (typed) => {
+      const session = getSession();
+      const sheet = session.tour.killSheet;
+      if (sheetState(session) !== 'open' || !sheet) return null;
+      const read = formatter(session.settings.units).read;
+      const marks = checkKillSheet(session.tour, {
+        kmw: read.density(typed.kmw),
+        icp: read.pressure(typed.icp),
+        fcp: read.pressure(typed.fcp),
+        toBit: readNumber(typed.toBit),
+      });
+      if (marks && marks.kmw && marks.icp && marks.fcp && marks.toBit) session.sheetChecked = sheet.atSeconds;
+      return marks;
+    },
+  );
   const pauseButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('action.pause') }, [
     el('span', { class: 'icon icon--pause', 'aria-hidden': 'true' }),
   ]);
@@ -735,7 +754,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       }
       if (layout === 'cab') placeLever(brakeOn ? 'brake' : 'fader');
       const inputs = inputsFrom(session);
-      const view = cabView(tour, settings.units, inputs, settings.gauge);
+      const view = cabView(tour, settings.units, inputs, settings.gauge, sheetState(session));
 
       setText(depthValue, view.depth);
       setText(rateValue, view.rate);

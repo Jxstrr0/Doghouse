@@ -2,7 +2,8 @@
 // kill sheet, and the two kill methods with their drillpipe schedule.
 //
 // The kill sheet is filled in automatically once the shut-in pressures have
-// settled (plan v2: automatic up to Driller rank). The driller runs the kill
+// settled (plan v2: automatic up to Driller rank). From Senior driller the
+// driller works out four of its lines and checkSheet marks them. The driller runs the kill
 // with the faders: pumps at the kill rate, the choke holding the drillpipe
 // gauge on the schedule. Which method is being run is read from the mud:
 //
@@ -114,6 +115,37 @@ export function makeKillSheet(p: {
     strokesBitToSurface: strokesFor(p.annulusBbl),
     maaspPsi: maaspPsi(p.shoePpg, p.mudPpg, p.shoeFt),
     maaspKillPsi: maaspPsi(p.shoePpg, mixPpg, p.shoeFt),
+  };
+}
+
+/** The four lines the driller works out on their own kill sheet (Senior driller and up). */
+export const SHEET_LINES = ['kmw', 'icp', 'fcp', 'toBit'] as const;
+export type SheetLine = (typeof SHEET_LINES)[number];
+
+/** What the driller wrote on each line, in oilfield units (ppg, psi, psi, strokes); null for a blank line. */
+export type SheetEntries = Record<SheetLine, number | null>;
+
+/** Each line checked against the toolpush's working: true when it passes. A blank line fails. */
+export type SheetMarks = Record<SheetLine, boolean>;
+
+/**
+ * Checks the driller's kill sheet against the toolpush's (rules page,
+ * section 6). The same formulas as makeKillSheet, with room for working
+ * from the rounded numbers the sheet shows:
+ *   kill mud = MW + SIDPP / (0.052 x TVD), mixed rounded up;
+ *   ICP = SIDPP + P_SCR;  FCP = P_SCR x KMW / MW;
+ *   strokes to the bit = string volume / pump output.
+ */
+export function checkSheet(sheet: KillSheet, entries: SheetEntries): SheetMarks {
+  const c = tuning.kill.sheetCheck;
+  const near = (value: number | null, right: number, share: number, least: number): boolean =>
+    value !== null && Number.isFinite(value) && Math.abs(value - right) <= Math.max(least, Math.abs(right) * share);
+  const kmw = entries.kmw;
+  return {
+    kmw: kmw !== null && Number.isFinite(kmw) && kmw >= sheet.killPpg - c.kmwUnderPpg && kmw <= sheet.mixPpg + c.kmwOverPpg,
+    icp: near(entries.icp, sheet.icpPsi, c.psiShare, c.psiMin),
+    fcp: near(entries.fcp, sheet.fcpPsi, c.psiShare, c.psiMin),
+    toBit: near(entries.toBit, sheet.strokesToBit, c.strokesShare, c.strokesMin),
   };
 }
 

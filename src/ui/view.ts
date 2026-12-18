@@ -115,6 +115,23 @@ export interface KillSheetView {
     flat: boolean;
   };
   rows: [string, string][];
+  /** The player's own working, from Senior driller (null when the toolpush fills the sheet in). */
+  form: KillFormView | null;
+}
+
+/**
+ * Where the player's own kill sheet stands (src/game/session.ts, sheetState):
+ * 'none' when the toolpush fills it in or the kill is under way, 'open' while
+ * it waits to check out, 'checked' once it has.
+ */
+export type OwnSheet = 'none' | 'open' | 'checked';
+
+/** The four lines the player works out: each with its unit and the formula shown when it's wrong. */
+export interface KillFormView {
+  checked: boolean;
+  /** Changes when a new kill sheet goes up, so the form starts blank. */
+  sheetId: number;
+  lines: Record<'kmw' | 'icp' | 'fcp' | 'toBit', { label: string; unit: string; formula: string; decimal: boolean }>;
 }
 
 /** The fader settings the player has chosen, in real units. */
@@ -128,7 +145,7 @@ export interface FaderSettings {
   brakeRelease?: number;
 }
 
-export function cabView(state: TourState, units: Units, faders: FaderSettings, selected: GaugeId): CabView {
+export function cabView(state: TourState, units: Units, faders: FaderSettings, selected: GaugeId, own: OwnSheet = 'none'): CabView {
   const f = formatter(units);
   const live = state.live;
   const lampLevels = lamps(state);
@@ -200,8 +217,8 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
       live.killTargetPsi === null
         ? { from: null, to: null }
         : { from: live.killTargetPsi - wellTuning.kill.coachTolerancePsi, to: live.killTargetPsi + wellTuning.kill.coachTolerancePsi },
-    killSheet: killSheetView(state, f),
-    helper: helperLine(state, f, gauges, selected, pore, frac),
+    killSheet: killSheetView(state, f, own),
+    helper: helperLine(state, f, gauges, selected, pore, frac, own),
     faders: faderViews(state, f, faders),
     weight: weightView(state, f),
     brake: brakeView(state, f, faders.brakeRelease ?? 0),
@@ -286,8 +303,14 @@ function helperLine(
   selected: GaugeId,
   pore: number | null,
   frac: number | null,
+  own: OwnSheet,
 ): string {
   const live = state.live;
+  if (own === 'open') {
+    return live.gpm > 0 || !live.shutInSettled
+      ? t('help.sheetFirst')
+      : t('help.shutInYours', { sidpp: f.full(f.pressure, live.sidppPsi), sicp: f.full(f.pressure, live.sicpPsi) });
+  }
   if (state.mode === 'shutIn' && live.gpm > 0 && live.killTargetPsi !== null && state.killSheet) {
     const sheet = state.killSheet;
     return t('help.kill', {
@@ -349,10 +372,38 @@ function scheduleVerdict(dp: number, target: number): StringKey {
 }
 
 /** The Kill sheet view: what the toolpush filled in, and where the kill stands. */
-function killSheetView(state: TourState, f: Formatter): KillSheetView {
+function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheetView {
   const sheet = state.killSheet;
   const live = state.live;
-  if (!sheet) return { status: t('kill.none'), summary: null, note: null, chart: null, rows: [] };
+  if (!sheet) return { status: t('kill.none'), summary: null, note: null, chart: null, rows: [], form: null };
+  if (own !== 'none') {
+    const form = killFormView(sheet.atSeconds, f, own === 'checked');
+    if (own === 'open') {
+      // The player works the sheet out: show what they work from, not the answers.
+      const p = (psi: number): string => f.full(f.pressure, psi);
+      const bblPerStroke = wellTuning.geometry.pumpBblPerStroke;
+      return {
+        status: t('kill.yours'),
+        summary: null,
+        note: t('kill.yoursNote'),
+        chart: null,
+        rows: [
+          [t('kill.row.sidpp'), p(sheet.sidppPsi)],
+          [t('kill.row.sicp'), p(sheet.sicpPsi)],
+          [t('kill.row.mud'), f.full(f.density, sheet.mudPpg)],
+          [t('kill.row.depth'), f.full(f.depth, sheet.depthFt)],
+          [t('kill.row.scr'), t('kill.scrValue', { psi: p(sheet.scrPsi), spm: num(sheet.scrSpm), depth: f.full(f.depth, sheet.scrDepthFt) })],
+          [t('kill.row.string'), f.full(f.volume, sheet.strokesToBit * bblPerStroke)],
+          [t('kill.row.annulus'), f.full(f.volume, sheet.strokesBitToSurface * bblPerStroke)],
+          [t('kill.row.pump'), t('kill.pumpValue', { volume: f.full(f.pumpOutput, bblPerStroke) })],
+          [t('kill.row.gain'), f.full(f.volume, sheet.gainBbl)],
+          [t('kill.row.maasp'), p(sheet.maaspPsi)],
+        ],
+        form,
+      };
+    }
+    return { ...killSheetView(state, f, 'none'), form };
+  }
   const kill = state.kill;
   const total = sheet.strokesToBit + sheet.strokesBitToSurface;
   const p = (psi: number): string => f.full(f.pressure, psi);
@@ -408,6 +459,22 @@ function killSheetView(state: TourState, f: Formatter): KillSheetView {
       flat: onSchedule && kill.method === 'drillers' && kill.circulation === 1,
     },
     rows,
+    form: null,
+  };
+}
+
+/** The player's four lines, in their units, with the formula for each. */
+function killFormView(sheetId: number, f: Formatter, checked: boolean): KillFormView {
+  const metric = f.units === 'metric';
+  return {
+    checked,
+    sheetId,
+    lines: {
+      kmw: { label: t('kill.form.kmw'), unit: f.density.unit, formula: t(metric ? 'kill.formula.kmwMetric' : 'kill.formula.kmw'), decimal: !metric },
+      icp: { label: t('kill.form.icp'), unit: f.pressure.unit, formula: t('kill.formula.icp'), decimal: false },
+      fcp: { label: t('kill.form.fcp'), unit: f.pressure.unit, formula: t('kill.formula.fcp'), decimal: false },
+      toBit: { label: t('kill.form.toBit'), unit: t('kill.form.strokes'), formula: t('kill.formula.toBit'), decimal: false },
+    },
   };
 }
 

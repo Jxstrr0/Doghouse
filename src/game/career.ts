@@ -16,7 +16,7 @@ import { isOffshore, REGIONS, RIGS, wellById, type RigId, type WellSpec } from '
 import { jackWaitHours } from '../sim/sea';
 import seaTuning from '../data/tuning/sea.json';
 import { wageDollarsPerDay } from '../sim/crewskill';
-import { KIT, KIT_DATA, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
+import { KIT, KIT_DATA, kitFits, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
 import type { ContractType } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
@@ -504,7 +504,7 @@ export function hireCrew(career: Career, hire: Hire): Career {
 // ------------------------------------------------------------ the shop
 
 /** Why a purchase can't go ahead. */
-export type ShopRefusal = 'money' | 'owned' | 'rank' | 'sameRig';
+export type ShopRefusal = 'money' | 'owned' | 'rank' | 'sameRig' | 'rig';
 
 /** The price of an upgrade, new or second-hand, dollars. */
 export function kitPrice(id: UpgradeId, secondHand: boolean): number {
@@ -517,6 +517,7 @@ export function kitPrice(id: UpgradeId, secondHand: boolean): number {
  * owned can't be bought again, except to replace second-hand kit with new.
  */
 export function buyKit(career: Career, id: UpgradeId, secondHand: boolean): Career | ShopRefusal {
+  if (!kitFits(id, career.rig)) return 'rig';
   const owned = career.upgrades.find((u) => u.id === id);
   if (owned && (secondHand || !owned.secondHand)) return 'owned';
   const price = kitPrice(id, secondHand);

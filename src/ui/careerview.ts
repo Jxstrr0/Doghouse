@@ -25,7 +25,7 @@ import {
   type UpgradeId,
 } from '../game/career';
 import { RIGS, type RigId } from '../sim/data';
-import { KIT_DATA } from '../sim/kit';
+import { KIT_DATA, kitFits } from '../sim/kit';
 import { wellName } from '../game/wellname';
 import type { ContractType } from '../sim/plan';
 import { num, type Formatter } from './format';
@@ -142,7 +142,8 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
 }
 
 function shopItems(career: Career, f: Formatter): ShopItem[] {
-  return UPGRADES.map((id) => {
+  // Kit that only fits a bigger rig (the high-temperature MWD) isn't offered on a small one.
+  return UPGRADES.filter((id) => kitFits(id, career.rig)).map((id) => {
     const owned = career.upgrades.find((u) => u.id === id) ?? null;
     const button = (secondHand: boolean): ShopButton => {
       const price = kitPrice(id, secondHand);

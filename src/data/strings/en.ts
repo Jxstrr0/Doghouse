@@ -507,6 +507,7 @@ export const en = {
   'region.esker': 'Esker Plains',
   'region.coldspring': 'Coldspring Foothills',
   'region.fireweed': 'Fireweed Basin',
+  'region.ossara': 'Ossara Dunes',
   'region.greyBanks': 'Grey Banks',
 
   // The plan screen, before spud (src/ui/plan.ts)
@@ -612,6 +613,8 @@ export const en = {
   'upgrade.shakers.effect': 'The mud picks up far less weight from drilled rock.',
   'upgrade.autodriller.name': 'Autodriller',
   'upgrade.autodriller.effect': 'Holds weight on bit steady, so the bit chips less in hard rock.',
+  'upgrade.hiTempMwd.name': 'High-temperature MWD',
+  'upgrade.hiTempMwd.effect': 'The measuring tool behind the bit keeps working to 350 \u00b0F (about 175 \u00b0C) instead of 300 \u00b0F (about 150 \u00b0C). For the big rigs.',
   // Crew incidents (src/sim/incidents.ts)
   'incident.kind.nearMiss': 'Near miss',
   'incident.kind.recordable': 'Recordable',
@@ -744,6 +747,7 @@ export const en = {
   'report.rig.single': 'Single rig',
   'report.rig.double': 'Double rig',
   'report.rig.triple': 'Triple rig',
+  'report.rig.heavy': 'Heavy desert rig',
   'report.rig.jackup': 'Jackup',
   'report.title.clean': 'Clean well',
   'report.title.handedOver': 'Well handed over',
@@ -935,6 +939,7 @@ export const en = {
   'career.shop.refused.owned': 'Sundog already has that.',
   'career.shop.refused.rank': 'That opens at a higher rank.',
   'career.shop.refused.sameRig': 'That\u2019s the rig Sundog has.',
+  'career.shop.refused.rig': 'That only fits the triple or the heavy desert rig.',
   'career.rigs': 'Rigs',
   'career.rig.facts': '{price}, less {tradeIn} for {current}: {cost} to pay.',
   'career.rig.buy': 'Move to {rig}',
@@ -945,6 +950,7 @@ export const en = {
   'career.rig.single': 'the single',
   'career.rig.double': 'the double',
   'career.rig.triple': 'the triple',
+  'career.rig.heavy': 'the heavy desert rig',
   'career.rig.jackup': 'the jackup',
 } as const;
 

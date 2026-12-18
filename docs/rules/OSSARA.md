@@ -24,7 +24,7 @@ pressures psi, mud weights ppg, temperatures °F.
 | `depthFt` | 15,000 to 20,000 | plan v2, Regions |
 | `offsetPpg` | 0.6 | plan v2: Ossara Dunes ±0.6 |
 | `transitionChance` | 0.5 | pressure under the salt is the region's surprise |
-| `tempGradientPer100Ft` | 1.2, a template may vary it 1.1 to 1.3 | plan v2: a 20,000 ft well is 290 °F; at 1.3 it is 310 °F |
+| `tempGradientPer100Ft` | 1.2, a template may vary it 1.1 to 1.4 | plan v2: a 20,000 ft well is 290 °F; at 1.4 it is 330 °F |
 | `climate.monthMeanF` Jan to Dec | 58, 62, 70, 80, 90, 95, 97, 96, 91, 82, 70, 61 | inland desert |
 | `climate.daySpreadF` | 5 | the weather barely changes from day to day |
 | `climate.swingF` | 16 | but the desert night is cold and the afternoon hot |
@@ -247,8 +247,32 @@ an older save loads with open salt untouched and the tool alive.
   hour 6. No well before Ossara is that hot, so nothing changes yet.
 - Oil-based mud doesn't hide kicks the way real gas-in-oil-mud can (gas
   dissolves and comes out near surface): a simplification for now.
-- The high-temperature MWD upgrade comes with the heavy desert rig.
+- The high-temperature MWD upgrade: $120,000, fits the triple and the
+  heavy rig only (`upgrades.json` `rigs`), rated 350 °F.
 - Save version 14 carries it (`tour.salt`, `tour.heat`, `plan.mud`).
+
+## As built (the heavy desert rig)
+
+- `rigs.json` `heavy` as section 2, from Toolpush (`career.json` rigs),
+  traded in like the triple and coming with its autodriller. Its own
+  `hookload.json` row: 1,500 ft of 6.75 in collars (they fit the 8.5 in
+  hole) and a 75 klb block (my
+  picks). Its 3D look is the single's bake, like every rig so far.
+- A well may carry its own `tempGradientPer100Ft` (a hot Ossara template);
+  otherwise the region's is used (`tempGradientOf` in `src/sim/data.ts`).
+- The Ossara region (`regions.json` `ossara`, oil-based mud offered) and
+  its eight templates (`docs/WELLS.md`). The two hottest run 1.4° per
+  100 ft, past the 1.3 this page first said: below that no Ossara bottom
+  passes 300 °F, so the MWD could never go dark. The under-salt rock is
+  stronger than first written (fracture 17.7 to 17.9 ppg) and the deep zones
+  under a flagged transition lighter (14.3 to 14.4 ppg): with the region's
+  0.6 ppg offset and a 1.5 ppg transition rise, anything heavier couldn't be
+  killed on the worst seeds.
+- First probe (the careful balance bot, 4 seeds a template, 32 wells): 30
+  handed over; the 2 lost were kills the bot opened up while the well was
+  still alive. No MWD went dark: the careful bot keeps the pumps on. Real
+  time 27 to 99 minutes (target 35 to 50); profit $360k to $770k a well.
+  The full balance run is still to do.
 
 ## Picks for Kelbo to check
 

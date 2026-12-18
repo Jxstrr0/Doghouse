@@ -1,0 +1,161 @@
+{
+  "about": "A 3,000 ft salt from 6,000 ft. The offsets flag a possible transition zone from 13,500 to 14,300 ft under it: if it's real, the deep sand comes in as much as 1.5 ppg heavier than its 14.3 ppg forecast.",
+  "id": "ossara-03",
+  "region": "ossara",
+  "operator": "ossara",
+  "rig": "heavy",
+  "bit": "pdc",
+  "tdFt": 17000,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    8
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 64
+  },
+  "possibleTransition": {
+    "topFt": 13500,
+    "baseFt": 14300
+  },
+  "vary": {
+    "depthPct": 0.03,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.6,
+      "fracPpg": 12.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1800,
+      "porePpg": 8.8,
+      "fracPpg": 12.8,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1800,
+      "baseFt": 5100,
+      "porePpg": 9.0,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 5100,
+      "baseFt": 5500,
+      "porePpg": 9.3,
+      "fracPpg": 14.0,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 5500,
+      "baseFt": 5850,
+      "porePpg": 9.4,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 5850,
+      "baseFt": 6000,
+      "porePpg": 9.5,
+      "fracPpg": 16.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "salt",
+      "topFt": 6000,
+      "baseFt": 9000,
+      "porePpg": 9.5,
+      "fracPpg": 18.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 9000,
+      "baseFt": 9200,
+      "porePpg": 10.0,
+      "fracPpg": 17.9,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 9200,
+      "baseFt": 9900,
+      "porePpg": 12.0,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 9900,
+      "baseFt": 13500,
+      "porePpg": 14.0,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 13500,
+      "baseFt": 14300,
+      "porePpg": 14.2,
+      "fracPpg": 17.7,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 14300,
+      "baseFt": 14800,
+      "porePpg": 14.2,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 14800,
+      "baseFt": 15100,
+      "porePpg": 14.3,
+      "fracPpg": 17.7,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 15100,
+      "baseFt": 17600,
+      "porePpg": 14.3,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    }
+  ]
+}

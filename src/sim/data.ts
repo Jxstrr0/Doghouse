@@ -16,8 +16,8 @@ import type { SeaClimate } from './sea';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
-export type RigId = 'single' | 'double' | 'triple' | 'jackup';
-export const RIG_IDS: readonly RigId[] = ['single', 'double', 'triple', 'jackup'];
+export type RigId = 'single' | 'double' | 'triple' | 'heavy' | 'jackup';
+export const RIG_IDS: readonly RigId[] = ['single', 'double', 'triple', 'heavy', 'jackup'];
 
 /** The operators that hire Sundog's rigs (docs/NAMES.md). */
 export const OPERATORS = ['gullwing', 'redCoulee', 'copperline', 'skarholt', 'ossara'] as const;
@@ -191,6 +191,8 @@ export interface WellSpec {
   casingPoints: number[];
   /** Where the plan says a transition zone may hide (plan v2's "possible transition zone"). */
   possibleTransition?: { topFt: number; baseFt: number };
+  /** This well's own temperature gradient, °F per 100 ft, if not the region's (an Ossara template may run hot). */
+  tempGradientPer100Ft?: number;
   /** This well's own chance of a real transition zone, if not the region's. */
   transitionChance?: number;
   /** The rock is exactly as forecast: no offsets, no transition zone (the guided first tour). */
@@ -236,6 +238,11 @@ export const WELLS: Record<string, WellSpec> = {
 // a well file never changes a well in progress). While that tour runs, its
 // copy wins over the well file of the same id.
 const savedWells = new Map<string, WellSpec>();
+
+/** The well's temperature gradient, °F per 100 ft: its own, else its region's. */
+export function tempGradientOf(well: WellSpec): number {
+  return well.tempGradientPer100Ft ?? (REGIONS[well.region] as RegionSpec).tempGradientPer100Ft;
+}
 
 /** Plays a loaded save's tour on its own copy of the well. */
 export function useSavedWell(well: WellSpec): void {

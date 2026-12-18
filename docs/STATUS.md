@@ -262,9 +262,9 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
 - [x] Toolpush, crew skill and the Crew card
 - [x] Oil-based mud on the plan screen (Kelbo, 18 Dec 2026), salt creep
       and washout, heat and the MWD going dark (save version 14)
-- [ ] The heavy desert rig and the high-temperature MWD
-- [ ] Ossara Dunes region
-- [ ] Templates for both regions, the balance bot on them
+- [x] The heavy desert rig and the high-temperature MWD
+- [x] Ossara Dunes region and its eight templates
+- [ ] The full balance bot run on Fireweed and Ossara (a first probe is in `docs/rules/OSSARA.md`)
 - [ ] Release 0.9.0.0
 
 ## Milestone 11: Grey Banks and Frostbank (in progress)

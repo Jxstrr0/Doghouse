@@ -6,7 +6,7 @@
 // Pure: no DOM, no clock, no Math.random. The sea has its own random stream
 // (`sea`), so the weather never depends on how the well is played.
 
-import { RIGS, type RegionSpec, type WellSpec } from './data';
+import { RIGS, tempGradientOf, type RegionSpec, type WellSpec } from './data';
 import { rollTask } from './crew';
 import { mudlineFt, offshoreTempF } from './offshore';
 import { say } from './radio';
@@ -123,5 +123,5 @@ export function wellTempF(well: WellSpec, region: RegionSpec, tvdFt: number): nu
   if (offshore && region.sea && well.waterDepthFt !== undefined) {
     return offshoreTempF(tvdFt, mudlineFt(offshore.airGapFt, well.waterDepthFt), region.sea.seabedF, region.tempGradientPer100Ft);
   }
-  return temperatureF(tvdFt, region.tempGradientPer100Ft);
+  return temperatureF(tvdFt, tempGradientOf(well));
 }

@@ -47,6 +47,12 @@
       "price": 150000,
       "kind": "rig",
       "bounceFactor": 0.5
+    },
+    "hiTempMwd": {
+      "about": "High-temperature MWD (docs/rules/OSSARA.md, section 4): the tool behind the bit is rated 350 °F instead of 300 °F (heat.json), so it stays alive in a hot, deep hole. Fits only the big rigs (rigs). Plan v2 names the upgrade; the price is my pick.",
+      "price": 120000,
+      "kind": "rig",
+      "rigs": ["triple", "heavy"]
     }
   }
 }

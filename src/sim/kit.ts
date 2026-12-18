@@ -13,7 +13,7 @@ import { RIGS, type RigId, type RigSpec } from './data';
  * choke, BOP upgrades and managed pressure drilling come with the regions
  * and cab views that need them.
  */
-export const KIT = ['pvt', 'gasDetector', 'ironRoughneck', 'heatedFloor', 'extraPump', 'shakers', 'autodriller'] as const;
+export const KIT = ['pvt', 'gasDetector', 'ironRoughneck', 'heatedFloor', 'extraPump', 'shakers', 'autodriller', 'hiTempMwd'] as const;
 export type KitId = (typeof KIT)[number];
 
 /** Travels: moves with the player to a new rig. Rig: stays bolted to the rig it was bought for. */
@@ -26,8 +26,14 @@ export interface KitItem {
   secondHand: boolean;
 }
 
-export const KIT_DATA = upgrades.items as Record<KitId, { price: number; kind: KitKind } & Record<string, number | string>>;
+export const KIT_DATA = upgrades.items as unknown as Record<KitId, { price: number; kind: KitKind; rigs?: RigId[] }>;
 export const SECOND_HAND_SHARE = upgrades.secondHandShare;
+
+/** True when the kit fits the rig: most fits any rig, some only the big ones (upgrades.json `rigs`). */
+export function kitFits(id: KitId, rig: RigId): boolean {
+  const rigs = KIT_DATA[id].rigs;
+  return !rigs || rigs.includes(rig);
+}
 
 /** True when the rig has this kit, new or second-hand. */
 export function hasKit(kit: readonly KitItem[], id: KitId): boolean {

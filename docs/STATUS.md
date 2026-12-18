@@ -97,8 +97,10 @@ How the 3D rig is built and lit is in `docs/RIG.md`.
       `?scene=blowout` to watch it
 - [x] Phone budget in the PR check: under 50 draw calls and 6k triangles on
       every tier, particle sizes capped, rig pack 0.8 MB on phones
-- [ ] Frame rate on a real 2021 mid-range Android (the plan's target phone):
-      needs Kelbo's phone with `?perf=1`
+- [x] Frame rate on a real phone: about 60 fps on Kelbo's iPhone in the
+      blowout scene, the heaviest one (18 Dec 2026), well over the 30 fps goal
+- [ ] Frame rate on a 2021 mid-range Android (the plan's target phone), if
+      one turns up
 
 ## Milestone 5: plan and report (done, 0.5.0.0)
 
@@ -152,10 +154,12 @@ Esker's rules, targets and what was built in `docs/rules/ESKER.md`.
 - [x] The balance bot: four drivers over 1,000 wells and whole careers
       (`npm run balance`, report in `docs/BALANCE.md`). Its first run moved
       daywork overtime to rig cost and added rig repairs after a blowout
-- [ ] Targets the bot still misses, for Kelbo to weigh (in `docs/BALANCE.md`):
-      greedy crews' incidents at 2.8x careful (target 3x), half of kicks in
-      the 30 to 90 second band, the first upgrade affordable at once with
-      $250k to start
+- [x] Targets the bot missed, weighed by Kelbo (18 Dec 2026): greedy crews'
+      incidents at 2.8x careful and the beginner's warning sign on 99% of
+      wells are fine; kick speed waits for the newcomer playtest; the senior
+      bar waits for rank; a lost-time incident stays at -15 reputation. A new
+      career now starts with $15k (was $250k) and the extra mud pump costs
+      $110k (was $250k)
 - [ ] Water from a shallow flow barely changes the mud weight (the hopper
       puts it back): the radio and the washed-out shoe carry it for now
 

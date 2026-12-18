@@ -16,6 +16,7 @@ describe('a career well', () => {
   it("opens on the plan screen with Sundog's rig and kit, and spud keeps them", () => {
     const session = newTour();
     const career = startCareer(session, 'flow');
+    session.career = { ...career, money: 250000 };
     expect(buyKitFor(session, 'ironRoughneck', true)).toBeNull();
     const offer = jobBoard(career)[0]!;
     takeOffer(session, offer);
@@ -48,7 +49,7 @@ describe('a career well', () => {
     expect(change).not.toBeNull();
     expect(session.career?.log).toHaveLength(1);
     expect(session.career?.log[0]).toMatchObject({ wellId: tour.wellId, contract: 'daywork', outcome: 'handedOver', assisted: false });
-    expect(session.career?.money).toBe(250000 + Math.round(change!.career.log[0]!.profit));
+    expect(session.career?.money).toBe(15000 + Math.round(change!.career.log[0]!.profit));
     expect(payCareerWell(session)).toBeNull();
     // The next board is a new draw.
     expect(jobBoard(session.career!)[0]?.wellSeed).not.toBe(jobBoard(career)[0]?.wellSeed);

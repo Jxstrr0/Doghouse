@@ -25,7 +25,7 @@ describe('the career screen', () => {
     checkWords(v);
     expect(v.title).toBe('Relief driller at Sundog Drilling');
     expect(v.promotion).toBe('To Driller: 0 of 3 wells handed over.');
-    expect(v.money).toEqual({ label: 'Money on hand', value: '$250,000', level: 'ok' });
+    expect(v.money).toEqual({ label: 'Money on hand', value: '$15,000', level: 'ok' });
     expect(v.reputation).toBe('Reputation 20 of 100');
     expect(v.change).toBeNull();
     expect(v.offers).toHaveLength(3);
@@ -77,7 +77,7 @@ describe('the career screen', () => {
   });
 
   it('lists the rig shop: new and second-hand prices, and what is on the rig', () => {
-    const v = careerView(newCareer('test'), formatter('oilfield'));
+    const v = careerView({ ...newCareer('test'), money: 50000 }, formatter('oilfield'));
     const pvt = v.shop.items.find((item) => item.id === 'pvt');
     expect(pvt).toMatchObject({
       name: expect.any(String),
@@ -86,8 +86,8 @@ describe('the career screen', () => {
       buyNew: { label: 'New $40,000', price: 40000, affordable: true },
       buySecondHand: { label: 'Second-hand $24,000', price: 24000, affordable: true },
     });
-    // With $200,000 on hand the extra pump is only affordable second-hand.
-    const short = careerView({ ...newCareer('test'), money: 200000 }, formatter('oilfield'));
+    // With $100,000 on hand the extra pump ($110k) is only affordable second-hand.
+    const short = careerView({ ...newCareer('test'), money: 100000 }, formatter('oilfield'));
     const pump = short.shop.items.find((item) => item.id === 'extraPump');
     expect(pump?.kind).toBe('Stays with the rig');
     expect(pump?.buyNew?.affordable).toBe(false);

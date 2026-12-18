@@ -89,31 +89,37 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const shop = el('ul', { class: 'career__board' });
   const rigsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.rigs')]);
   const rigs = el('ul', { class: 'career__board' });
-  const body = el('div', { class: 'career__body' }, [
-    change,
-    el('dl', { class: 'summary' }, [moneyLabel, moneyValue]),
-    reputation,
-    promotion,
-    safety,
-    boardTitle,
-    busy,
-    padLine,
-    padQuit,
-    board,
-    empty,
-    crewTitle,
-    crewLine,
-    crewNote,
-    crewStatus,
-    crewList,
-    lockedTitle,
-    locked,
-    shopTitle,
-    shopNote,
-    shopStatus,
-    shop,
-    rigsTitle,
-    rigs,
+  // Two columns on a wide screen (style.css, "Wide menus"): the record and
+  // the job board on the left, the crew, the shop and the rigs on the right.
+  const body = el('div', { class: 'career__body split' }, [
+    el('div', { class: 'split__col' }, [
+      change,
+      el('dl', { class: 'summary' }, [moneyLabel, moneyValue]),
+      reputation,
+      promotion,
+      safety,
+      boardTitle,
+      busy,
+      padLine,
+      padQuit,
+      board,
+      empty,
+    ]),
+    el('div', { class: 'split__col split__col--right' }, [
+      crewTitle,
+      crewLine,
+      crewNote,
+      crewStatus,
+      crewList,
+      lockedTitle,
+      locked,
+      shopTitle,
+      shopNote,
+      shopStatus,
+      shop,
+      rigsTitle,
+      rigs,
+    ]),
   ]);
 
   const close = el('button', { class: 'choice career__close', type: 'button' }, [t('career.close')]);
@@ -122,7 +128,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const root = el(
     'div',
     { class: 'overlay career', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'career-title', hidden: true },
-    [el('div', { class: 'overlay__card' }, [title, intro, body, close])],
+    [el('div', { class: 'overlay__card overlay__card--wide' }, [title, intro, body, close])],
   );
 
   let drawn = '';

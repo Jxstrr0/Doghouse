@@ -4,8 +4,7 @@
 import { tDynamic } from '../data/strings';
 import drilling from '../data/tuning/drilling.json';
 import { annularVelocityFtMin } from '../sim/drilling';
-import { RIGS } from '../sim/data';
-import { getWell, type TourState } from '../sim/tour';
+import { getWell, holeNow, type TourState } from '../sim/tour';
 import { showingTip, type TipState, type TipTarget } from '../game/tips';
 import { formatter, type Units } from './format';
 
@@ -23,7 +22,7 @@ export function tipView(tips: TipState | null, tour: TourState, units: Units): T
   const f = formatter(units);
   const well = getWell(tour.wellId);
   // The pump rate that lifts cuttings, rounded up to the pumps fader's 10 gpm steps.
-  const cleaning = Math.ceil(drilling.hole.minAnnularVelocityFtMin / annularVelocityFtMin(1, RIGS[well.rig]) / 10) * 10;
+  const cleaning = Math.ceil(drilling.hole.minAnnularVelocityFtMin / annularVelocityFtMin(1, holeNow(tour)) / 10) * 10;
   const text = tDynamic(showing.key, {
     rate: f.full(f.flow, cleaning),
     drill: f.full(f.flow, drilling.rop.minGpmToDrill),

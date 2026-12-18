@@ -48,7 +48,7 @@ region's wells fit the double's 12,000 ft reach with its hook load.
 | `pipeOdIn` / `pipeIdIn` | 5 / 4.276 | 5 in drill pipe |
 | `bopPsi` | 10,000 | high pressure: a 10k stack |
 | `dayRate` | $32,000 | between the double ($20k) and the heavy rigs |
-| `price` | $1,500,000 | traded in like the double |
+| `price` | $1,200,000 | traded in like the double: $900k to pay after trading in a bare double (my pick, for the balance bot to check) |
 
 The autodriller comes with the rig (plan v2: "top drive, autodriller, 3
 pumps"): a triple starts with it on, so it can't be bought for one. The

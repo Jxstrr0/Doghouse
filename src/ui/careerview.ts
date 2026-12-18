@@ -159,7 +159,10 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
       buy: allowed
         ? { label: t('career.rig.buy', { rig: tDynamic(`career.rig.${rig}`) }), price: cost, affordable: career.money >= cost }
         : null,
-      note: allowed || !opensAt ? t('career.rig.kitNote') : t('career.rig.opensAt', { rank: tDynamic(`career.rank.${opensAt}`) }),
+      note: [
+        allowed || !opensAt ? t('career.rig.kitNote') : t('career.rig.opensAt', { rank: tDynamic(`career.rank.${opensAt}`) }),
+        ...(RIGS[rig].comesWith ?? []).map((id) => t('career.rig.comesWith', { kit: tDynamic(`upgrade.${id}.name`).toLowerCase() })),
+      ].join(' '),
     };
   });
 }

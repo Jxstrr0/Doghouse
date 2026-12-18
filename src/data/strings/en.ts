@@ -399,6 +399,7 @@ export const en = {
   'well.bitTrip': 'Lesson: a tired bit',
   'well.losses': 'Lesson: losing mud',
   'region.esker': 'Esker Plains',
+  'region.coldspring': 'Coldspring Foothills',
 
   // The plan screen, before spud (src/ui/plan.ts)
   'plan.title': 'Well plan',
@@ -469,6 +470,7 @@ export const en = {
   'well.career': '{operator} {lease}',
   'rig.single': 'Single',
   'rig.double': 'Double',
+  'rig.triple': 'Triple',
   // Career names (src/game/career.ts)
   'career.rank.relief': 'Relief driller',
   'career.rank.driller': 'Driller',
@@ -704,7 +706,7 @@ export const en = {
   'career.promotion.wells': '{have} of {need} wells handed over',
   'career.promotion.reputation': 'reputation {need}',
   'career.promotion.kicks': '{need} kick killed cleanly',
-  'career.promotion.later': 'Senior driller opens with Coldspring Foothills, later in the game.',
+  'career.promotion.later': 'Toolpush opens with Fireweed Basin and Ossara Dunes, later in the game.',
   'career.change': 'Last well: {money}, reputation {reputation}.',
   'career.change.interest': 'Bank line interest: {money}.',
   'career.change.promoted': 'You\u2019re promoted to {rank}.',
@@ -741,9 +743,11 @@ export const en = {
   'career.rig.buy': 'Move to {rig}',
   'career.rig.kitNote': 'Kit that stays with the rig goes with the old one; kit that travels comes along.',
   'career.rig.opensAt': 'Opens at {rank}.',
+  'career.rig.comesWith': 'Comes with its own {kit}, new.',
   'career.rig.bought': 'Sundog is moving to {rig}.',
   'career.rig.single': 'the single',
   'career.rig.double': 'the double',
+  'career.rig.triple': 'the triple',
 } as const;
 
 export type StringKey = keyof typeof en;

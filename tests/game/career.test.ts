@@ -132,8 +132,19 @@ describe('a finished well', () => {
     expect(c.log[0]?.outcome).toBe('lost');
   });
 
-  it('stops at driller in this build: Senior arrives with Coldspring Foothills', () => {
-    const c: Career = { ...newCareer(), rank: 'driller', reputation: 90, wellsTowardPromotion: 20 };
+  it('promotes a driller to Senior driller at 5 wells and reputation 40 (Coldspring Foothills)', () => {
+    const c: Career = { ...newCareer(), rank: 'driller', reputation: 50, wellsTowardPromotion: 4 };
+    expect(promotionProgress(c)?.rank).toBe('senior');
+    const { career, promotedTo } = finishWell(c, result());
+    expect(promotedTo).toBe('senior');
+    expect(career.rank).toBe('senior');
+    expect(career.wellsTowardPromotion).toBe(0);
+    // Under the reputation line, the wells alone don't do it.
+    expect(finishWell({ ...c, reputation: 30 }, result()).promotedTo).toBeNull();
+  });
+
+  it('stops at Senior driller in this build: Toolpush comes with milestone 10', () => {
+    const c: Career = { ...newCareer(), rank: 'senior', reputation: 90, wellsTowardPromotion: 20, kicksKilledCleanly: 5 };
     expect(promotionProgress(c)).toBeNull();
     expect(finishWell(c, result()).promotedTo).toBeNull();
   });
@@ -217,6 +228,31 @@ describe('the shop', () => {
     expect(moved.rigSpent).toBe(600000);
     expect(buyRig(moved, 'double')).toBe('sameRig');
     expect(buyRig({ ...c, money: 0 }, 'double')).toBe('money');
+  });
+
+  it('sells the triple from Senior driller, with its own autodriller', () => {
+    const c: Career = {
+      ...newCareer(),
+      rank: 'driller',
+      rig: 'double',
+      rigSpent: 600000,
+      money: 2000000,
+      upgrades: [
+        { id: 'pvt', secondHand: false },
+        { id: 'autodriller', secondHand: true },
+      ],
+    };
+    expect(buyRig(c, 'triple')).toBe('rank');
+    const senior = { ...c, rank: 'senior' as const };
+    expect(rigCost(senior, 'triple')).toBe(RIGS.triple.price - 300000);
+    const moved = buyRig(senior, 'triple') as Career;
+    expect(moved.rig).toBe('triple');
+    // The second-hand autodriller stays with the double; the triple's own is new.
+    expect(moved.upgrades).toEqual([
+      { id: 'pvt', secondHand: false },
+      { id: 'autodriller', secondHand: false },
+    ]);
+    expect(buyKit(moved, 'autodriller', false)).toBe('owned');
   });
 });
 

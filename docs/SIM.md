@@ -203,11 +203,15 @@ single nears its 150 klb hook load when picking up with drag.
   slip) and migrates at a fixed speed with the pumps off.
 - The string never U-tubes: heavier mud in the string with the pumps off
   just reads zero on the drillpipe gauge.
-- The annulus uses the rig's main hole size all the way up (no casing inside
-  diameter above the shoe yet). kHole 1.6 and kPipe 20 were set for an 8.75 in
+- The annulus uses the size of the hole the bit is in all the way up (no
+  casing inside diameter above the shoe): each casing's inside is close to
+  the next hole size down. kHole 1.6 and kPipe 20 were set for an 8.75 in
   hole and 5 in pipe and are used as they are on the single rig.
-- The hole size stays the same below intermediate casing, and running
-  casing doesn't change the string: the bit goes back in as it came out.
+- The single and the double drill one size below the surface shoe. The
+  triple (milestone 8) drills 12.25 in until its first planned casing is set,
+  then 8.75 in (`holeInFor` in `plan.ts`): the casing job leaves the smaller
+  annulus full of pit mud. Running casing doesn't change the string: the bit
+  goes back in as it came out.
 - Casing points are fixed by the well file until the plan screen lets the
   player move them (milestone 5).
 - Uses the browser's `Math.pow`, `Math.exp` and `Math.log`. They can differ in

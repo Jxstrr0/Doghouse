@@ -24,15 +24,17 @@ single rig (valued at $300k).
 - Promotion: wells handed over at TD count toward the next rank; a lost-time
   incident starts the count again. Relief driller → Driller after 3 wells.
   Driller → Senior driller needs 5 more and reputation 40 (plan v2.1's "8
-  wells" counts from the start), but this build stops at Driller: Senior
-  arrives with Coldspring Foothills in milestone 8.
+  wells" counts from the start). Senior driller came with Coldspring
+  Foothills (milestone 8); this build stops there until Toolpush arrives in
+  milestone 10.
 
 ## The job board (`jobBoard`)
 
-Three different wells from the region's templates the career can take: the
+Three different wells from every region's templates the career can take
+(a Coldspring well needs the triple, so the foothills open with it): the
 rig must be at least the template's rig and reach its deepest seed, and the
 reputation must meet the template's `needs`. Contracts are cut to what the
-rank may take (relief: daywork; driller: daywork and footage). Past −$500k
+rank may take (relief: daywork; driller and senior: daywork and footage). Past −$500k
 only the three shallowest templates on daywork are offered. The board is
 drawn from the career's seed and well count, so it is the same after a
 reload. `lockedTemplates` says what each closed well needs, for the career
@@ -54,9 +56,11 @@ A well from a single's template drilled on the double uses the double
 
 - Upgrades (`buyKit`) cost the plan's prices, or 60% second-hand. Money on
   hand only, never the bank line. Second-hand kit can be replaced with new.
-- Rigs (`buyRig`): from Driller, the double ($600k). The old rig is traded in
-  for half of what was spent on it (its price plus its rig kit); kit marked
-  "rig" goes with it, kit that travels comes along.
+- Rigs (`buyRig`): from Driller, the double ($600k); from Senior driller,
+  the triple pad rig ($1.2M) for Coldspring Foothills. The old rig is traded
+  in for half of what was spent on it (its price plus its rig kit); kit
+  marked "rig" goes with it, kit that travels comes along. The triple comes
+  with its own autodriller, new (`comesWith` in `rigs.json`).
 
 | Upgrade | Price | Kind | Effect |
 | --- | --- | --- | --- |

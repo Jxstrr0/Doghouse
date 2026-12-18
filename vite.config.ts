@@ -16,15 +16,17 @@ const version = readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim
 // service's yes-or-no Supporter answer (src/game/supporter.ts). The game's old
 // address, where the hand-over page that brings Doghouse saves across lives
 // (src/game/save/moved.ts; Kelbo asked for the rename and its rollover, 18 Dec 2026).
-// Nothing else may be framed.
+// Nothing else may be framed. Big files (music, later voice packs) may come
+// from the studio's assets host, this game's own folder only
+// (assets.longlight.games/flarestack/, Kelbo's OK 18 Dec 2026).
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://static.cloudflareinsights.com",
   "style-src 'self'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://assets.longlight.games/flarestack/",
   "font-src 'self'",
-  "media-src 'self' blob:",
-  "connect-src 'self' https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/flarestack/ https://account.longlight.games/api/me",
+  "media-src 'self' blob: https://assets.longlight.games/flarestack/",
+  "connect-src 'self' https://assets.longlight.games/flarestack/ https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/flarestack/ https://account.longlight.games/api/me",
   "frame-src https://doghouse.longlight.games",
   "worker-src 'self'",
   "object-src 'none'",

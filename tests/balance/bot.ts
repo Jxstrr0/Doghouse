@@ -13,9 +13,11 @@
 //   killer    the careful driver on light mud: takes kicks on purpose and
 //             kills every one by the book
 
+import wellTuning from '../../src/data/tuning/well.json';
 import { lamps } from '../../src/sim/alarms';
 import { advance, timeScale, warningSign, type Speed } from '../../src/sim/clock';
 import { freezeWarning, linesFrozen } from '../../src/sim/crew';
+import { h2sStopped, treatDue } from '../../src/sim/h2s';
 import { useSavedWell, type WellSpec } from '../../src/sim/data';
 import type { KitItem } from '../../src/sim/kit';
 import { slowRateGpm } from '../../src/sim/kill';
@@ -48,13 +50,15 @@ interface Style {
   bitTripPct: number;
   /** Choke gain on the kill: a rough hand overshoots. */
   chokeGain: number;
+  /** Sour gas: treats the mud when the H2S lamp lights ('early'), or only once drilling has stopped at 50 ppm. */
+  treatH2s: 'early' | 'atStop';
 }
 
 const STYLES: Record<Driver, Style> = {
-  careful: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001 },
-  greedy: { speed: 'fast', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001 },
-  beginner: { speed: 'normal', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002 },
-  killer: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001 },
+  careful: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early' },
+  greedy: { speed: 'fast', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop' },
+  beginner: { speed: 'normal', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop' },
+  killer: { speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early' },
 };
 
 /** What one well came to, for the report. */
@@ -96,14 +100,16 @@ function kill(tour: TourState, style: Style, mud: number, clock: { real: number 
     clock.real += 1 / timeScale(tour, style.speed);
     step(tour, inputs, 1);
   };
-  // Wait for the pressures to settle and the kill sheet.
-  for (let i = 0; i < 1800 && !tour.killSheet && !ended(tour); i++) {
+  // Wait for the pressures to settle and this shut-in's kill sheet (an old
+  // sheet from an earlier kick doesn't count: its mud is the old mud).
+  const fresh = (): boolean => tour.killSheet !== null && tour.killSheet.atSeconds >= tour.shutIn.startedAt;
+  for (let i = 0; i < 1800 && !fresh() && !ended(tour); i++) {
     if (linesFrozen(tour) || freezeWarning(tour)) act(tour, 'steamLines');
     tick(still(mud));
   }
   let killMud = mud;
-  for (let round = 0; round < 3 && tour.mode === 'shutIn' && tour.killSheet && !ended(tour); round++) {
-    const sheet = tour.killSheet;
+  for (let round = 0; round < 3 && tour.mode === 'shutIn' && fresh() && !ended(tour); round++) {
+    const sheet = tour.killSheet as NonNullable<TourState['killSheet']>;
     killMud = sheet.mixPpg;
     // Weight up, bleeding a little whenever migrating gas pushes the drillpipe up.
     for (let i = 0; i < 3 * 3600 && tour.mud.ppg < sheet.mixPpg - 0.001 && !ended(tour); i++) {
@@ -111,12 +117,17 @@ function kill(tour: TourState, style: Style, mud: number, clock: { real: number 
       tick(still(sheet.mixPpg, tour.live.sidppPsi > sheet.sidppPsi + 50 ? 0.03 : 0));
     }
     // Circulate, holding the drillpipe on the schedule with the choke.
+    // A choke move takes about a second per 1,000 ft to reach the drillpipe
+    // gauge, so the driver moves the choke, then waits twice that long to
+    // see what it did before the next move (a hand that chases the gauge
+    // every second overshoots on a deep well).
     let choke = 0.45;
-    for (let i = 0; i < 8 * 3600 && tour.kill?.phase !== 'check' && tour.kill?.phase !== 'dead' && !ended(tour); i++) {
+    const wait = Math.max(2, Math.ceil(2 * (tour.holeDepthFt / 1000) * wellTuning.standpipe.lagSecondsPer1000Ft));
+    for (let i = 0; i < 12 * 3600 && tour.kill?.phase !== 'check' && tour.kill?.phase !== 'dead' && !ended(tour); i++) {
       if (linesFrozen(tour)) act(tour, 'steamLines');
       tick({ wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: sheet.mixPpg, chokeOpen: choke });
       const target = tour.live.killTargetPsi;
-      if (target !== null && i > 5) choke = Math.min(1, Math.max(0, choke + style.chokeGain * (tour.live.sppPsi - target)));
+      if (target !== null && i > 5 && i % wait === 0) choke = Math.min(1, Math.max(0, choke + style.chokeGain * 4 * (tour.live.sppPsi - target)));
     }
     // Stop and read; bleed trapped pressure if the toolpush calls it.
     for (let i = 0; i < 600 && !ended(tour); i++) tick(still(sheet.mixPpg));
@@ -165,6 +176,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     wasWarned = warned;
     if ((style.steamEarly && warned) || linesFrozen(tour)) act(tour, 'steamLines');
     if (tour.mode === 'drilling' && tour.bit.lifePct <= style.bitTripPct) act(tour, 'bitTrip');
+    if (treatDue(tour) && (style.treatH2s === 'early' || h2sStopped(tour))) act(tour, 'treatMud');
 
     // Signs: watch for them, and react after the driver's reaction time.
     const sign = warningSign(tour);
@@ -193,7 +205,9 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     const mud = mudFor(tour, well, style, killMud);
     const losing = tour.live.lossBblMin > 0;
     const inputs: Inputs = {
-      wobKlb: Math.min(style.wobKlb, rig.wobKlb[1]),
+      // A bigger rig's weight fader reaches further; the driver works the
+      // triple at the same share of its range as the double.
+      wobKlb: Math.min(style.wobKlb * Math.max(1, rig.wobKlb[1] / 60), rig.wobKlb[1]),
       rpm: Math.min(style.rpm, rig.rpm[1]),
       gpm: Math.min(losing && driver !== 'greedy' ? 600 : 850, rig.gpm[1]),
       mudTargetPpg: losing && driver === 'careful' ? Math.max(well.startMudPpg, mud - 0.2) : mud,

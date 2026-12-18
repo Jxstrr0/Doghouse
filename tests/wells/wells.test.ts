@@ -11,6 +11,7 @@ import { createTour, step } from '../../src/sim/tour';
 import { useSavedWell, forgetSavedWells } from '../../src/sim/data';
 
 const esker = TEMPLATES.esker ?? [];
+const coldspring = TEMPLATES.coldspring ?? [];
 
 describe('the well checker', () => {
   it('passes every hand-made well', () => {
@@ -20,6 +21,28 @@ describe('the well checker', () => {
   it('passes all eight Esker templates over 50 seeds each', () => {
     expect(esker).toHaveLength(8);
     for (const t of esker) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('passes all eight Coldspring templates over 50 seeds each', () => {
+    expect(coldspring).toHaveLength(8);
+    for (const t of coldspring) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('catches a Coldspring casing shoe too weak for the worst seed below it', () => {
+    const w = generateWell(templateById('coldspring-03')!, 'weak');
+    // The intermediate casing sits in the anhydrite; make that rock ordinary shale-strong.
+    const i = w.layers.findIndex((l) => l.topFt <= w.casingPoints[0]! && l.baseFt > w.casingPoints[0]!);
+    const layers = w.layers.map((l, k) => (k === i ? { ...l, fracPpg: 14.4 } : l));
+    expect(checkWell(w)).toEqual([]);
+    expect(checkWell({ ...w, layers }).some((p) => p.includes('needs a shoe of'))).toBe(true);
+  });
+
+  it('catches a sour layer that cannot flow gas, and a hardness out of range', () => {
+    const w = generateWell(templateById('coldspring-02')!, 'sour');
+    const layers = w.layers.map((l, k) => (k === 0 ? { ...l, sour: 1 } : k === 1 ? { ...l, hard: 3 } : l));
+    const problems = checkWell({ ...w, layers });
+    expect(problems.some((p) => p.includes('only a permeable gas layer can be sour'))).toBe(true);
+    expect(problems.some((p) => p.includes('hard 3 out of range'))).toBe(true);
   });
 
   it('catches a closed mud window, a gap between layers and a shoe in sand', () => {
@@ -52,6 +75,37 @@ describe('generated wells', () => {
     expect(a.layers.map((l) => l.topFt)).not.toEqual(b.layers.map((l) => l.topFt));
   });
 
+  it('are drawn exactly as before Coldspring added sour and hard rock', () => {
+    // Taken from main before the Coldspring templates: the new draws come
+    // after everything else, so Esker seeds still make the same wells.
+    const two = generateWell(templateById('esker-02')!, 'same');
+    expect([two.tdFt, two.lease, two.layers.map((l) => `${l.topFt}:${l.porePpg}`).join(' ')]).toEqual([
+      3680,
+      '15-19',
+      '0:8.74 950:8.96 1050:9 2190:9.1 2280:9.34 3000:10.19 3130:9.73 3390:10.07 3560:9.82',
+    ]);
+    const seven = generateWell(templateById('esker-07')!, 'same');
+    expect([seven.casingPoints, seven.start]).toEqual([[3080, 5390], { month: 2, day: 24, minute: 360 }]);
+    expect(seven.layers.some((l) => l.sour !== undefined || l.hard !== undefined)).toBe(false);
+  });
+
+  it('draw sour and hard rock inside the template ranges', () => {
+    const t = templateById('coldspring-02')!;
+    const i = t.layers.findIndex((l) => l.sour !== undefined);
+    const [sLo, sHi] = t.layers[i]!.sour as [number, number];
+    const [hLo, hHi] = t.layers[i]!.hard as [number, number];
+    const seen = new Set<number>();
+    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      const layer = generateWell(t, seed).layers[i]!;
+      expect(layer.sour!).toBeGreaterThanOrEqual(sLo);
+      expect(layer.sour!).toBeLessThanOrEqual(sHi);
+      expect(layer.hard!).toBeGreaterThanOrEqual(hLo);
+      expect(layer.hard!).toBeLessThanOrEqual(hHi);
+      seen.add(layer.sour!);
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
   it('keep each casing point just above the layer it guards', () => {
     const t = templateById('esker-07')!;
     for (const seed of ['x', 'y', 'z']) {
@@ -71,8 +125,8 @@ describe('generated wells', () => {
   });
 
   it('name an operator with a line in the string table', () => {
-    for (const t of esker) expect(hasString(`operator.${t.operator}`), t.operator).toBe(true);
-    expect(hasString('rig.single') && hasString('rig.double')).toBe(true);
+    for (const t of [...esker, ...coldspring]) expect(hasString(`operator.${t.operator}`), t.operator).toBe(true);
+    expect(hasString('rig.single') && hasString('rig.double') && hasString('rig.triple')).toBe(true);
   });
 });
 

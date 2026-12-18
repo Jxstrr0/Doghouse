@@ -1,0 +1,178 @@
+{
+  "about": "A Copperline gas well with two sour zones: a mildly sour limestone at 9,600 ft above the intermediate casing, then a strongly sour dolomite at 12,000 ft. Scavenger bought for the first may run out before the second.",
+  "id": "coldspring-04",
+  "region": "coldspring",
+  "operator": "copperline",
+  "rig": "triple",
+  "bit": "pdc",
+  "tdFt": 12800,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    11
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 52
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1650,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1650,
+      "baseFt": 4200,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "coal",
+      "topFt": 4200,
+      "baseFt": 4260,
+      "porePpg": 9.1,
+      "fracPpg": 13.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 4260,
+      "baseFt": 4500,
+      "porePpg": 9.4,
+      "fracPpg": 13.4,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4500,
+      "baseFt": 7000,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 7000,
+      "baseFt": 7600,
+      "porePpg": 9.6,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 7600,
+      "baseFt": 9600,
+      "porePpg": 9.7,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 9600,
+      "baseFt": 9900,
+      "porePpg": 10.0,
+      "fracPpg": 14.8,
+      "cPerm": 0.016,
+      "fluid": "gas",
+      "sour": [
+        0.4,
+        0.8
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 9900,
+      "baseFt": 10200,
+      "porePpg": 10.0,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 10200,
+      "baseFt": 10500,
+      "porePpg": 10.2,
+      "fracPpg": 17.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 10500,
+      "baseFt": 11700,
+      "porePpg": 12.2,
+      "fracPpg": 15.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 11700,
+      "baseFt": 11850,
+      "porePpg": 12.4,
+      "fracPpg": 16.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 11850,
+      "baseFt": 12600,
+      "porePpg": 12.8,
+      "fracPpg": 16.2,
+      "cPerm": 0.022,
+      "fluid": "gas",
+      "sour": [
+        1.5,
+        2.5
+      ],
+      "hard": [
+        1.4,
+        1.6
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 12600,
+      "baseFt": 13700,
+      "porePpg": 12.6,
+      "fracPpg": 16.4,
+      "cPerm": 0
+    }
+  ]
+}

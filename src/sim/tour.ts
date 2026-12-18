@@ -643,7 +643,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 8. Drilling. Past the rig's top weight on bit the bit founders: more
   // weight drills no faster (and wears it, in drillAhead).
-  const rock = layerAt(well, depth).rock;
+  const here = layerAt(well, depth);
+  const rock = here.rock;
   const founder = rig.wobKlb[1];
   const cutting = state.mode === 'drilling' && gpm >= drill.rop.minGpmToDrill;
   // The bit feels the true pore pressure: drilling breaks come from the truth.
@@ -658,6 +659,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
           bitLifePct: state.bit.lifePct,
           overbalancePsi: overPsi,
           holePct: holePct(state),
+          hard: here.hard,
         })
       : 0;
   const freeKlb = freeWeightKlb(depth, averagePpg(col.annulus), well.rig, rig);
@@ -681,7 +683,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);
   readPit(state);
   readGas(state);
-  updateH2s(state, well, { gasUnits: gasUnits(state), gpm, dt });
+  updateH2s(state, well, { gpm, dt });
 
   // 12. Money: the rig's day rate runs every second.
   state.money.rig += (rigHourDollars(rig) / 3600) * dt;
@@ -828,6 +830,13 @@ export function act(state: TourState, action: Action): boolean {
       }
       state.kill = null;
       state.pit.kickBaseBbl = state.pit.influxBbl;
+      // Opened up dead, the kick is out of the hole: the derrickhand zeroes
+      // the pit totals, so what the kick left in the pits (water or oil that
+      // came up with it) no longer reads as a gain and keeps KICK lit.
+      if (!stillLive) {
+        state.pit.gainBbl = 0;
+        state.pit.shownBbl = 0;
+      }
       state.shutIn = newShutIn(t, 0, state.dpPsi);
       say(state.radio, t, 'toolpush', stillLive ? 'radio.openUpLive' : 'radio.openUpDead', stillLive ? 'danger' : 'info', {}, 0);
       return true;
@@ -1096,7 +1105,7 @@ function drillAhead(
   if (state.shoe.testedPpg === null) stop = Math.min(stop, leakOffFt(state));
   const ft = Math.min((rop * dt) / 3600, stop - state.holeDepthFt);
   if (ft <= 0) return;
-  const rock = layerAt(well, state.holeDepthFt).rock;
+  const { rock, hard } = layerAt(well, state.holeDepthFt);
   state.holeDepthFt += ft;
   // The new hole and the new pipe fill with mud (the mud hand tops up the pits).
   deepen(state.column, geometryNow(state, RIGS[well.rig]), ft, state.mud.ppg);
@@ -1104,7 +1113,7 @@ function drillAhead(
   state.bit.lifePct = Math.max(
     0,
     state.bit.lifePct -
-      bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft, bounceScale: bounceFactor(state.kit) }) -
+      bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft, bounceScale: bounceFactor(state.kit), hard }) -
       overloadWearPct(c.wob, c.founder, ft),
   );
   // Drilled solids creep the mud weight up (less with better shakers).

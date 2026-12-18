@@ -1,0 +1,142 @@
+{
+  "about": "A Red Coulee gas well into a hard, sour Devonian dolomite at 10,600 ft. The dolomite chews through bits: a tricone lasts longer through it than a PDC.",
+  "id": "coldspring-02",
+  "region": "coldspring",
+  "operator": "redCoulee",
+  "rig": "triple",
+  "bit": "pdc",
+  "tdFt": 11500,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    8
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 42
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1650,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water",
+      "hazard": "shallowWater"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1650,
+      "baseFt": 4200,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "coal",
+      "topFt": 4200,
+      "baseFt": 4260,
+      "porePpg": 9.1,
+      "fracPpg": 13.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 4260,
+      "baseFt": 4500,
+      "porePpg": 9.4,
+      "fracPpg": 13.4,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4500,
+      "baseFt": 7000,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 7000,
+      "baseFt": 7600,
+      "porePpg": 9.6,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 7600,
+      "baseFt": 9900,
+      "porePpg": 9.7,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 9900,
+      "baseFt": 10100,
+      "porePpg": 10.0,
+      "fracPpg": 15.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 10100,
+      "baseFt": 11000,
+      "porePpg": 11.2,
+      "fracPpg": 15.4,
+      "cPerm": 0.02,
+      "fluid": "gas",
+      "sour": [
+        0.8,
+        1.4
+      ],
+      "hard": [
+        1.3,
+        1.5
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 11000,
+      "baseFt": 12300,
+      "porePpg": 11.0,
+      "fracPpg": 15.6,
+      "cPerm": 0
+    }
+  ]
+}

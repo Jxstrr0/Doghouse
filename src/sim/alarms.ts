@@ -41,6 +41,7 @@ function low(value: number, warn: number, danger: number): LampLevel {
 export function lamps(state: TourState): Record<LampId, LampLevel> {
   const live = state.live;
   const gain = state.pit.shownBbl;
+  const stringOut = state.mode === 'casing';
   // A flow check that finds flow lights KICK amber at once, whatever the pit says.
   const flowing = state.mode === 'flowCheck' && state.flowCheck.sawFlow;
   const kickByGain = high(gain, t.kick.warnGainBbl, t.kick.dangerGainBbl);
@@ -55,8 +56,12 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
     h2s: high(state.h2s.ppm, t.h2s.warnPpm, t.h2s.dangerPpm),
     loss: high(live.lossBblMin * 60, t.loss.warnBblPerHour, t.loss.dangerBblPerHour),
     shoe: high(shoeShare, t.shoe.warnShareOfMaasp, t.shoe.dangerShareOfMaasp),
-    drag: high(dragPct(state), t.drag.warnPct, t.drag.dangerPct),
-    hole: low(holePct(state), t.hole.warnPct, t.hole.dangerPct),
+    // Running casing, the drillstring is out of the hole: DRAG and HOLE speak
+    // for the string, so they rest until it goes back in (setShoe cleans the
+    // hole). Otherwise a red DRAG would hold the crew's casing job on the
+    // played clock for hours of game time the driller can't change.
+    drag: stringOut ? 'off' : high(dragPct(state), t.drag.warnPct, t.drag.dangerPct),
+    hole: stringOut ? 'off' : low(holePct(state), t.hole.warnPct, t.hole.dangerPct),
     bit: low(state.bit.lifePct, t.bit.warnPct, t.bit.dangerPct),
     // CREW (docs/rules/ESKER.md, section 5): red through a lost-time stop,
     // amber for a freeze-up or a crew member down after a recordable.

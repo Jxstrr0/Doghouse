@@ -216,10 +216,14 @@ Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
 
 **Release**: 12, version 1.0.
 
+## Decided since the plan
+
+- Big files may go on assets.longlight.games, in `flarestack/` (Kelbo,
+  18 Dec 2026). The page policy allows that folder; the Esker packs still
+  ship inside the game, so nothing loads from it yet.
+
 ## Open questions (Kelbo's calls)
 
 - Kick's source code or a recording, to copy its exact formulas into the
   tests (and what standpipe pressure read on a connection)
-- Big files on assets.longlight.games (plan: yes for music and voice packs;
-  the Esker packs fit in the game for now)
 - Name clash for a later Steam listing (a subtitle would help)

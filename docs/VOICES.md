@@ -86,3 +86,32 @@ the line id, change the text or tags on the flow's node, quote that one line,
 generate once on a yes, re-encode it as above under the same file name with
 `_t2` added, point `esker.json` and the ledger row at the new file, and keep
 the old file until the new one has shipped.
+
+## The Coldspring Foothills batch (milestone 8, quoted, not recorded)
+
+22 lines, one take each, same cast and voices as Esker: toolpush 14, floorhand
+4, mud logger 2, derrickhand 2. Script sheet: `audio/script-coldspring.csv`
+(line ids carry on from the Esker pack). Agreed with the milestone 8 build
+thread on 18 Dec 2026 so the voice matches the radio text:
+
+- the eight sour gas calls already on `NOT_VOICED` (`radio.h2sWarn`,
+  `h2sMasks`, `h2sStop`, `h2sGo`, `h2sClear`, `h2sExposure`, `h2sTreat`,
+  `h2sTreated`), the warn, masks and stop calls with two variants each;
+- two new calls the build thread is adding: `radio.h2sOnAir` (floorhand, the
+  crew is on breathing air) and `radio.h2sBriefing` (toolpush, tour start on a
+  sour well; the strip gives the depth, the voice doesn't);
+- the Senior driller's kill sheet: `radio.killSheetYours`,
+  `radio.killSheetWrong` (two variants; the strip names the line) and
+  `radio.killSheetRight`;
+- two leftovers: `radio.overload` (milestone 9's brake, two variants) and
+  `radio.washout`.
+
+Left out on purpose: no company man or dispatch lines (no Coldspring events
+for them in milestone 8), no flare or hard dolomite call (nothing in the sim
+says one).
+
+Quote (18 Dec 2026, the connector's free estimate on the exact nodes in the
+ElevenLabs flow "Flare Stack — Coldspring voice pack v1"): **780 credits** at
+one take, about 1,560 at two (`eleven_v4`, 0.541 credits a character, tags
+included). The account had 53,829 credits left that month. Waiting on Kelbo's
+yes; nothing is generated before it.

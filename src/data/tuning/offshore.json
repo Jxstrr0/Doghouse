@@ -1,0 +1,17 @@
+{
+  "about": "Offshore well control (docs/rules/GREYBANKS.md, sections 1 and 6 to 8), read by src/sim/offshore.ts. seawaterPpg is the sea's weight. The semi-submersible's riser is riserIdIn inside; its choke and kill lines chokeLineIdIn. Choke line friction while circulating a kill with the BOP shut: CLF = kChokeLine x MW x (Q / referenceFlowGpm)^flowExponent x mudline depth / 1000, the same form as well.json's string friction (kPipe 20 for 5 in pipe), scaled for the thinner, longer line. Gas in the riser after a shut-in unloads the riser once more than unloadBbl of it is within unloadWindowFt of the surface; without the diverter that is a crew task roll at riserUnloadFactor times the normal chance. An emergency disconnect takes disconnectHours, re-latching relatchHours; staying latched past the latch limit bends the riser for riserDamageShare of the rig's price. A blowout offshore adds spillDollars and repMultiplier times the blowout's reputation hit. A shallow gas sand drains with a half-life of drainHalfLifeMin while it flows; pulling the semi off location moves it pullOffFt and spuds again.",
+  "seawaterPpg": 8.6,
+  "riserIdIn": 19.5,
+  "chokeLineIdIn": 3,
+  "kChokeLine": 110,
+  "unloadBbl": 10,
+  "unloadWindowFt": 1000,
+  "riserUnloadFactor": 8,
+  "disconnectHours": 1,
+  "relatchHours": 4,
+  "riserDamageShare": 0.05,
+  "spillDollars": 2000000,
+  "repMultiplier": 2,
+  "drainHalfLifeMin": 20,
+  "pullOffFt": 200
+}

@@ -204,7 +204,9 @@ plan asks. The work, in the order it lands:
       found on the way: KICK stayed lit after a kill (pit totals now zero
       when the well opens up dead) and a red DRAG held the casing job on
       the played clock (DRAG and HOLE rest while running casing)
-- [ ] The kill sheet the player fills in, from Senior driller
+- [x] The kill sheet the player fills in, from Senior driller (kill mud,
+      ICP, FCP and strokes to the bit; the pumps wait until it checks out;
+      Kill coach fills it in again)
 - [x] H2S siren (synth) and the radio calls as text, plus the crew-on-air
       call and a sour-well briefing; Kelbo said yes to the voice quote and
       the Coldspring voice pack is recorded
@@ -258,12 +260,34 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
 - [ ] Templates for both regions, the balance bot on them
 - [ ] Release 0.9.0.0
 
+## Milestone 11: Grey Banks and Frostbank (in progress)
+
+The rules pages come first: `docs/rules/GREYBANKS.md` (the jackup, the
+semi-submersible and Rig manager) and `docs/rules/FROSTBANK.md` (the Arctic
+winter rig); the region music is planned in `docs/MUSIC.md`. Much of it
+builds on milestone 10 (Toolpush, crew skill, the heavy rig, pads), so it
+lands after those.
+
+- [x] Rules pages for Grey Banks and Frostbank, and the music plan
+- [ ] The sea: wave height per 6-hour block, the three-day outlook, weather
+      waits and who pays for them, crane lifts
+- [ ] The jackup and the semi-submersible: heave and the heave compensator,
+      the riser and subsea BOP, gas in the riser and the Divert button, the
+      choke line's friction on the kill sheet, riser margin and the
+      emergency disconnect, shallow gas
+- [ ] The Arctic winter rig: the ice-road season clock, permafrost and the
+      mud chiller, gas hydrates and the Glycol button, cold-gelled mud
+- [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
+      and call-outs (save version 14 with the two regions)
+- [ ] Grey Banks and Frostbank regions and templates, the balance bot on them
+- [ ] The 3D window offshore and in the Arctic
+- [ ] Region music (quote for Kelbo first) and the Music slider
+- [ ] Release 0.10.0.0
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
 and the newcomer catches a kick by their second tour.
-
-**The wider world**: 11 Grey Banks and Frostbank.
 
 **Release**: 12, version 1.0.
 

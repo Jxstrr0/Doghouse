@@ -79,6 +79,10 @@ describe('attribution ledger', () => {
         expect(deps.dependencies ?? {}, `${row.id}: ${file} in dependencies`).toHaveProperty(
           file.slice(4),
         );
+      } else if (file.startsWith('https://')) {
+        // Big files live on the studio's assets host, in this game's folder
+        // only (the page policy allows nothing else), never in this repo.
+        expect(file.startsWith('https://assets.longlight.games/flarestack/'), `${row.id}: ${file} on the assets host`).toBe(true);
       } else if (file.startsWith('tools/')) {
         expect(existsSync(join(root, file)), `${row.id}: ${file} exists`).toBe(true);
       } else {

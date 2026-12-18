@@ -9,7 +9,7 @@ import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
-import { NO_MARGIN, budgetLeft, getWell, holePct, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
+import { NO_MARGIN, bitTvd, budgetLeft, getWell, holePct, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt } from '../sim/data';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
@@ -682,10 +682,14 @@ function capitalise(text: string): string {
 /** The Hole view's labels: bit depth, hole pressure, shoe, and the layer at the bit. */
 function holeLabels(state: TourState, f: Formatter): CabView['hole'] {
   const well = getWell(state.wellId);
-  const layer = layerAt(well, state.holeDepthFt);
+  // The Hole view draws by true vertical depth (on a vertical well, the depth).
+  const tvd = bitTvd(state);
+  const layer = layerAt(well, tvd);
   const planFt = state.plan.casingPoints[state.casing.next];
   return {
-    bit: t('window.bit', { depth: f.full(f.depth, state.holeDepthFt) }),
+    bit: state.path
+      ? t('window.bitTvd', { depth: f.full(f.depth, tvd) })
+      : t('window.bit', { depth: f.full(f.depth, state.holeDepthFt) }),
     ecd: t('window.ecd', { value: f.density.value(state.live.wellborePpg) }),
     shoe: t('window.shoe', { depth: f.full(f.depth, state.shoe.ft) }),
     casingPoint: planFt === undefined ? null : t('window.casingPoint', { depth: f.full(f.depth, planFt) }),

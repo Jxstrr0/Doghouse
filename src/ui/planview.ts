@@ -151,11 +151,19 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
 
   return {
     well: t('plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
-    facts: t('plan.facts', {
-      td: f.full(f.depth, well.tdFt),
-      shoe: f.full(f.depth, well.shoeFt),
-      mud: f.full(f.density, well.startMudPpg),
-    }),
+    facts: well.path
+      ? t('plan.factsHorizontal', {
+          kop: f.full(f.depth, well.path.kopFt),
+          lateral: f.full(f.depth, well.path.lateralFt),
+          td: f.full(f.depth, well.tdFt),
+          shoe: f.full(f.depth, well.shoeFt),
+          mud: f.full(f.density, well.startMudPpg),
+        })
+      : t('plan.facts', {
+          td: f.full(f.depth, well.tdFt),
+          shoe: f.full(f.depth, well.shoeFt),
+          mud: f.full(f.density, well.startMudPpg),
+        }),
     shoe: t('plan.shoe', { depth: f.full(f.depth, well.shoeFt) }),
     presets: {
       default:

@@ -7,8 +7,8 @@
 // The wall clock and the rig state sit on top.
 
 import { t } from '../data/strings';
-import { RIGS, layerAt } from '../sim/data';
-import { getWell, type TourState } from '../sim/tour';
+import { RIGS, chartDepthFt, layerAt } from '../sim/data';
+import { bitTvd, getWell, type TourState } from '../sim/tour';
 import { el, setAttr, setData, setText, svg } from './dom';
 import type { KillSheetView } from './view';
 import { createKillForm, type FormMarks } from './killform';
@@ -39,7 +39,7 @@ export interface CabWindow {
 // view box slides down with the bit, showing HOLE_SPAN_FT of hole: a little
 // above the bit and more below it, so the rock ahead is always in sight.
 const PPG_MIN = 8;
-const PPG_MAX = 15;
+const PPG_MAX = 15; // the least the Hole view's scale reaches; a well with stronger rock widens it
 const W = 200;
 const H = 100;
 const COLUMN = 36; // width of the rock column on the left
@@ -52,8 +52,10 @@ export function holeViewTopFt(depthFt: number, tdFt: number): number {
   return Math.min(Math.max(0, depthFt - HOLE_ABOVE_FT), deepest);
 }
 
-const xOf = (ppg: number): number =>
-  COLUMN + ((Math.min(PPG_MAX, Math.max(PPG_MIN, ppg)) - PPG_MIN) / (PPG_MAX - PPG_MIN)) * (W - COLUMN);
+/** The top of the Hole view's ppg scale for a well: 15, or half a ppg past its strongest rock. */
+export function holeViewMaxPpg(fracPpgs: readonly number[]): number {
+  return Math.max(PPG_MAX, Math.ceil(Math.max(...fracPpgs) + 0.5));
+}
 
 export function createCabWindow(
   onView: (view: CabWindowView) => void,
@@ -245,13 +247,20 @@ export function createCabWindow(
     return ra.left < rb.right && rb.left < ra.right && ra.top < rb.bottom && rb.top < ra.bottom;
   }
 
+  // The ppg scale across the Hole view, set for each well in buildHole.
+  let ppgMax = PPG_MAX;
+  const xOf = (ppg: number): number =>
+    COLUMN + ((Math.min(ppgMax, Math.max(PPG_MIN, ppg)) - PPG_MIN) / (ppgMax - PPG_MIN)) * (W - COLUMN);
+
   function buildHole(state: TourState): void {
     const well = getWell(state.wellId);
+    ppgMax = holeViewMaxPpg(well.layers.map((l) => l.fracPpg));
     layersGroup.replaceChildren();
+    const bottom = chartDepthFt(well);
     for (const layer of well.layers) {
-      if (layer.topFt >= well.tdFt) continue;
+      if (layer.topFt >= bottom) continue;
       const y = layer.topFt;
-      const height = Math.min(layer.baseFt, well.tdFt) - y;
+      const height = Math.min(layer.baseFt, bottom) - y;
       const pore = xOf(layer.porePpg);
       const frac = xOf(layer.fracPpg);
       layersGroup.append(
@@ -343,8 +352,10 @@ export function createCabWindow(
         return;
       }
       if (builtFor !== state.wellId) buildHole(state);
-      const depth = state.holeDepthFt;
-      const topFt = holeViewTopFt(depth, well.tdFt);
+      // Depth here is true vertical depth: along a lateral the bit stays in
+      // its layer while the measured depth keeps growing.
+      const depth = bitTvd(state);
+      const topFt = holeViewTopFt(depth, chartDepthFt(well));
       setAttr(hole, 'viewBox', `0 ${topFt.toFixed(1)} ${W} ${HOLE_SPAN_FT}`);
       setAttr(drilled, 'height', depth.toFixed(1));
       const tip = HOLE_SPAN_FT * 0.04;
@@ -391,6 +402,8 @@ export function createCabWindow(
       for (const label of [bitLabel, shoeLabel, planLabel]) keepClearOfChips(label);
       place(poreLabel, topFt, depth, xOf(layer.porePpg));
       place(fracLabel, topFt, depth, xOf(layer.fracPpg));
+      // Near the right edge the frac label goes on the line's left, so it isn't cut off.
+      setData(fracLabel, 'side', xOf(layer.fracPpg) > W * 0.8 ? 'left' : 'right');
       for (const label of [poreLabel, fracLabel]) keepClearOfStrip(label);
       // The bit's label gives way to the pressure label where they meet (big
       // text in a narrow window): the depth readout already says where the bit is.

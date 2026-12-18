@@ -15,6 +15,7 @@
 
 import wellTuning from '../../src/data/tuning/well.json';
 import { lamps } from '../../src/sim/alarms';
+import { setAssists } from '../../src/sim/assists';
 import { advance, timeScale, warningSign, type Speed } from '../../src/sim/clock';
 import { freezeWarning, linesFrozen } from '../../src/sim/crew';
 import { h2sStopped, treatDue } from '../../src/sim/h2s';
@@ -160,6 +161,9 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
   const style = STYLES[driver];
   const choices = defaultChoices(well);
   const tour = createTour(well.id, seed, makePlan(well, contract ? { ...choices, contract } : choices), kit);
+  // A horizontal well (Fireweed): every driver lets the crew take the DD's
+  // slides, so the bot tests the well rather than its own steering.
+  if (well.path) setAssists(tour, { ...tour.assists, ddSlides: true });
   const rig = rigOf(tour);
   const clock = { real: 0 };
   let killMud: number | null = null;

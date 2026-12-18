@@ -248,14 +248,16 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
 
 - [x] Rules pages for Fireweed Basin (horizontals and pads) and Ossara
       Dunes (with Toolpush and crew skill)
-- [ ] Directional wells in the sim: the well path, TVD and MD, kicks in
+- [x] Directional wells in the sim: the well path, TVD and MD, kicks in
       the lateral, torque and drag, hole cleaning by inclination (save
       version 12)
-- [ ] Sliding and the directional driller: the Toolface switch, the
+- [x] Sliding and the directional driller: the Toolface switch, the
       section gauge, the DD's calls, in-zone %, the "DD slides for you"
       assist
-- [ ] Fireweed Basin region, pads and walking the triple
-- [ ] Toolpush, crew skill and the Crew card (save version 13)
+- [x] Fireweed Basin region and its eight horizontal templates; the plan
+      screen, par and the Hole view by true vertical depth
+- [x] Pads and walking the triple (save version 13, with the crew's stars)
+- [x] Toolpush, crew skill and the Crew card
 - [ ] The heavy desert rig, salt creep and washout, heat and the MWD
 - [ ] Ossara Dunes region
 - [ ] Templates for both regions, the balance bot on them

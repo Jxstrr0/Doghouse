@@ -65,3 +65,21 @@ describe('the safety record line', () => {
     expect(safetyLine(hurt)).toContain('Recordable injuries: 1. Near misses: 3.');
   });
 });
+
+describe('a horizontal well on the plan screen', () => {
+  it('says how the hole runs and draws the chart by vertical depth, down past the target', async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    const { chartDepthFt, deepestTvd } = await import('../../src/sim/data');
+    const well = generateWell(templateById('fireweed-04')!, 'chart');
+    const v = planView(well, defaultChoices(well), 'oilfield');
+    expect(v.facts).toContain('Horizontal well');
+    expect(v.facts).toContain(`${well.path!.lateralFt.toLocaleString('en-CA')} ft lateral`);
+    const target = well.layers.find((l) => l.target)!;
+    expect(chartDepthFt(well)).toBeGreaterThanOrEqual(target.baseFt);
+    expect(chartDepthFt(well)).toBeGreaterThanOrEqual(deepestTvd(well));
+    // Far shallower than TD along the hole: the chart isn't stretched by the lateral.
+    expect(chartDepthFt(well)).toBeLessThan(well.tdFt - 3000);
+    // A vertical well's chart still runs to TD.
+    expect(chartDepthFt(practice)).toBe(practice.tdFt);
+  });
+});

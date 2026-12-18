@@ -12,7 +12,7 @@
 import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import economy from '../data/tuning/economy.json';
-import { REGIONS, RIGS, canFlow, layerAt, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
+import { REGIONS, RIGS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
 import { bitWearPct, ropFtPerHr } from './drilling';
 import { annulusCapacityBblPerFt, hydrostaticPsi, maaspPsi } from './well';
 
@@ -94,10 +94,15 @@ export function offeredContracts(well: WellSpec): ContractType[] {
   return well.contracts && well.contracts.length > 0 ? [...well.contracts] : ['daywork'];
 }
 
-/** Where the casing-point marker may go, ft: clear of the shoe and TD. */
+/**
+ * Where the casing-point marker may go, ft: clear of the shoe and TD. On a
+ * directional well casing goes in the straight hole above the kickoff point
+ * (the curve and the lateral are one open-hole section).
+ */
 export function casingRange(well: WellSpec): { minFt: number; maxFt: number; stepFt: number } {
   const m = economy.casingMarker;
-  return { minFt: well.shoeFt + m.clearFt, maxFt: well.tdFt - m.clearFt, stepFt: m.stepFt };
+  const bottom = well.path ? well.path.kopFt : well.tdFt;
+  return { minFt: well.shoeFt + m.clearFt, maxFt: bottom - m.clearFt, stepFt: m.stepFt };
 }
 
 /** Casing points tidied: inside the marker's range, on its steps, in order, no repeats. */
@@ -149,11 +154,14 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[]): Sec
   const rig = RIGS[well.rig];
   return shoes.map((shoeFt, i) => {
     const baseFt = shoes[i + 1] ?? well.tdFt;
-    const mudPpg = plannedMudPpg(well, shoeFt, baseFt);
+    // The rock and the pressures go by TVD (the section's base is MD: on a
+    // directional well the last section ends at TD along the lateral).
+    const baseTvd = tvdOfMd(well, baseFt);
+    const mudPpg = plannedMudPpg(well, shoeFt, baseTvd);
     const shoeFracPpg = layerAt(well, shoeFt).fracPpg;
-    const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseFt).map((l) => l.fracPpg));
+    const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseTvd).map((l) => l.fracPpg));
     const holeIn = holeInFor(rig, i, points);
-    const kickBbl = kickToleranceBbl(well, rig, { shoeFt, baseFt, mudPpg, shoeFracPpg, holeIn });
+    const kickBbl = kickToleranceBbl(well, rig, { shoeFt, baseFt: baseTvd, mudPpg, shoeFracPpg, holeIn });
     const level = kickBbl <= 0 ? 'danger' : kickBbl < economy.kickTolerance.warnBbl ? 'warn' : 'ok';
     return { shoeFt, baseFt, mudPpg, shoeFracPpg, kickBbl, level, mudOverFrac: mudPpg >= weakest };
   });
@@ -245,8 +253,9 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
     }
     while (depth < s.baseFt - 1e-6) {
       const ft = Math.min(p.stepFt, s.baseFt - depth);
-      const layer = layerAt(well, depth + ft / 2);
-      const overbalancePsi = Math.max(0, hydrostaticPsi(mud - layer.porePpg, depth + ft));
+      // Rock by TVD; a directional expert lands in the target, so the plan's path is par's.
+      const layer = layerAt(well, tvdOfMd(well, depth + ft / 2));
+      const overbalancePsi = Math.max(0, hydrostaticPsi(mud - layer.porePpg, tvdOfMd(well, depth + ft)));
       const rop = ropFtPerHr({
         rock: layer.rock,
         bit: choices.bit,

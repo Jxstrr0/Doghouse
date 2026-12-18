@@ -66,6 +66,34 @@ seeds still make the same wells). Rules: `docs/rules/COLDSPRING.md`.
 | coldspring-07 | Gullwing | 14,800 | 64 | the sourest gas (2 to 4 ppm a unit): treat before the zone |
 | coldspring-08 | Copperline | 15,200 | 70 | two casing strings over a transition and deep 14.4 ppg gas, winter only |
 
+## The Fireweed Basin templates
+
+All horizontals on the triple: a vertical hole to the kickoff, an 8° per
+100 ft curve, then a lateral along one target shale (`target: true`, the
+only layer on the well that flows from shale). The intermediate casing goes
+above the limestone over the target; the generator draws the lateral length
+last (so other seeds still make the same wells), then sets the kickoff to
+land on the target's centre line and TD to the end of the lateral. The
+checker adds: a target only on a directional well, exactly one, a gas
+layer 20 to 80 ft thick, the landing inside it, the build rate 4 to 12° per
+100 ft, the lateral inside the region's range, TD where the path ends; and
+every depth check (region depth, layers, transition band, casing sections)
+goes by TVD. Rules: `docs/rules/FIREWEED.md`.
+
+| Id | Operator | TD (ft, along the hole) | Lateral (ft) | Target TVD, thickness, pore | Needs rep | What it teaches |
+| --- | --- | --- | --- | --- | --- | --- |
+| fireweed-01 | Copperline | 12,310 | 4,000 to 5,000 | 6,900 ft, 60 ft, 10.2 ppg | 45 | the DD's calls and sliding, summer, normal pressure |
+| fireweed-02 | Red Coulee | 14,110 | 5,000 to 6,500 | 7,200 ft, 50 ft, 10.8 ppg | 48 | the bread-and-butter well: drag starts to tell near TD |
+| fireweed-03 | Copperline | 15,410 | 6,000 to 7,500 | 7,500 ft, 40 ft, 11.2 ppg | 52 | a flagged transition over the target in the curve |
+| fireweed-04 | Red Coulee | 14,410 | 5,000 to 7,000 | 7,000 ft, 50 ft, 10.6 ppg | 50 | winter, shallow water under the surface shoe |
+| fireweed-05 | Red Coulee | 16,710 | 7,000 to 8,500 | 7,800 ft, 40 ft, 11.4 ppg | 56 | hard limestone above the curve: bit wear; turnkey on offer |
+| fireweed-06 | Copperline | 18,410 | 8,000 to 10,000 | 8,000 ft, 36 ft, 11.6 ppg | 60 | the long lateral: weight transfer, cleaning, the triple's reach |
+| fireweed-07 | Red Coulee | 16,610 | 6,000 to 8,000 | 8,200 ft, 30 ft, 12.4 ppg | 65 | a thin, hot zone under a transition: every slide counts |
+| fireweed-08 | Copperline | 18,010 | 9,000 to 10,000 | 7,600 ft, 44 ft, 11.0 ppg | 70 | footage or turnkey only, for the best crews |
+
+TD in the table is the template's own; each seed scales depths by up to 3%
+and draws its own lateral, so TD moves with it.
+
 ## The Relief driller's lesson wells
 
 Plan v2, Teaching and assists: after the guided first tour, three short

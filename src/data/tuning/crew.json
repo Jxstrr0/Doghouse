@@ -1,0 +1,10 @@
+{
+  "about": "Crew skill (docs/rules/OSSARA.md, section 7), read by src/sim/crewskill.ts and src/game/career.ts. A crew has 1 to 5 stars; 3 changes nothing. Per star over 3 (under 3 is the reverse): connections take connectionShare less time, every crew task's incident chance is incidentShare lower (after the other multipliers), the derrickhand's pit gain call and the mud logger's gas call come callShare sooner, and the crew costs wageUpDollars a day more on the rig's day rate (under 3: wageDownDollars a day less). A crew gains a star after starAfterWells wells together with no recordable or worse (up to 5) and loses one at a lost-time incident. A Toolpush sees `hires` crews for hire between wells, drawn from the career's seed and well count; keeping the crew is free, hiring takes the rig move day.",
+  "connectionShare": 0.08,
+  "incidentShare": 0.15,
+  "callShare": 0.15,
+  "wageUpDollars": 1500,
+  "wageDownDollars": 1000,
+  "starAfterWells": 5,
+  "hires": 3
+}

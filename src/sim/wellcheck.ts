@@ -10,8 +10,9 @@
 import casingTuning from '../data/tuning/casing.json';
 import wellTuning from '../data/tuning/well.json';
 import tuning from '../data/tuning/wells.json';
-import { CONTRACTS, casingRange, defaultChoices, plannedMudPpg, sectionsOf } from './plan';
-import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, canFlow, layerAt, type WellLayer, type WellSpec } from './data';
+import { CONTRACTS, casingRange, defaultChoices, sectionsOf } from './plan';
+import { landingTvdFt, plannedTdFt } from './path';
+import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, canFlow, deepestTvd, layerAt, tvdOfMd, type RegionSpec, type WellLayer, type WellSpec } from './data';
 import { generateWell, type WellTemplate } from './templates';
 
 const c = tuning.check;
@@ -35,7 +36,9 @@ export function checkWell(w: WellSpec): string[] {
   if (w.operator !== undefined && !(OPERATORS as readonly string[]).includes(w.operator)) say(`operator ${w.operator} is not in docs/NAMES.md`);
   if (!region || !rig) return out;
 
-  if (!inside(w.tdFt, region.depthFt)) say(`TD ${w.tdFt} ft is outside ${w.region}'s ${region.depthFt.join(' to ')} ft`);
+  // The region's depths are TVD; the rig's reach is hole length (MD).
+  const bottomTvd = deepestTvd(w);
+  if (!inside(bottomTvd, region.depthFt)) say(`TD ${bottomTvd} ft TVD is outside ${w.region}'s ${region.depthFt.join(' to ')} ft`);
   if (w.tdFt > rig.maxDepthFt) say(`TD ${w.tdFt} ft is past the ${w.rig} rig's ${rig.maxDepthFt} ft`);
 
   // Layers: from the surface, touching, thick enough, down past TD.
@@ -68,7 +71,8 @@ export function checkWell(w: WellSpec): string[] {
     }
   });
   const last = layers[layers.length - 1] as WellLayer;
-  if (last.baseFt < w.tdFt) say(`the layers stop at ${last.baseFt} ft, above TD`);
+  if (last.baseFt < bottomTvd) say(`the layers stop at ${last.baseFt} ft, above TD`);
+  checkPath(w, region, say);
 
   // The surface shoe and where drilling starts.
   if (!inside(w.shoeFt, c.shoeFt)) say(`surface shoe ${w.shoeFt} ft out of range`);
@@ -90,7 +94,7 @@ export function checkWell(w: WellSpec): string[] {
   // The default plan must be drillable: each section's planned mud inside the
   // rig's range and under the weakest rock in that section.
   for (const s of sectionsOf(w, defaultChoices(w).casingPoints)) {
-    const mud = plannedMudPpg(w, s.shoeFt, s.baseFt);
+    const mud = s.mudPpg;
     if (!inside(mud, rig.mudPpg)) say(`planned mud ${mud} ppg below ${s.shoeFt} ft is outside the rig's range`);
     // The losses lesson starts on mud that breaks a weak zone on purpose:
     // the plan screen's warning and the losses that follow are the lesson.
@@ -112,7 +116,8 @@ export function checkWell(w: WellSpec): string[] {
     const bandBase = w.possibleTransition?.baseFt ?? Infinity;
     const poorCement = casingTuning.poorCementPpg[1] as number;
     for (const s of sectionsOf(w, defaultChoices(w).casingPoints)) {
-      const flowing = layers.filter((l) => permeable(l) && l.baseFt > s.shoeFt && l.topFt < s.baseFt);
+      const baseTvd = tvdOfMd(w, s.baseFt);
+      const flowing = layers.filter((l) => permeable(l) && l.baseFt > s.shoeFt && l.topFt < baseTvd);
       if (flowing.length === 0) continue;
       const worstPore = Math.max(...flowing.map((l) => l.porePpg + off + (l.baseFt > bandTop ? rise : 0)));
       const follow = (topFt: number): number => (topFt >= bandBase ? wellTuning.truth.fracFollow * rise : 0);
@@ -122,7 +127,7 @@ export function checkWell(w: WellSpec): string[] {
         say(`below the shoe at ${s.shoeFt} ft the worst true pore ${worstPore.toFixed(2)} ppg needs a shoe of ${need.toFixed(2)}, but at its weakest it holds ${weakestShoe.toFixed(2)}`);
       }
       // The open hole below the shoe has to hold that mud too.
-      for (const l of layers.filter((x) => x.baseFt > s.shoeFt && x.topFt < s.baseFt)) {
+      for (const l of layers.filter((x) => x.baseFt > s.shoeFt && x.topFt < baseTvd)) {
         const weakest = l.fracPpg - off + follow(l.topFt);
         if (weakest < need - 1e-9) say(`the ${l.rock} at ${l.topFt} ft holds ${weakest.toFixed(2)} ppg at its weakest, under the ${need.toFixed(2)} its section may need`);
       }
@@ -131,7 +136,7 @@ export function checkWell(w: WellSpec): string[] {
 
   if (w.possibleTransition) {
     const { topFt, baseFt } = w.possibleTransition;
-    if (!(topFt > w.shoeFt && topFt < baseFt && baseFt <= w.tdFt)) say('the possible transition zone must sit between the shoe and TD');
+    if (!(topFt > w.shoeFt && topFt < baseFt && baseFt <= bottomTvd)) say('the possible transition zone must sit between the shoe and TD');
   }
   if (w.tutorial) {
     const { lesson, startBitPct, startCuttingsPct } = w.tutorial;
@@ -143,6 +148,33 @@ export function checkWell(w: WellSpec): string[] {
   if (contracts.length === 0 || contracts.some((k) => !(CONTRACTS as readonly string[]).includes(k))) say('unknown contract');
   if (!inside(w.start.month, [1, 12]) || !inside(w.start.day, [1, 28]) || !inside(w.start.minute, [0, 1439])) say('bad start date');
   return out;
+}
+
+/**
+ * A directional well (docs/rules/FIREWEED.md, section 2): one target layer
+ * that can flow, as thick as the region allows, the planned landing inside
+ * it, a lateral inside the region's range and the rig's reach. A vertical
+ * well has no target.
+ */
+function checkPath(w: WellSpec, region: RegionSpec, say: (msg: string) => void): void {
+  const targets = w.layers.filter((l) => l.target);
+  if (!w.path) {
+    if (targets.length > 0) say('a target layer needs a well path');
+    return;
+  }
+  const p = w.path;
+  if (!inside(p.burPer100Ft, c.burPer100Ft)) say(`build rate ${p.burPer100Ft} out of range`);
+  if (region.lateralFt && !inside(p.lateralFt, region.lateralFt)) say(`lateral ${p.lateralFt} ft is outside ${w.region}'s ${region.lateralFt.join(' to ')} ft`);
+  if (Math.abs(w.tdFt - plannedTdFt(p)) > tuning.generate.depthStepFt) say(`TD ${w.tdFt} ft doesn't match the path's ${Math.round(plannedTdFt(p))} ft`);
+  if (targets.length !== 1) {
+    say('a well path needs exactly one target layer');
+    return;
+  }
+  const zone = targets[0] as WellLayer;
+  if (!canFlow(zone) || zone.fluid !== 'gas') say('the target must be a gas layer that can flow');
+  if (!inside(zone.baseFt - zone.topFt, c.targetFt)) say(`target ${zone.baseFt - zone.topFt} ft thick is outside ${c.targetFt.join(' to ')} ft`);
+  const landing = landingTvdFt(p);
+  if (!(landing > zone.topFt && landing < zone.baseFt)) say(`the planned landing at ${Math.round(landing)} ft TVD misses the target (${zone.topFt} to ${zone.baseFt} ft)`);
 }
 
 /** Problems with a template and with the wells its first `seeds` seeds make. */

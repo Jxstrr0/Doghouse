@@ -6,6 +6,7 @@
 // its helper line under the gauges.
 
 import { el, setAttr, setData, setText, svg } from './dom';
+import { trendPoints } from './trends';
 
 export type Level = 'off' | 'warn' | 'danger';
 
@@ -24,6 +25,8 @@ export interface Gauge {
   root: HTMLButtonElement;
   /** value: where the pointer sits; text: the reading; unit: after it. */
   show(value: number, text: string, unit: string, level: Level, spoken: string): void;
+  /** Draws the last half hour of readings faintly behind the gauge (src/ui/trends.ts). */
+  trend(samples: readonly number[]): void;
   /** Shades the safe range on the bar (the ECD gauge's mud window). */
   band(from: number | null, to: number | null): void;
   setSelected(selected: boolean): void;
@@ -32,6 +35,8 @@ export interface Gauge {
 /** The bar's drawing box: 100 wide, so positions are percentages. */
 const W = 100;
 const H = 12;
+/** The trend's drawing box, stretched over the whole gauge. */
+const TREND_H = 40;
 
 export function createGauge(o: GaugeOptions): Gauge {
   const track = svg('rect', { class: 'gauge__track', x: 0, y: 4, width: W, height: 4 });
@@ -48,7 +53,14 @@ export function createGauge(o: GaugeOptions): Gauge {
   const reading = el('span', { class: 'gauge__reading' }, [value, unit]);
   const label = el('span', { class: 'gauge__label' }, [o.label]);
   const head = el('span', { class: 'gauge__head' }, [label, reading]);
-  const root = el('button', { class: 'gauge', type: 'button', 'data-gauge': o.id }, [head, bar]);
+  // The trend: a faint line behind the label and reading, now on the right.
+  const trendLine = svg('polyline', { class: 'gauge__trendline', points: '' });
+  const trend = svg(
+    'svg',
+    { class: 'gauge__trend', viewBox: `0 0 ${W} ${TREND_H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    [trendLine],
+  );
+  const root = el('button', { class: 'gauge', type: 'button', 'data-gauge': o.id }, [trend, head, bar]);
   root.addEventListener('click', () => o.onSelect(o.id));
 
   const span = o.max - o.min;
@@ -69,6 +81,20 @@ export function createGauge(o: GaugeOptions): Gauge {
       setAttr(fill, 'x', (start * W).toFixed(2));
       setAttr(fill, 'width', (Math.abs(f - originFrac) * W).toFixed(2));
       setAttr(pointer, 'x', Math.min(W - 2.4, Math.max(0, f * W - 1.2)).toFixed(2));
+    },
+    trend(samples) {
+      // Scaled to its own recent highs and lows, like a sparkline, so a slow
+      // climb shows; but never to less than a twentieth of the gauge, so
+      // ordinary wobble stays a nearly flat line.
+      let lo = Math.min(...samples);
+      let hi = Math.max(...samples);
+      const least = span / 20;
+      if (hi - lo < least) {
+        const mid = (hi + lo) / 2;
+        lo = mid - least / 2;
+        hi = mid + least / 2;
+      }
+      setAttr(trendLine, 'points', trendPoints(samples, lo, hi, W, TREND_H));
     },
     band(from, to) {
       if (from === null || to === null || to <= from) {

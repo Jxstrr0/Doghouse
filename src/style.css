@@ -957,6 +957,7 @@ button {
 }
 
 .gauge {
+  position: relative;
   border: 1px solid var(--cab-line);
   border-radius: var(--radius);
   background: var(--face);
@@ -968,6 +969,39 @@ button {
   min-width: 0;
   min-height: var(--tap);
   text-align: left;
+}
+
+/* The last half hour of the reading, faint, behind the words (src/ui/trends.ts). */
+.gauge__trend {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 100%;
+  height: calc(100% - 24px); /* stops above the bar */
+  pointer-events: none;
+}
+
+.gauge__trendline {
+  fill: none;
+  stroke: var(--face-ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.28;
+}
+
+.gauge[data-level='warn'] .gauge__trendline {
+  stroke: var(--warn);
+  opacity: 0.5;
+}
+
+.gauge[data-level='danger'] .gauge__trendline {
+  stroke: var(--danger);
+  opacity: 0.5;
+}
+
+.gauge__head,
+.gauge__bar {
+  position: relative;
 }
 
 .gauge[aria-pressed='true'] {

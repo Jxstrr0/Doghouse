@@ -50,6 +50,7 @@ import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
+import { TrendRecorder } from './trends';
 import { cabView, casingAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
@@ -292,6 +293,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     dd: [0, 100],
   };
   const gauges = new Map<GaugeId, Gauge>();
+  // The last half hour of every gauge's reading, drawn faintly behind it.
+  const trends = new TrendRecorder();
+  let trendsDrawn = -1;
   for (const id of GAUGES) {
     const [min, max, origin] = ranges[id];
     gauges.set(
@@ -859,11 +863,18 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         );
       }
 
+      const readings: Record<string, number> = {};
       for (const id of GAUGES) {
         const g = view.gauges[id];
         const gauge = gauges.get(id) as Gauge;
         gauge.show(g.value, g.text, g.unit, g.level, g.spoken);
         gauge.setSelected(settings.gauge === id);
+        readings[id] = g.value;
+      }
+      trends.record(tour.seconds, readings);
+      if (trends.version !== trendsDrawn) {
+        trendsDrawn = trends.version;
+        for (const id of GAUGES) (gauges.get(id) as Gauge).trend(trends.get(id));
       }
       (gauges.get('ecd') as Gauge).band(view.ecdBand.pore, view.ecdBand.frac);
       // During a kill the SPP gauge marks where drillpipe pressure should be.

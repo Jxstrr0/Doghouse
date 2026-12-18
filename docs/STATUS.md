@@ -1,6 +1,6 @@
 # Where Doghouse stands
 
-Updated 17 Dec 2026. The plan of record is "Doghouse build plan v2.1" (v2
+Updated 18 Dec 2026. The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
 milestones in four phases, depth first, so Esker Plains reaches release
 quality before a second region is built. Each milestone ends with a release
@@ -181,12 +181,30 @@ How the sound works is in `docs/SOUND.md`; the voices in `docs/VOICES.md`.
 - [x] The saves and account Workers uploaded to Cloudflare with Doghouse in
       them (17 December 2026), and cloud backup switched on
 
+## Milestone 8: Coldspring Foothills (in progress)
+
+The region's rules are in `docs/rules/COLDSPRING.md`, written first as the
+plan asks. The work, in the order it lands:
+
+- [x] Rules page: sour gas, hard dolomite, high pressure, the triple, Senior
+      driller, the bot's targets
+- [ ] Region and triple pad rig data, a third hole size, Senior driller
+      playable
+- [ ] Sour gas (H2S) in the sim: the H2S lamp, masks, the 50 ppm stop,
+      scavenger, exposure incidents (save version 11)
+- [ ] Eight Coldspring well templates, through the template checker
+- [ ] The kill sheet the player fills in, from Senior driller
+- [ ] H2S siren (synth) and the radio calls as text; recorded voices only
+      after a quote and Kelbo's yes
+- [ ] Balance bot run on Coldspring against the targets
+- [ ] Release 0.8.0.0
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
 and the newcomer catches a kick by their second tour.
 
-**The wider world**: 8 Coldspring Foothills, 9 full 3D cab, 10 Fireweed
+**The wider world**: 9 full 3D cab (in progress), 10 Fireweed
 Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
 
 **Release**: 12, version 1.0.

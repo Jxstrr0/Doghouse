@@ -1,6 +1,6 @@
 {
-  "name": "Doghouse",
-  "short_name": "Doghouse",
+  "name": "Flare Stack",
+  "short_name": "Flare Stack",
   "description": "Run the brake, pumps and choke from the driller's cab, and catch the kick before it catches you.",
   "start_url": "./",
   "scope": "./",

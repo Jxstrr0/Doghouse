@@ -34,7 +34,7 @@ const CSP = [
 
 function securityPolicy(): Plugin {
   return {
-    name: 'doghouse-csp',
+    name: 'flarestack-csp',
     apply: 'build',
     transformIndexHtml(html) {
       return html.replace(
@@ -52,7 +52,7 @@ const PUBLIC_CORE = ['manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.p
 /** Writes sw.js beside the built game, listing the files to keep for offline play (src/pwa). */
 function serviceWorker(): Plugin {
   return {
-    name: 'doghouse-sw',
+    name: 'flarestack-sw',
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {

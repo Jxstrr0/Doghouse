@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import t from '../../src/data/tuning/audio.json';
-import { cuesBetween, dangerLit, machinery, snapshot, type SoundSnapshot } from '../../src/audio/cues';
+import { cuesBetween, dangerLit, machinery, sirenOnly, snapshot, type SoundSnapshot } from '../../src/audio/cues';
 import { LAMPS, type LampId, type LampLevel } from '../../src/sim/alarms';
 import { say } from '../../src/sim/radio';
 import { act, createTour, step, type Inputs } from '../../src/sim/tour';
@@ -42,6 +42,19 @@ describe('sound cues', () => {
   it('give one horn for several lamps going red together, and no chime with it', () => {
     const a = quiet();
     expect(kinds(a, withLamps(a, { kick: 'danger', gas: 'danger', loss: 'warn' }))).toEqual(['lampDanger']);
+  });
+
+  it('sound the H2S siren, not the horn, when H2S goes red, and the horn too if another lamp does', () => {
+    const a = quiet();
+    expect(kinds(a, withLamps(a, { h2s: 'danger' }))).toEqual(['h2sSiren']);
+    expect(kinds(a, withLamps(a, { h2s: 'danger', kick: 'danger' }))).toEqual(['h2sSiren', 'lampDanger']);
+    // The siren covers an amber lamp in the same frame.
+    expect(kinds(a, withLamps(a, { h2s: 'danger', gas: 'warn' }))).toEqual(['h2sSiren']);
+    // H2S amber is a chime like any lamp.
+    expect(kinds(a, withLamps(a, { h2s: 'warn' }))).toEqual(['lampWarn']);
+    expect(sirenOnly(withLamps(a, { h2s: 'danger' }))).toBe(true);
+    expect(sirenOnly(withLamps(a, { h2s: 'danger', kick: 'danger' }))).toBe(false);
+    expect(sirenOnly(withLamps(a, { kick: 'danger' }))).toBe(false);
   });
 
   it("don't chime for a lamp easing from red back to amber", () => {

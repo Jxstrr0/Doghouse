@@ -17,7 +17,7 @@
 import t from '../data/tuning/audio.json';
 import type { TourState } from '../sim/tour';
 import type { Urgency } from '../sim/radio';
-import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, snapshot, type Cue, type SoundSnapshot } from './cues';
+import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, sirenOnly, snapshot, type Cue, type SoundSnapshot } from './cues';
 import { voiceFile, voiceLineForEvent, type VoiceEvent } from './voice';
 
 export type Bus = 'alarms' | 'radio' | 'machinery';
@@ -116,6 +116,10 @@ export function createSound(): Sound {
         horn(e, now, t.horn.blasts, t.horn.blastSeconds, t.horn.level);
         lastHornAt = now;
         break;
+      case 'h2sSiren':
+        siren(e, now, t.siren.cycles, t.siren.level);
+        lastHornAt = now;
+        break;
       case 'lampWarn':
         chime(e, now, t.chime.warnHz, t.chime.level);
         break;
@@ -205,8 +209,10 @@ export function createSound(): Sound {
       setVolumes(e, volumes);
       for (const cue of cues) play(e, cue);
       // While any lamp stays red, the horn gives a quieter reminder now and then.
+      // With only H2S red, the reminder is one rise and fall of the siren.
       if (dangerLit(snap) && state.mode !== 'lost' && e.ctx.currentTime - lastHornAt >= t.horn.repeatSeconds) {
-        horn(e, e.ctx.currentTime, 1, t.horn.blastSeconds, t.horn.repeatLevel);
+        if (sirenOnly(snap)) siren(e, e.ctx.currentTime, 1, t.siren.repeatLevel);
+        else horn(e, e.ctx.currentTime, 1, t.horn.blastSeconds, t.horn.repeatLevel);
         lastHornAt = e.ctx.currentTime;
       }
       // The hum follows the rig ten times a second: plenty for the ear, and it
@@ -539,6 +545,31 @@ function horn(e: Engine, at: number, blasts: number, seconds: number, level: num
       osc.stop(start + seconds + 0.02);
     }
   }
+}
+
+/**
+ * The H2S siren: a wailing tone that sweeps up and back down, `cycles`
+ * times, through a low-pass filter. Nothing else on the rig sounds like it,
+ * so it can't be taken for the horn.
+ */
+function siren(e: Engine, at: number, cycles: number, level: number): void {
+  const s = t.siren;
+  const seconds = cycles * s.cycleSeconds;
+  const filter = e.ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = s.filterHz;
+  filter.connect(envelope(e, 'alarms', at, seconds, level, 0.05, 0.15));
+  const osc = e.ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(s.lowHz, at);
+  for (let i = 0; i < cycles; i++) {
+    const start = at + i * s.cycleSeconds;
+    osc.frequency.linearRampToValueAtTime(s.highHz, start + s.cycleSeconds / 2);
+    osc.frequency.linearRampToValueAtTime(s.lowHz, start + s.cycleSeconds);
+  }
+  osc.connect(filter);
+  osc.start(at);
+  osc.stop(at + seconds + 0.02);
 }
 
 /** Soft sine notes one after another (amber chime, all clear). */

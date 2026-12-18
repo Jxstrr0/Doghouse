@@ -181,6 +181,16 @@ script sheet with an ElevenLabs quote for Kelbo's yes before anything is
 generated; until then the radio shows the words with the radio crackle, as
 it does for any line without a recording.
 
+As built: when the H2S lamp goes red, the siren wails (a filtered sawtooth
+sweeping 480 to 1,100 Hz, three rises and falls; audio.json `siren`)
+instead of the horn; the horn still sounds if another lamp goes red with
+it. While H2S is the only red lamp, the quiet reminder every 12 seconds is
+one siren cycle. The floorhand says the crew is on air
+(`radio.h2sOnAir`) once the masks are on, and on a sour well the toolpush's
+morning briefing names the sour zone (`radio.h2sBriefing`). Kelbo said yes
+to the voice quote on 18 Dec 2026; the recorded lines are wired by the
+voice thread.
+
 ## 8. Targets for the balance bot
 
 | Target | Value |

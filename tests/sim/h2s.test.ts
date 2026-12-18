@@ -53,6 +53,13 @@ function holdGas(s: TourState, units: number): void {
 }
 
 describe('the H2S reading', () => {
+  it('is named in the toolpush’s briefing on a sour well, and not on a sweet one', () => {
+    const s = sourTour(4400);
+    const call = s.radio.calls.find((c) => c.key === 'radio.h2sBriefing');
+    expect(call?.params.depthFt).toBe(Math.round(sour.layers[9]!.topFt / 100) * 100);
+    expect(createTour('practice', 'sweet').radio.calls.some((c) => c.key === 'radio.h2sBriefing')).toBe(false);
+  });
+
   it('comes from the sourest layer the bit has opened below the shoe', () => {
     expect(sourWell(sour)).toBe(true);
     expect(sourWell(practice)).toBe(false);
@@ -114,8 +121,11 @@ describe('breathing air', () => {
     step(s, GOOD, 1);
     expect(s.h2s.masks).toBe('donning');
     expect(s.radio.calls.some((c) => c.key === 'radio.h2sMasks')).toBe(true);
+    expect(s.radio.calls.some((c) => c.key === 'radio.h2sOnAir')).toBe(false);
     for (let i = 0; i < h2sTuning.maskUpMinutes * 60; i++) step(s, GOOD, 1);
     expect(s.h2s.masks).toBe('on');
+    // The floorhand says they're on air, once.
+    expect(s.radio.calls.filter((c) => c.key === 'radio.h2sOnAir')).toHaveLength(1);
     holdGas(s, 2); // 4 ppm
     for (let i = 0; i < h2sTuning.maskClearMinutes * 60 + 2; i++) {
       holdGas(s, 2);

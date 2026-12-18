@@ -20,6 +20,16 @@
     "repeatLevel": 0.3,
     "lostSeconds": 2.2
   },
+  "siren": {
+    "about": "The H2S siren (docs/rules/COLDSPRING.md, section 7): a filtered sawtooth that sweeps from lowHz up to highHz and back over cycleSeconds, cycles times, when the H2S lamp goes red (the crew is called onto breathing air). While H2S is the only red lamp, the horn's quiet reminder every repeatSeconds is one siren cycle at repeatLevel instead.",
+    "lowHz": 480,
+    "highHz": 1100,
+    "cycleSeconds": 1.4,
+    "cycles": 3,
+    "filterHz": 2800,
+    "level": 0.45,
+    "repeatLevel": 0.25
+  },
   "chime": {
     "about": "A lamp going amber: two soft rising notes. All clear (the last lit lamp goes dark): one low falling note.",
     "warnHz": [660, 880],

@@ -218,6 +218,38 @@ an older save loads with open salt untouched and the tool alive.
   card's one line about each crew is by its stars.
 - Save version 13 carries it (`career.crew`, `tour.crew.stars`).
 
+## As built (salt, heat and oil-based mud)
+
+- Oil-based mud is a plan-screen pick (Kelbo, 18 Dec 2026) wherever the
+  region has `oilMud` in `regions.json` (Fireweed now, Ossara when it comes
+  in). Prices in `drilling.json` `mud.oil`: the whole 450 bbl system at
+  $110 a barrel at spud, $140 a barrel lost instead of $45, weight-ups
+  ×1.5. In return: open-hole friction drops (`path.json` `muOil`), shale
+  doesn't swell and salt doesn't wash out. Footage and turnkey are priced
+  on water-based mud, so oil-based is Sundog's cost there; on daywork the
+  operator pays and the budget follows the plan.
+- Salt as section 3 (`salt.json`, `src/sim/salt.ts`): creep against
+  reaming, HOLE % and drag, "tight on the connection" past 10%, washout
+  slowing the mud (built as a higher cleaning velocity) and raising the
+  poor-cement chance. **Stuck pipe isn't built**: the game has no stuck
+  pipe or jarring yet, so tight salt costs ROP (HOLE %) and drag but never
+  sticks the string. That is for Kelbo: build stuck pipe and the jar
+  sequence, or leave salt as a slow-down.
+- Heat as section 4 (`heat.json`, `src/sim/heat.ts`): the bottom of the
+  hole cools toward the circulating temperature with the pumps on and
+  heats back with them off. Over 300 °F the MWD goes dark: the section
+  gauge's inclination and zone read `--`, the DD makes no new calls, and a
+  drilling break is called a bottoms-up late. Simplification: the mud
+  logger's new-rock call still comes at the bit. The TEMP gauge still
+  reads the static temperature at the bit, as before.
+- Crew heat: over 104 °F the incident chance is ×1.25 (the card names
+  "Working in the heat"), connections take ×1.15 and the crew tires from
+  hour 6. No well before Ossara is that hot, so nothing changes yet.
+- Oil-based mud doesn't hide kicks the way real gas-in-oil-mud can (gas
+  dissolves and comes out near surface): a simplification for now.
+- The high-temperature MWD upgrade comes with the heavy desert rig.
+- Save version 14 carries it (`tour.salt`, `tour.heat`, `plan.mud`).
+
 ## Picks for Kelbo to check
 
 Every number above is my pick unless it says "plan v2". The ones that

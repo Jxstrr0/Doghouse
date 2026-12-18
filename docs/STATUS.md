@@ -255,7 +255,9 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
       screen, par and the Hole view by true vertical depth
 - [x] Pads and walking the triple (save version 13, with the crew's stars)
 - [x] Toolpush, crew skill and the Crew card
-- [ ] The heavy desert rig, salt creep and washout, heat and the MWD
+- [x] Oil-based mud on the plan screen (Kelbo, 18 Dec 2026), salt creep
+      and washout, heat and the MWD going dark (save version 14)
+- [ ] The heavy desert rig and the high-temperature MWD
 - [ ] Ossara Dunes region
 - [ ] Templates for both regions, the balance bot on them
 - [ ] Release 0.9.0.0

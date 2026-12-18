@@ -54,7 +54,13 @@
     "driftPpgPer1000Ft": 0.08,
     "dollarsPerBbl": 45,
     "weightUpDollarsPerPpgBbl": 12,
-    "activeSystemBbl": 450
+    "activeSystemBbl": 450,
+    "oil": {
+      "about": "Oil-based mud (Kelbo, 18 Dec 2026: a plan-screen pick where the region offers it, regions.json oilMud). The whole active system is built from oil-based mud at spud for systemDollarsPerBbl a barrel; every barrel lost costs dollarsPerBbl and a weight-up costs weightUpFactor times water-based mud's. In return: lower friction in open hole (path.json friction muOil), no shale swelling, and no salt washout.",
+      "systemDollarsPerBbl": 110,
+      "dollarsPerBbl": 140,
+      "weightUpFactor": 1.5
+    }
   },
   "gas": {
     "about": "Gas units at the shakers. Background wanders between backgroundMin and backgroundMax. A connection with a thin overbalance brings a spike of connectionMin to connectionMax a bottoms-up later. Kick gas adds unitsPerKickBbl for each bbl it held at kickGasRefPsi as it leaves the hole, oil kicks unitsPerOilBbl, and both fade over decayMinutes. When the mud's overbalance on the rock at the bit (true pore pressure, any rock) is thinner than creepMarginPpg, background gas creeps up by as much as creepUnits, following over about creepMinutes: one way a hidden transition zone shows itself. Connection gas reads the same overbalance as well as the open sands'.",

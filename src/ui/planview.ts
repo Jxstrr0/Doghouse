@@ -14,6 +14,7 @@ import {
   casingRange,
   defaultChoices,
   makePlan,
+  mudChoices,
   offeredContracts,
   parFor,
   parProfit,
@@ -63,6 +64,8 @@ export interface PlanView {
   casingLine: string;
   sections: PlanSectionView[];
   bits: PlanCard[];
+  /** Water-based or oil-based mud: empty where the region offers only water-based. */
+  muds: PlanCard[];
   contracts: PlanCard[];
   rows: [string, string][];
   /** True when the plan loses money even at par. */
@@ -125,6 +128,19 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       picked: bit === plan.bit,
     };
   });
+  // The mud system (Kelbo, 18 Dec 2026): oil-based costs more but slides
+  // easier in a long lateral and leaves shale and salt alone.
+  const offered = mudChoices(well);
+  const muds: PlanCard[] =
+    offered.length < 2
+      ? []
+      : offered.map((mud) => ({
+          id: mud,
+          title: tDynamic(`plan.mud.${mud}`),
+          note: tDynamic(`plan.mud.note.${mud}`),
+          figure: t('plan.mud.cost', { dollars: f.money(parFor(well, { ...plan, mud }).mudDollars) }),
+          picked: mud === (plan.mud ?? 'water'),
+        }));
   const contracts: PlanCard[] = offeredContracts(well).map((contract) => ({
     id: contract,
     title: tDynamic(`contract.${contract}`),
@@ -185,6 +201,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
         : t('plan.casing.at', { depth: plan.casingPoints.map((ft) => f.full(f.depth, ft)).join(', ') }),
     sections: sectionText(f, well, plan),
     bits,
+    muds,
     contracts,
     rows: [
       [t('plan.row.par'), hours(plan.parHours)],

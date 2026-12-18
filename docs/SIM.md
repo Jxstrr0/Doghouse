@@ -159,6 +159,42 @@ full, the neighbouring pair whose blend changes least (volume times change
 in weight) is blended, and a blend with mud in it is mud, so the kill mud
 front stays sharp and a sliver of oil never passes for a big kick.
 
+## Hook load and the brake (`hookload.ts`)
+
+The weight indicator reads the hook load: everything hanging from the
+travelling block. Weight on bit is what the block lets down onto the bit, so
+`WOB = off-bottom weight - hook load`, which is how a driller reads it.
+Numbers are in `hookload.json`.
+
+| What | Formula | Notes |
+| --- | --- | --- |
+| Buoyancy | `BF = 1 - MW / 65.5` | 0.847 in 10 ppg mud |
+| Tube weight | `3.4 x pi/4 x (OD^2 - ID^2)` lb/ft | drill pipe x 1.08 for tool joints: 4.5 in pipe 16.2 lb/ft, 6.25 in collars 90.8 |
+| String in mud | `(collars + pipe) x BF` | collars at the bottom (780 ft on the single, 930 on the double), sized so the rig's top weight on bit stays inside 85% of their weight in mud |
+| Hook load | block + string in mud - WOB | picking up adds the drag; sliding down without turning takes off 80% of it; in the slips the hook holds only the block (12 klb single, 35 double) |
+| Stretch | `k = E x A / L` | klb per ft of block travel; 3,000 ft of 4.5 in pipe is 44 klb a foot |
+| Brake feed | `60 ft/min x release^2` | release 0 is the brake set, 1 fully off; a quarter off is 225 ft/hr |
+| Weight under the brake | `dW/dt = k x (feed - ROP)` | solved each step with the drilling rate at the new weight, so it is steady at any stiffness |
+
+**The brake** (the landscape cab, `inputs.brakeRelease`) lets the block down;
+the weight follows. Off bottom the block comes down at the feed until the
+bit tags bottom; on bottom the weight builds when the block comes down faster
+than the bit drills and drills off when it comes down slower. Held still, the
+weight settles where the drilling rate matches the feed, so hard rock stacks
+more weight for the same handle, and a drilling break drills the weight off.
+The weight can't pass what the string weighs in mud. Past the rig's top
+weight on bit the bit founders (it drills no faster) and wears 0.1% a foot
+per 10 klb over, and the floorhand calls it.
+
+**The fader** (portrait, and anyone who switches it on) sets the weight
+straight, as before. A connection, flow check, shut-in or trip leaves the bit
+5 ft off bottom with no weight on it.
+
+The weight indicator through a connection: picking up (heavy, with drag),
+in the slips (the block alone), then slacking off. On a trip the string
+shortens on the way out and grows on the way back in. At its deepest the
+single nears its 150 klb hook load when picking up with drag.
+
 ## Known simplifications
 
 - Vertical wells only so far (TVD = MD). Horizontals come with Fireweed Basin.

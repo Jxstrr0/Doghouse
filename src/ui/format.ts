@@ -130,6 +130,9 @@ export function radioValue(f: Formatter, name: string, value: number | string): 
       return f.full(f.pressure, value);
     case 'ftHr':
       return f.full(f.rate, value);
+    case 'klb':
+    case 'maxKlb':
+      return f.full(f.weight, value);
     case 'pct':
       return `${num(value)}%`;
     case 'hours':

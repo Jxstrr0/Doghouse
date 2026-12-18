@@ -17,11 +17,11 @@ import {
 describe('the cloud copy', () => {
   it('round-trips every slot and only uses letters the Worker accepts', () => {
     const codes = [
-      { slot: 1 as const, code: 'DOG1:abc-_09.abcdefg' },
-      { slot: 3 as const, code: 'DOG1:xyz.1234567' },
+      { slot: 1 as const, code: 'FLR1:abc-_09.abcdefg' },
+      { slot: 3 as const, code: 'FLR1:xyz.1234567' },
     ];
     const copy = cloudCopy(codes);
-    expect(copy.startsWith('DOG1:')).toBe(true);
+    expect(copy.startsWith('FLR1:')).toBe(true);
     expect(/^[A-Za-z0-9+/=_.:$-]+$/.test(copy)).toBe(true); // the saves Worker's BACKUP_CHARS
     expect(readCloudCopy(copy)).toEqual(codes);
   });
@@ -29,6 +29,13 @@ describe('the cloud copy', () => {
   it('ignores anything that is not a slot code', () => {
     expect(readCloudCopy('DOG1:a.b$9$junk$1$DOG1:c.d$2$DOG1:e.f$2')).toEqual([{ slot: 2, code: 'DOG1:c.d' }]);
     expect(readCloudCopy('')).toEqual([]);
+  });
+
+  it('reads a copy made while the game was called Doghouse, old and new codes mixed', () => {
+    expect(readCloudCopy('DOG1:a.b$1$FLR1:c.d$3')).toEqual([
+      { slot: 1, code: 'DOG1:a.b' },
+      { slot: 3, code: 'FLR1:c.d' },
+    ]);
   });
 });
 

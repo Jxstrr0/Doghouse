@@ -2,8 +2,8 @@
 // Adapted from Hull-Down src/persist/passport.ts (17 Dec 2026)
 //
 // The Passport collects a small "stamp" from every Longlight game: its id,
-// version and a few headline numbers. This builds Doghouse's stamp from the
-// career and keeps it in localStorage under `doghouse.passport`, where the
+// version and a few headline numbers. This builds Flare Stack's stamp from the
+// career and keeps it in localStorage under `flarestack.passport`, where the
 // bridge page (public/passport-stamp.html) lets the Passport read it. The
 // "Add to Longlight Passport" button on the pause card sends the same stamp
 // by link.
@@ -18,8 +18,8 @@ import { t, tDynamic } from '../data/strings';
 import { daysSinceLostTime, type Career } from './career';
 import { makeStamp, openPassport, passportSupported, saveStamp, type PassportStamp, type PassportStat } from '../passportStamp';
 
-export const PASSPORT_KEY = 'doghouse.passport';
-export const PASSPORT_GAME = 'doghouse';
+export const PASSPORT_KEY = 'flarestack.passport';
+export const PASSPORT_GAME = 'flarestack';
 
 /** The stamp for a career, or null before its first well is handed over (so a new career never wipes a proud stamp). */
 export function careerStamp(career: Career | null, ver: string): PassportStamp | null {

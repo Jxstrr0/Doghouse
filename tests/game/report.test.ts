@@ -110,7 +110,7 @@ describe('the well report', () => {
 
   it('names the share card after the well and the local date, nothing personal', () => {
     const name = shareFileName(report(handedOver()).wellId, new Date(2026, 11, 17, 23, 30));
-    expect(name).toBe('doghouse-practice-2026-12-17.png');
+    expect(name).toBe('flarestack-practice-2026-12-17.png');
   });
 });
 

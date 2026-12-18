@@ -1,5 +1,5 @@
 // Every outside file must be credited before it ships.
-// Pattern from Season Ticket's tests/credits.test.ts, written fresh for Doghouse.
+// Pattern from Season Ticket's tests/credits.test.ts, written fresh for Doghouse (now Flare Stack).
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';

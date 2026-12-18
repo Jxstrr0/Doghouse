@@ -1,12 +1,15 @@
 // Adapted from Lombard src/game/save/code.ts (17 Dec 2026)
 //
-// The save code: "DOG1:" + base64url(deflate(JSON)) + "." + checksum.
+// The save code: "FLR1:" + base64url(deflate(JSON)) + "." + checksum.
 //
-//   DOG1:<payload>.<checksum>
+//   FLR1:<payload>.<checksum>
 //
 // - payload: base64url (no padding) of the raw deflate of the save's JSON.
-// - checksum: FNV-1a (32 bit) of "DOG1:" + payload, base36, 7 characters.
+// - checksum: FNV-1a (32 bit) of "FLR1:" + payload, base36, 7 characters.
 //   A cut-off or edited paste fails the checksum instead of loading garbage.
+// - Codes made while the game was called Doghouse (until 18 Dec 2026) start
+//   "DOG1:" instead, with the checksum over "DOG1:" + payload. They load the
+//   same way; new codes are always FLR1:.
 //
 // Decoding forgives what chat and notes apps do to pasted text (spaces, line
 // breaks, smart dashes, quotes or words around the code) but is strict about
@@ -21,7 +24,27 @@ import { t, type StringKey } from '../../data/strings';
 import saveTuning from '../../data/tuning/save.json';
 import { migrate, SaveFormatError, type SaveData } from './migrations';
 
-export const SAVE_CODE_PREFIX = 'DOG1:';
+export const SAVE_CODE_PREFIX = 'FLR1:';
+/** Starts of older codes that still load: Doghouse's, from before the rename. */
+export const OLD_CODE_PREFIXES: readonly string[] = ['DOG1:'];
+const ALL_PREFIXES = [SAVE_CODE_PREFIX, ...OLD_CODE_PREFIXES];
+
+/**
+ * Where a code starts in some text, and with which prefix (the first one in
+ * the text wins; case doesn't matter), or null if there's none.
+ */
+export function findCode(text: string): { at: number; prefix: string } | null {
+  const upper = text.toUpperCase();
+  let best: { at: number; prefix: string } | null = null;
+  for (const prefix of ALL_PREFIXES) {
+    const at = upper.indexOf(prefix);
+    if (at >= 0 && (!best || at < best.at)) best = { at, prefix };
+  }
+  return best;
+}
+
+/** True if this text starts with a save code prefix, new or old. */
+export const startsLikeCode = (text: string): boolean => findCode(text)?.at === 0;
 const CHECKSUM_LEN = 7;
 
 /** A code that can't be loaded. `message` is player-facing, from the string table. */
@@ -107,16 +130,17 @@ export function decodeSaveCode(code: string): SaveData {
   if (text.length > saveTuning.maxCodeChars) throw new SaveCodeError('save.error.tooLong');
 
   // Quotes, brackets or a sentence before the code are skipped by finding the prefix.
-  const start = text.toUpperCase().indexOf(SAVE_CODE_PREFIX);
-  if (start < 0) throw new SaveCodeError('save.error.notCode');
+  const found = findCode(text);
+  if (!found) throw new SaveCodeError('save.error.notCode');
+  const { prefix } = found;
 
-  const rest = text.slice(start + SAVE_CODE_PREFIX.length);
+  const rest = text.slice(found.at + prefix.length);
   const dot = rest.indexOf('.');
   if (dot < 0) throw new SaveCodeError('save.error.cutOff');
   const payload = rest.slice(0, dot);
   const given = rest.slice(dot + 1, dot + 1 + CHECKSUM_LEN).toLowerCase();
   if (given.length < CHECKSUM_LEN) throw new SaveCodeError('save.error.cutOff');
-  if (checksum(SAVE_CODE_PREFIX + payload) !== given) throw new SaveCodeError('save.error.damaged');
+  if (checksum(prefix + payload) !== given) throw new SaveCodeError('save.error.damaged');
 
   let json: string;
   try {

@@ -11,9 +11,12 @@ const version = readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim
 // Every outside address the game talks to must be listed here, and nothing else:
 // Cloudflare's cookieless visit counter (its script and where it reports) and
 // PostHog's anonymous play counts (src/game/analytics.ts), Kelbo, 17 Dec 2026;
-// Longlight's cloud saves, Doghouse's own folder only (src/game/save/cloud.ts,
+// Longlight's cloud saves, this game's own folder only (src/game/save/cloud.ts,
 // the studio wire-up Kelbo asked for in milestone 7), and the account
-// service's yes-or-no Supporter answer (src/game/supporter.ts).
+// service's yes-or-no Supporter answer (src/game/supporter.ts). The game's old
+// address, where the hand-over page that brings Doghouse saves across lives
+// (src/game/save/moved.ts; Kelbo asked for the rename and its rollover, 18 Dec 2026).
+// Nothing else may be framed.
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://static.cloudflareinsights.com",
@@ -22,6 +25,7 @@ const CSP = [
   "font-src 'self'",
   "media-src 'self' blob:",
   "connect-src 'self' https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/flarestack/ https://account.longlight.games/api/me",
+  "frame-src https://doghouse.longlight.games",
   "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

@@ -3,12 +3,12 @@
 How Doghouse keeps a tour. Milestone 3 builds this up in steps: the save code
 first, then three slots with autosave, then save safety.
 
-## The save code (`DOG1:`)
+## The save code (`FLR1:`, and `DOG1:` from before the rename)
 
 `src/game/save/code.ts`, adapted from Lombard. A save is JSON, packed with
 deflate (fflate), written in base64url and followed by a short checksum:
 
-    DOG1:<packed save>.<checksum>
+    FLR1:<packed save>.<checksum>
 
 Pasting forgives what chat and notes apps do (spaces, line breaks, curly
 quotes, dashes, a lowercase prefix, words around the code). Anything else is
@@ -17,15 +17,15 @@ decoded on the phone only: never send, log or commit a player's code.
 
 ## Where saves live
 
-- **The tour being played**: localStorage `doghouse.tour.v1`, written every
+- **The tour being played**: localStorage `flarestack.tour.v1`, written every
   5 seconds of play, on pause and when the page hides. localStorage finishes
   before a page closes, so this copy is always the newest.
-- **Three save slots**: IndexedDB database `doghouse`, store `slots`, keyed
+- **Three save slots**: IndexedDB database `flarestack`, store `slots`, keyed
   by slot number (`src/game/save/slots.ts`, a small wrapper with no
   library). The slot being played is written at each connection, each lamp
   change, on pause and on hide. Where IndexedDB won't open, the slots use
-  localStorage `doghouse.slot.<n>`; with no storage at all the slots hide.
-- **Which slot is being played**: localStorage `doghouse.slots.v1`. A save
+  localStorage `flarestack.slot.<n>`; with no storage at all the slots hide.
+- **Which slot is being played**: localStorage `flarestack.slots.v1`. A save
   from before slots (0.2.0.0) becomes slot 1's tour.
 - Switching slots writes the tour being played into its slot first; if that
   write fails, the switch is refused so nothing is lost. An empty slot starts
@@ -33,6 +33,29 @@ decoded on the phone only: never send, log or commit a player's code.
 - **Two tabs**: when another tab saves the tour (the `storage` event), this
   tab stops saving and its pause card offers "Load the newer save", so an
   older copy never lands on top of a newer one.
+
+## Saves from when the game was called Doghouse
+
+Kelbo renamed the game Flare Stack on 18 Dec 2026 (a Steam name clash), and it
+moved from doghouse.longlight.games to flarestack.longlight.games. Browsers keep
+saves per address, so `src/game/save/moved.ts` brings them across at boot,
+before anything reads a save. It never deletes an old copy.
+
+- **Old names on this address** (once, `flarestack.moved.local`): `doghouse.*`
+  keys and the IndexedDB `doghouse` slots are copied to the `flarestack` names
+  wherever those are empty.
+- **From the old address** (on the live game only, until it answers,
+  `flarestack.moved.v1`, five tries at most): a hidden frame opens
+  `https://doghouse.longlight.games/move.html`, served by the studio's
+  `longlight-moved` Worker (Kelbo.Website `.github/worker/moved.js`). It posts
+  the old keys and slots to this address only; the page policy allows that one
+  frame. With no tour here yet, everything comes across as it was. Otherwise
+  empty keys are filled, old slots go into empty slots, and the old tour being
+  played gets a free slot; whatever doesn't fit stays at the old address.
+- **Codes**: new save codes start `FLR1:`; `DOG1:` codes, backup files and
+  cloud copies still load (the checksum covers whichever prefix the code has).
+- **Cloud backup**: the saves Worker's `flarestack` folder keeps its rows under
+  `doghouse`, so a cloud code made before the rename finds its copy.
 
 ## What a save holds
 
@@ -76,11 +99,11 @@ like.
   and Safari decide quietly; Firefox may ask the player. The Backups group
   says whether the browser promised.
 - **Backup file:** "Save a backup file" makes
-  `doghouse-backup-YYYY-MM-DD.txt` with one line per slot (`Slot 2: DOG1:...`)
+  `flarestack-backup-YYYY-MM-DD.txt` with one line per slot (`Slot 2: FLR1:...`)
   and hands it to the share sheet (Save to Files on iPhone), or downloads it.
   "Load a backup file" reads one back and, after a hold, puts each tour in its
   slot. A file holding a single bare code goes in the paste box instead.
 - **Last backup:** copying a save code or saving a backup file counts.
-  It's kept in localStorage `doghouse.backup.v1`.
+  It's kept in localStorage `flarestack.backup.v1`.
 - **Reminder:** with progress and no backup for `backupReminderDays` (14),
   a quiet amber line shows at the top of the pause card.

@@ -1,6 +1,6 @@
 // Save slots: three tours kept in IndexedDB (fake-indexeddb here), a
 // localStorage fallback, switching that never loses the tour being played,
-// and the active slot under a doghouse.* key.
+// and the active slot under a flarestack.* key.
 
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,7 +62,7 @@ describe('the slot store', () => {
     expect((await store.get(2))?.savedAt).toBe(300);
   });
 
-  it('falls back to localStorage under doghouse.* when IndexedDB will not open', async () => {
+  it('falls back to localStorage under flarestack.* when IndexedDB will not open', async () => {
     vi.stubGlobal('indexedDB', undefined);
     const storage = fakeStorage();
     vi.stubGlobal('localStorage', storage);
@@ -70,7 +70,7 @@ describe('the slot store', () => {
     expect(store.kind).toBe('local');
     await store.put({ slot: 2, savedAt: 5, save: playedSave(60) });
     expect((await store.get(2))?.save.tour.seconds).toBe(60);
-    expect(storage.key(0)).toBe('doghouse.slot.2');
+    expect(storage.key(0)).toBe('flarestack.slot.2');
   });
 
   it('keeps nothing, and says so, with no storage at all', async () => {
@@ -118,13 +118,13 @@ describe('switching slots', () => {
 });
 
 describe('the active slot', () => {
-  it('is slot 1 for a save from before slots, and remembered under doghouse.*', () => {
+  it('is slot 1 for a save from before slots, and remembered under flarestack.*', () => {
     const storage = fakeStorage();
     vi.stubGlobal('localStorage', storage);
     expect(activeSlot()).toBe(1);
     setActiveSlot(3);
     expect(activeSlot()).toBe(3);
-    expect(storage.key(0)?.startsWith('doghouse.')).toBe(true);
+    expect(storage.key(0)?.startsWith('flarestack.')).toBe(true);
     storage.setItem(storage.key(0)!, '{"active":7}');
     expect(activeSlot()).toBe(1);
   });

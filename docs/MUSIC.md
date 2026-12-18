@@ -8,8 +8,7 @@ is generated until Kelbo says yes to a written quote (CLAUDE.md, Money).
 
 ## The tracks
 
-Seven tracks of about two minutes, each made to loop, and three short
-stingers (plan v2.1's estimate: 7 tracks and 3 stingers).
+Seven pieces of about two minutes and three short stingers (plan v2.1's estimate: 7 tracks and 3 stingers).
 
 | File | Plays | Feel |
 | --- | --- | --- |
@@ -30,19 +29,27 @@ one game.
 
 ## When it plays
 
+Kelbo's rule (18 Dec 2026): keep recorded audio modest and never saturate
+the game. The rig sounds stay in front; music is the quietest layer and
+mostly silence.
+
+- **Once, never looped.** Each piece plays through once and ends.
 - **Off the rig floor** (start screen, career, job board, rig shop, plan
-  screen, well report): the region's track (the menu track off a region's
-  screens) at the Music slider's level.
-- **In the cab**: the region's track `cabDuckDb` (−18 dB) under its level,
-  under the machinery, only while the well is calm.
+  screen, well report): a piece starts on arriving (the region's on its
+  screens, the menu's elsewhere), then nothing until `gapMenuSeconds`
+  (5 minutes) after it ended.
+- **In the cab, rarely**: only once the well has been calm for
+  `calmSeconds` (3 minutes) and `gapCabSeconds` (15 minutes) have passed
+  since the last piece ended, `cabDuckDb` (−18 dB) under the slider's level.
 - **Never during well control or a stop-work**: the music fades out over
   2 s when any lamp turns amber or red, at a shut-in, through a kill or a
   flow check, at a stop-work call or an incident, and in the blowout scene.
-  It comes back over 8 s after `calmSeconds` (120 real seconds) with every
-  lamp dark.
-- Stingers play once, over the report's opening, then the track fades in.
+  That piece is over; the next waits for the calm and the gap again.
+- **Quiet by default**: the Music slider starts at `defaultVolume` (0.35).
+- Stingers play once, over the report's opening.
 
-Starting values in `src/data/tuning/audio.json` `music`.
+Starting values in `src/data/tuning/music.json`; the rules are
+`src/audio/music.ts`.
 
 ## Files and loading
 
@@ -63,8 +70,8 @@ Starting values in `src/data/tuning/audio.json` `music`.
 
 ## Cost
 
-Plan v2.1's estimate (17 Dec 2026): about 12,500 credits for seven 2-minute
-tracks and about 700 for three stingers. A fresh quote from the ElevenLabs
-estimate calls (free) goes to Kelbo on a card first, with the account's
-credits left; one yes covers one batch. Music can be made region by region
-instead if he'd rather spread it out.
+Quoted at 12,803 credits for all ten, one take each (18 Dec 2026, the
+ElevenLabs estimate call); Kelbo said yes on a card the same day. The run
+charged about 6,980 credits (974 for each 2-minute piece, 49 to 65 for a
+stinger). ElevenLabs flow: "Flare Stack — region music v1". That yes is used
+up: any redo or new piece needs a new quote and a yes.

@@ -1,5 +1,5 @@
 {
-  "note": "One row for every outside file in the game (models, textures, skies, sounds, fonts, voices, music). Add the row BEFORE the file enters the repo. `file` is the path under public/ (for example assets/sky/night_snow.ktx2), a path from the repo's top starting tools/ for a source file a build script turns into game files (the Blender rig's textures, copied into public/packs/), or npm:<package> for a font or library bundled from npm. ElevenLabs files carry their generation id in `changes`. Run `npm run credits` after editing to rewrite CREDITS.md; the tests fail if a file has no row or CREDITS.md is out of date.",
+  "note": "One row for every outside file in the game (models, textures, skies, sounds, fonts, voices, music). Add the row BEFORE the file enters the repo. `file` is the path under public/ (for example assets/sky/night_snow.ktx2), a path from the repo's top starting tools/ for a source file a build script turns into game files (the Blender rig's textures, copied into public/packs/), npm:<package> for a font or library bundled from npm, or the full address of a file served from the studio's assets host (https://assets.longlight.games/flarestack/..., kept in Jxstrr0/longlight-assets files/flarestack/, never in this repo). ElevenLabs files carry their generation id in `changes`. Run `npm run credits` after editing to rewrite CREDITS.md; the tests fail if a file has no row or CREDITS.md is out of date.",
   "rows": [
     {
       "id": "font-001",
@@ -1507,6 +1507,116 @@
       "changes": "generation JSNHfpnhkrzASOymZ9j5; re-encoded to mono 24 kHz 48 kbps for the radio",
       "fetched": "2026-12-18",
       "used_in": "crew radio: radio.h2sOnAir"
+    },
+    {
+      "id": "music-001",
+      "file": "https://assets.longlight.games/flarestack/music/menu-v1.mp3",
+      "title": "Sundog (menu theme), instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation 5jZkjqZxkDbmlrOU5lF2; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: start screen, career, job board and rig shop"
+    },
+    {
+      "id": "music-002",
+      "file": "https://assets.longlight.games/flarestack/music/esker-v1.mp3",
+      "title": "Esker Plains, instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation DnPZIVSDY0c8ISsC7MzV; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: Esker Plains screens and, rarely, its cab"
+    },
+    {
+      "id": "music-003",
+      "file": "https://assets.longlight.games/flarestack/music/coldspring-v1.mp3",
+      "title": "Coldspring Foothills, instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation PxaLDhYUwIgfVTaP0bOl; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: Coldspring Foothills screens and, rarely, its cab"
+    },
+    {
+      "id": "music-004",
+      "file": "https://assets.longlight.games/flarestack/music/fireweed-v1.mp3",
+      "title": "Fireweed Basin, instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation bvL1fCiF4J33nyRbniOT; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: Fireweed Basin screens and, rarely, its cab"
+    },
+    {
+      "id": "music-005",
+      "file": "https://assets.longlight.games/flarestack/music/ossara-v1.mp3",
+      "title": "Ossara Dunes, instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation f9FTt0vvxkBtXWDOTJA7; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: Ossara Dunes screens and, rarely, its cab"
+    },
+    {
+      "id": "music-006",
+      "file": "https://assets.longlight.games/flarestack/music/greybanks-v1.mp3",
+      "title": "Grey Banks, instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation yTncswoj3PO5rLZD97j7; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: Grey Banks screens and, rarely, its cab"
+    },
+    {
+      "id": "music-007",
+      "file": "https://assets.longlight.games/flarestack/music/frostbank-v1.mp3",
+      "title": "Frostbank, instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation vQAiCUIdwfCGBLqt6bIV; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: Frostbank screens and, rarely, its cab"
+    },
+    {
+      "id": "music-008",
+      "file": "https://assets.longlight.games/flarestack/music/sting-td-v1.mp3",
+      "title": "Handed over (stinger), instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation mwZdNXJYOQUl7E9zzNT8; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: well report: a well handed over"
+    },
+    {
+      "id": "music-009",
+      "file": "https://assets.longlight.games/flarestack/music/sting-promotion-v1.mp3",
+      "title": "Promotion (stinger), instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation xI0DJCbWlaFQ3m7jNlr4; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: a promotion"
+    },
+    {
+      "id": "music-010",
+      "file": "https://assets.longlight.games/flarestack/music/sting-lost-v1.mp3",
+      "title": "Well lost (stinger), instrumental music",
+      "author": "ElevenLabs music (eleven_music_v2_5), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation RvVAXURQ4GpUAWgjh3K7; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
+      "fetched": "2026-12-18",
+      "used_in": "region music: well report: a lost well"
     }
   ]
 }

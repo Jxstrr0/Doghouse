@@ -210,6 +210,7 @@ export const en = {
   'action.openUp': 'Open up',
   'action.casing': 'Casing',
   'action.runCasing': 'Run casing',
+  'action.weatherWait': 'Weather wait: seas {sea}',
   'action.steamLines': 'Steam lines',
   'action.treatMud': 'Treat mud',
   'action.bitTrip': 'Bit trip',

@@ -186,5 +186,98 @@
     "litGain": 1.4,
     "waveHz": 0.9,
     "waveM": 0.12
+  },
+  "cabin": {
+    "about": "The inside of the doghouse in the landscape cab (src/render/cabin.ts, milestone 9). Metres in the seat's frame: the driller's eyes at 0, -z ahead toward the well, +y up, +x right. glass is the front window's opening (z its plane) with the mullion; roofWindow is the opening in the ceiling over the front of the cab, where the derrick shows when the view tilts up after the block. The console stands under the sill with its two screens (tilted back tiltDeg toward the eyes); the armrests carry the brake handle (left) and the rotary joystick (right). The brake leans back setDeg with the brake set and forward to offDeg fully off (positive leans toward the driller). aim replaces the camera's tableAt and blockAt while the cab shows: the driller looks straighter out of the glass, and up through the roof window as the block climbs. gaze is looking around (src/render/gaze.ts): how far the head turns each way, how much a tap leans in (zoom), and how long after the last touch (returnAfterS) the eyes drift back to the work, easing at returnPerSecond; a touch that moves less than tapPx pixels is a tap. nightLight is how bright the steel stays at night, as a share of daylight; full daylight is a sky light (hemi) of dayHemi. Starting values, tuned by eye.",
+    "glass": {
+      "z": -0.85,
+      "left": -0.75,
+      "right": 0.75,
+      "bottom": -0.28,
+      "top": 0.55,
+      "mullionX": -0.22
+    },
+    "halfWidth": 1.1,
+    "wallThick": 0.06,
+    "floorY": -1.2,
+    "ceilingY": 0.68,
+    "backZ": 0.6,
+    "roofWindow": {
+      "left": -0.55,
+      "right": 0.55,
+      "front": -0.78,
+      "back": -0.05
+    },
+    "console": {
+      "left": -0.6,
+      "right": 0.6,
+      "front": -0.85,
+      "back": -0.6,
+      "top": -0.4
+    },
+    "screens": {
+      "x": [
+        -0.25,
+        0.25
+      ],
+      "y": -0.38,
+      "z": -0.73,
+      "width": 0.34,
+      "height": 0.13,
+      "tiltDeg": 60
+    },
+    "annunciator": {
+      "count": 12,
+      "left": -0.5,
+      "right": 0.5,
+      "y": 0.615,
+      "size": 0.05
+    },
+    "armrest": {
+      "x": 0.32,
+      "y": -0.55,
+      "front": -0.55,
+      "back": -0.05
+    },
+    "brake": {
+      "z": -0.35,
+      "length": 0.2,
+      "setDeg": 40,
+      "offDeg": -25
+    },
+    "joystick": {
+      "z": -0.3,
+      "length": 0.12,
+      "maxDeg": 25
+    },
+    "handset": {
+      "x": -0.75,
+      "y": 0.0
+    },
+    "aim": {
+      "tableAt": 0.5,
+      "blockAt": 0.95
+    },
+    "gaze": {
+      "maxYawDeg": 75,
+      "minPitchDeg": -55,
+      "maxPitchDeg": 55,
+      "zoom": 2,
+      "returnAfterS": 3,
+      "returnPerSecond": 2,
+      "tapPx": 10
+    },
+    "nightLight": 0.3,
+    "dayHemi": 0.95,
+    "colours": {
+      "steel": "#2a323b",
+      "brake": "#d9a520",
+      "stick": "#2b2f35",
+      "lampOff": "#2a2a26",
+      "lampOn": "#e8e4d8",
+      "lampWarn": "#f2c230",
+      "lampDanger": "#ff4433",
+      "radio": "#9fd8ff"
+    }
   }
 }

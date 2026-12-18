@@ -210,20 +210,44 @@ plan asks. The work, in the order it lands:
 - [ ] Balance bot run on Coldspring against the targets
 - [ ] Release 0.8.0.0
 
+## Milestone 9: full 3D cab with the brake (in progress)
+
+How the landscape cab works is in `docs/CAB.md`; the hook-load model in
+`docs/SIM.md`. Kelbo's call (18 Dec 2026): in the landscape cab the brake
+handle drives weight on bit, a setting switches back to the WOB fader, and a
+rig with the autodriller holds the weight for you. Portrait keeps the fader.
+
+- [x] Hook load in the sim: string weight in mud, the block, drag, the brake
+      letting the block down and the string's stretch turning that into
+      weight on bit (save version 10, PR 60)
+- [x] Landscape and desktop layout: the weight indicator and brake handle
+      under the left hand, the window and gauges in front, the lamp panel,
+      faders and buttons under the right hand; the "Weight in the cab"
+      setting; the toolpush teaches the brake on the first tour
+- [x] The cab in 3D: the chair's view, the brake handle, the joystick, the
+      screens, the annunciator and the radio handset; drag to look around,
+      tap to lean in
+- [x] Keyboard map and gamepad
+- [ ] Release
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
 and the newcomer catches a kick by their second tour.
 
-**The wider world**: 9 full 3D cab (in progress), 10 Fireweed
+**The wider world**: 10 Fireweed
 Basin and Ossara Dunes, 11 Grey Banks and Frostbank.
 
 **Release**: 12, version 1.0.
+
+## Decided since the plan
+
+- Big files may go on assets.longlight.games, in `flarestack/` (Kelbo,
+  18 Dec 2026). The page policy allows that folder; the Esker packs still
+  ship inside the game, so nothing loads from it yet.
 
 ## Open questions (Kelbo's calls)
 
 - Kick's source code or a recording, to copy its exact formulas into the
   tests (and what standpipe pressure read on a connection)
-- Big files on assets.longlight.games (plan: yes for music and voice packs;
-  the Esker packs fit in the game for now)
 - Name clash for a later Steam listing (a subtitle would help)

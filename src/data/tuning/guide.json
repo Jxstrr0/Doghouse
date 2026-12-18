@@ -1,4 +1,5 @@
 {
-  "about": "The guided first tour (src/game/guide.ts). gainBbl: the pit gain, as the gauge shows it, at which the toolpush calls the kick and points at Shut in.",
-  "gainBbl": 1
+  "about": "The guided first tour (src/game/guide.ts). gainBbl: the pit gain, as the gauge shows it, at which the toolpush calls the kick and points at Shut in. brakeWobKlb: the weight on bit the toolpush asks for when the brake handle first takes over in the landscape cab (Kick's usual 35 klb, the portrait fader's start).",
+  "gainBbl": 1,
+  "brakeWobKlb": 35
 }

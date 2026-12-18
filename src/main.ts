@@ -58,6 +58,7 @@ import {
   type WellChoice,
   TOUR_KEY,
   type Session,
+  brakeInCharge,
 } from './game/session';
 import { openSlotStore, switchSlot, type SlotNo, type SlotRecord, type SlotStore } from './game/save/slots';
 import { moveSavesIn } from './game/save/moved';
@@ -90,6 +91,8 @@ import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createScreen } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
 import type { Stage } from './render/stage';
+import { keyCommand, padCommands, type Command, type PadReading } from './ui/controls';
+import controlsTuning from './data/tuning/controls.json';
 import type { PlanChoices } from './sim/plan';
 
 /** Seven-segment digits for the gauges, as Kick had. */
@@ -480,11 +483,57 @@ async function boot(): Promise<void> {
     }
   };
   const tipMemory = loadTipMemory(safeStorage());
+
+  // --- Keyboard and gamepad (milestone 9, src/ui/controls.ts) ------------------
+  // Commands only reach the cab while it is in play; Pause (P, Esc, the
+  // gamepad's Menu) opens and closes the pause card.
+  function run(c: Command): void {
+    const cardOpen = !!session.planning || incidentOpen || careerOpen;
+    if (c.kind === 'pause') {
+      if (!cardOpen) screen.command(c);
+      return;
+    }
+    if (paused || cardOpen) return;
+    if (c.kind === 'look') stage?.look(c.yawDeg, c.pitchDeg);
+    else screen.command(c);
+  }
+  /** Keys typed into a box, or meant for the focused control or the kill sheet, stay theirs. */
+  function keyIsTheirs(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey) return true;
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"], .kill-sheet')) return true;
+    // Space presses a focused button or steps a focused slider, as browsers do.
+    return e.code === 'Space' && !!target?.closest('button, [role="slider"]');
+  }
+  for (const type of ['keydown', 'keyup'] as const) {
+    window.addEventListener(type, (e) => {
+      if (keyIsTheirs(e)) return;
+      const c = keyCommand(e.code, type === 'keydown', e.repeat);
+      if (!c) return;
+      e.preventDefault();
+      run(c);
+    });
+  }
+  // Gamepads are read each frame (the browser has no events for sticks).
+  let padBefore: PadReading | null = null;
+  function readPad(dt: number): void {
+    const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    const pad = [...pads].find((p) => p && p.connected && p.mapping === 'standard') ?? null;
+    if (!pad) {
+      padBefore = null;
+      return;
+    }
+    const now: PadReading = { axes: [...pad.axes], buttons: pad.buttons.map((b) => ({ pressed: b.pressed, value: b.value })) };
+    for (const c of padCommands(now, padBefore, dt, controlsTuning)) run(c);
+    padBefore = now;
+  }
+
   let last = performance.now();
   let sinceSave = 0;
   function frame(now: number): void {
     const dt = Math.min(MAX_FRAME_S, Math.max(0, (now - last) / 1000));
     last = now;
+    readPad(dt);
     // The guide card stops the clock while it shows.
     // The clock stands still on the plan screen too, until spud.
     if (!paused && !session.planning && !session.guide?.showing && !incidentOpen && !careerOpen) {
@@ -510,7 +559,7 @@ async function boot(): Promise<void> {
       // Steady fast mode (an assist): a warning sign turns fast mode off,
       // and it stays off until the player turns it on again.
       if (steadyFastDrops(session.tour, session.settings.speed)) session.settings.speed = 'normal';
-      const moment = session.guide && dueGuide(session.tour, session.guide);
+      const moment = session.guide && dueGuide(session.tour, session.guide, brakeInCharge(session));
       if (session.guide && moment) {
         showGuide(session.guide, moment);
         saveSession(session);
@@ -545,7 +594,7 @@ async function boot(): Promise<void> {
     const still = paused || !!session.planning;
     sound.update(session.tour, session.settings.sound, still);
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
-    stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics }, now);
+    stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics, cabin: screen.cabin() }, now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

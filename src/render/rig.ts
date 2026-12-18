@@ -24,6 +24,8 @@ import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } f
 import { createCrew } from './crew';
 import { createBlowoutFx, createSnow } from './effects';
 import { weatherAt } from './weather';
+import { createCabin, type CabinInput } from './cabin';
+import type { Gaze } from './gaze';
 
 const R = tuning.rig;
 const C = tuning.colours;
@@ -51,6 +53,15 @@ export interface RigScene {
    * not under the chips and tabs, from -1 (bottom) to 1 (top).
    */
   resize(width: number, height: number, clear: { bottom: number; top: number }, pixelRatio: number): void;
+  /**
+   * The inside of the doghouse for the landscape cab (milestone 9), with the
+   * controls to show this frame; null for the portrait window's plain frame.
+   */
+  setCabin(input: CabinInput | null): void;
+  /** Turns the head away from the work and leans in (src/render/gaze.ts); the inside of the doghouse only. */
+  setGaze(gaze: Gaze): void;
+  /** The view's full angles now, degrees, sitting back (for turning drags and taps into a gaze). */
+  readonly fovDeg: { h: number; v: number };
   /** The Longlight Supporter crew kit (looks only): purple hard hats and the pennant on the crown. */
   setSupporter(yes: boolean): void;
   dispose(): void;
@@ -192,10 +203,24 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   /** A point `f` of the way up the clear band, as -1 (bottom) to 1 (top) of the view. */
   const inBand = (f: number): number => clearBand.bottom + (clearBand.top - clearBand.bottom) * f;
   /** Tilt that puts a point `height` m above the floor at `at` (-1 bottom to 1 top) of the view. */
+  // The view's height in degrees sitting back; leaning in (the gaze's zoom) narrows camera.fov.
+  let baseFov = camera.fov;
   const pitchFor = (height: number, at: number): number =>
-    Math.atan2(height - cam.y, reach) - Math.atan(at * Math.tan((camera.fov / 2) * DEG));
+    Math.atan2(height - cam.y, reach) - Math.atan(at * Math.tan((baseFov / 2) * DEG));
+  // Where the driller has turned to look, in the doghouse (degrees, and the zoom).
+  let gazeYaw = 0;
+  let gazePitch = 0;
+  let gazeZoom = 1;
   function aim(): void {
-    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    camera.rotation.set(pitch + gazePitch * DEG, yaw + gazeYaw * DEG, 0, 'YXZ');
+  }
+  /** The camera's height of view for the gaze's zoom. */
+  function fitZoom(): void {
+    const fov = 2 * Math.atan(Math.tan((baseFov / 2) * DEG) / gazeZoom) / DEG;
+    if (Math.abs(fov - camera.fov) > 1e-6) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
   }
 
   // --- Sky, stars, prairie ----------------------------------------------------
@@ -351,6 +376,18 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   camera.add(frame);
   scene.add(camera);
 
+  // --- The inside of the doghouse (landscape cab only) ---------------------------
+  // It sits at the seat and turns with it, but doesn't tilt with the view:
+  // look up after the block and the derrick shows through the roof window.
+  const cabin = createCabin();
+  cabin.group.position.set(cam.x, cam.y, cam.z);
+  cabin.group.rotation.set(0, yaw, 0);
+  cabin.group.visible = false;
+  scene.add(cabin.group);
+  own(cabin);
+  /** How bright the sky is for the cab's steel, 0 night to 1 day (set in light()). */
+  let skyLight = 1;
+
   // --- Moving parts: top drive, block, drilling line, pipe, slips -------------
   const hoist = new THREE.Group();
   const topDrive = new THREE.Mesh(own(new THREE.BoxGeometry(0.9, R.topDriveLength, 0.75)), lambert(C.topDrive));
@@ -486,6 +523,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     const n = dayOfYear(clock.month, clock.day);
     const elev = sunElevationDeg(n, hour);
     const look = skyAt(elev);
+    skyLight = Math.min(1, look.hemi / tuning.cabin.dayHemi);
     const w = weatherAt(state.seed, clock.month, clock.day, hour, weatherPin);
     // Cloud greys the sky toward an overcast as bright as the sky was, and
     // hides the sun and stars.
@@ -592,8 +630,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     (snow.uniforms.uCentre!.value as THREE.Vector3).copy(camera.position).addScaledVector(forward, W.flakes.radius * 0.6);
 
     // The driller's eyes follow the top drive up and down the derrick.
-    const low = pitchFor(0, inBand(cam.tableAt));
-    const high = pitchFor(pose.topM + R.topDriveLength + R.blockLength, inBand(cam.blockAt));
+    // Seated in the 3D doghouse the driller looks straighter out of the
+    // glass, and up through the roof window as the block climbs.
+    const aimAt = cabin.group.visible ? tuning.cabin.aim : cam;
+    const low = pitchFor(0, inBand(aimAt.tableAt));
+    const high = pitchFor(pose.topM + R.topDriveLength + R.blockLength, inBand(aimAt.blockAt));
     const f = still ? 0.5 : Math.min(1, Math.max(0, (q - R.stickUp) / Math.max(1, pose.topM - R.stickUp)));
     // In a blowout the view tilts up a little to take in the spray, with the
     // floor and the crew clearing it still in sight.
@@ -613,7 +654,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     // Keep the width of view; let the height follow the window's shape, within limits.
     const hf = (cam.hfovDeg / 2) * DEG;
     const vf = 2 * Math.atan(Math.tan(hf) / aspect) / DEG;
-    camera.fov = Math.min(cam.vfovMaxDeg, Math.max(cam.vfovMinDeg, vf));
+    baseFov = Math.min(cam.vfovMaxDeg, Math.max(cam.vfovMinDeg, vf));
+    camera.fov = baseFov;
     camera.updateProjectionMatrix();
     // Particle sizes: drawing-buffer pixels per metre at 1 m away.
     const pxPerM = (height * pixelRatio) / (2 * Math.tan((camera.fov / 2) * DEG));
@@ -643,6 +685,25 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     },
     update,
     resize,
+    get fovDeg() {
+      const v = baseFov;
+      const h = 2 * Math.atan(Math.tan((v / 2) * DEG) * camera.aspect) / DEG;
+      return { h, v };
+    },
+    setGaze(gaze) {
+      // Only seated in the doghouse; the portrait window keeps looking at the work.
+      const on = cabin.group.visible;
+      gazeYaw = on ? gaze.yawDeg : 0;
+      gazePitch = on ? gaze.pitchDeg : 0;
+      gazeZoom = on ? gaze.zoom : 1;
+      fitZoom();
+      aim();
+    },
+    setCabin(input) {
+      cabin.group.visible = input !== null;
+      frame.visible = input === null;
+      if (input) cabin.update(input, skyLight, flickerClock);
+    },
     setSupporter(yes) {
       crew.setSupporter(yes);
       pennant.visible = yes;

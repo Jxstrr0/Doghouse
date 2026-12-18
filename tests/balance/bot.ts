@@ -79,6 +79,15 @@ export interface WellRun {
   recordables: number;
   lostTime: number;
   freezeWarnings: number;
+  /** The well's planned depth, ft. */
+  tdFt: number;
+  /** Sour gas (Coldspring): the well has an H2S layer, the toolpush's 50 ppm stops, exposures, the peak reading. */
+  sour: boolean;
+  h2sStops: number;
+  h2sExposures: number;
+  /** The mud was treated before the first 50 ppm stop (true when there was no stop). */
+  treatedBeforeStop: boolean;
+  peakPpm: number;
   settlement: Settlement;
   tour: TourState;
 }
@@ -168,6 +177,11 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
   const tenBblSeconds: number[] = [];
   let timer: { state: 'idle' | 'running' | 'done'; from: number } = { state: 'idle', from: 0 };
   const limitHours = tour.plan.parHours * 4 + 48;
+  // Sour gas: the radio log keeps only the latest calls, so count here.
+  let h2sStops = 0;
+  let wasStopped = false;
+  let treatedBeforeStop = true;
+  let treated = false;
 
   while (!ended(tour) && tour.seconds < limitHours * 3600) {
     // Buttons first, as a player reads the cab.
@@ -180,7 +194,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     wasWarned = warned;
     if ((style.steamEarly && warned) || linesFrozen(tour)) act(tour, 'steamLines');
     if (tour.mode === 'drilling' && tour.bit.lifePct <= style.bitTripPct) act(tour, 'bitTrip');
-    if (treatDue(tour) && (style.treatH2s === 'early' || h2sStopped(tour))) act(tour, 'treatMud');
+    if (treatDue(tour) && (style.treatH2s === 'early' || h2sStopped(tour)) && act(tour, 'treatMud')) treated = true;
 
     // Signs: watch for them, and react after the driver's reaction time.
     const sign = warningSign(tour);
@@ -219,6 +233,11 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     };
     clock.real += TICK;
     advance(tour, inputs, TICK, style.speed);
+    if (tour.h2s.stopped && !wasStopped) {
+      h2sStops += 1;
+      if (h2sStops === 1 && !treated) treatedBeforeStop = false;
+    }
+    wasStopped = tour.h2s.stopped;
   }
 
   const settlement = settle(tour);
@@ -238,6 +257,12 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     recordables: count('recordable'),
     lostTime: count('lostTime'),
     freezeWarnings,
+    tdFt: well.tdFt,
+    sour: well.layers.some((l) => (l.sour ?? 0) > 0),
+    h2sStops,
+    h2sExposures: tour.crew.incidents.filter((i) => i.what === 'gasExposure').length,
+    treatedBeforeStop,
+    peakPpm: tour.h2s.peakPpm,
     settlement,
     tour,
   };

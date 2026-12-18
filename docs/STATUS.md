@@ -210,7 +210,10 @@ plan asks. The work, in the order it lands:
 - [x] H2S siren (synth) and the radio calls as text, plus the crew-on-air
       call and a sour-well briefing; Kelbo said yes to the voice quote and
       the Coldspring voice pack is recorded
-- [ ] Balance bot run on Coldspring against the targets
+- [x] Balance bot run on Coldspring against the targets
+      (`docs/BALANCE-COLDSPRING.md`): Coldspring pays half the markup
+      (`markupScale`); a shut-in with kick fluid but no pressure gets a kill
+      sheet
 - [ ] Release 0.8.0.0
 
 ## Milestone 9: full 3D cab with the brake (done, 0.7.1.0)

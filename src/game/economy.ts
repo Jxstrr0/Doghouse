@@ -8,7 +8,7 @@
 
 import economy from '../data/tuning/economy.json';
 import { kickGrade } from '../sim/kill';
-import type { ContractType } from '../sim/plan';
+import { markupScale, type ContractType } from '../sim/plan';
 import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
 
 /** Why reputation moved, for the report to name each line. */
@@ -67,10 +67,12 @@ export function settle(tour: TourState): Settlement {
       // budget with no lost-time incident.
       {
         const budgetHours = plan.parHours * (1 + c.dayworkBudgetSlack);
-        const overtimeRate = (plan.rate / (1 + c.dayworkMarkup)) * (1 + c.dayworkOvertimeMarkup);
+        // plan.rate is the rig cost with the (region-scaled) markup: take it back off.
+        const m = markupScale(well);
+        const overtimeRate = (plan.rate / (1 + c.dayworkMarkup * m)) * (1 + c.dayworkOvertimeMarkup * m);
         fee = Math.min(hours, budgetHours) * plan.rate + Math.max(0, hours - budgetHours) * overtimeRate;
       }
-      if (outcome === 'handedOver' && wellCost <= plan.budget && !incidentsOf(tour, 'lostTime')) bonus = fee * c.bonusShare;
+      if (outcome === 'handedOver' && wellCost <= plan.budget && !incidentsOf(tour, 'lostTime')) bonus = fee * c.bonusShare * markupScale(well);
       break;
     case 'footage':
       // Paid by the foot drilled; a lost hole isn't paid for.

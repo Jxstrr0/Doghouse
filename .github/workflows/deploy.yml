@@ -45,7 +45,7 @@ jobs:
           cache: npm
 
       - name: Install
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       # The same steps as `npm run check` and the PR check.
       - name: Type check

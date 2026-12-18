@@ -1,5 +1,5 @@
 {
-  "about": "The Coldspring Foothills voice pack (plan v2, milestone 8): crew lines recorded with ElevenLabs eleven_v4, one take each (Kelbo's yes, 18 Dec 2026), from audio/script-coldspring.csv, same cast and voices as Esker. Files in public/packs/voice-coldspring/, made small for the radio like Esker's and fetched the first time each line plays. Same shape as esker.json; src/audio/voice.ts reads both. Lines carry no numbers: the radio strip shows them. The sour-well briefing, crew-on-air and kill sheet lines are recorded but join this pack when the game makes those calls.",
+  "about": "The Coldspring Foothills voice pack (plan v2, milestone 8): crew lines recorded with ElevenLabs eleven_v4, one take each (Kelbo's yes, 18 Dec 2026), from audio/script-coldspring.csv, same cast and voices as Esker. Files in public/packs/voice-coldspring/, made small for the radio like Esker's and fetched the first time each line plays. Same shape as esker.json; src/audio/voice.ts reads both. Lines carry no numbers: the radio strip shows them. The kill sheet lines are recorded but join this pack when the game makes those calls.",
   "pack": "packs/voice-coldspring/",
   "lines": {
     "DOG-MUD-0021": {
@@ -57,6 +57,22 @@
     "DOG-FLOOR-0019": {
       "file": "dog_floorhand_dog-floor-0019.mp3",
       "speaker": "floorhand"
+    },
+    "DOG-PUSH-0067": {
+      "file": "dog_toolpush_dog-push-0067.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-PUSH-0068": {
+      "file": "dog_toolpush_dog-push-0068.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-FLOOR-0016": {
+      "file": "dog_floorhand_dog-floor-0016.mp3",
+      "speaker": "floorhand"
+    },
+    "DOG-FLOOR-0017": {
+      "file": "dog_floorhand_dog-floor-0017.mp3",
+      "speaker": "floorhand"
     }
   },
   "radio": {
@@ -93,6 +109,14 @@
     "radio.overload": [
       "DOG-FLOOR-0018",
       "DOG-FLOOR-0019"
+    ],
+    "radio.h2sBriefing": [
+      "DOG-PUSH-0067",
+      "DOG-PUSH-0068"
+    ],
+    "radio.h2sOnAir": [
+      "DOG-FLOOR-0016",
+      "DOG-FLOOR-0017"
     ]
   },
   "events": {}

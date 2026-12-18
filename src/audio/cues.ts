@@ -38,6 +38,7 @@ export const INCIDENT_KEYS: readonly string[] = ['radio.recordable', 'radio.stop
 export type Cue =
   | { kind: 'lampWarn'; lamp: LampId } // a lamp turned amber
   | { kind: 'lampDanger'; lamp: LampId } // a lamp turned red: the horn
+  | { kind: 'h2sSiren' } // H2S went red: the sour gas siren, not the horn
   | { kind: 'allClear' } // the last warning or danger lamp went dark
   | { kind: 'radio'; urgency: Urgency; line: string | null } // someone keyed the radio, and maybe speaks
   | { kind: 'voice'; line: string } // a recorded line that is not a radio call (the company man on cost)
@@ -67,6 +68,11 @@ export function dangerLit(snap: SoundSnapshot): boolean {
   return LAMPS.some((id) => snap.lamps[id] === 'danger');
 }
 
+/** True while H2S is the only red lamp: the quiet reminder is the siren, not the horn. */
+export function sirenOnly(snap: SoundSnapshot): boolean {
+  return snap.lamps.h2s === 'danger' && LAMPS.every((id) => id === 'h2s' || snap.lamps[id] !== 'danger');
+}
+
 /**
  * The one-off cues between two snapshots, in the order they should sound.
  * With no earlier snapshot (a tour just loaded) nothing sounds: a resumed
@@ -83,17 +89,26 @@ export function cuesBetween(prev: SoundSnapshot | null, next: SoundSnapshot): Cu
   if (prev.mode === 'connection' && next.mode !== 'connection' && next.mode !== 'lost') cues.push({ kind: 'slipsOut' });
 
   // Lamps getting worse. One horn covers several lamps going red together,
-  // and a horn makes an amber chime in the same frame unneeded.
+  // and a horn makes an amber chime in the same frame unneeded. H2S going
+  // red has its own sound, the siren that sends the crew for their air
+  // (docs/rules/COLDSPRING.md, section 7), and the horn still sounds if
+  // another lamp goes red with it.
   let danger: LampId | null = null;
   let warn: LampId | null = null;
+  let siren = false;
   for (const id of LAMPS) {
     const was = prev.lamps[id];
     const now = next.lamps[id];
-    if (now === 'danger' && was !== 'danger') danger ??= id;
-    else if (now === 'warn' && was !== 'warn' && was !== 'danger') warn ??= id;
+    if (now === 'danger' && was !== 'danger') {
+      if (id === 'h2s') siren = true;
+      else danger ??= id;
+    } else if (now === 'warn' && was !== 'warn' && was !== 'danger') warn ??= id;
   }
-  if (danger && next.mode !== 'lost') cues.push({ kind: 'lampDanger', lamp: danger });
-  else if (warn && next.mode !== 'lost') cues.push({ kind: 'lampWarn', lamp: warn });
+  if (next.mode !== 'lost') {
+    if (siren) cues.push({ kind: 'h2sSiren' });
+    if (danger) cues.push({ kind: 'lampDanger', lamp: danger });
+    else if (warn && !siren) cues.push({ kind: 'lampWarn', lamp: warn });
+  }
 
   // All clear: something was lit, now nothing is.
   const wasLit = LAMPS.some((id) => lit(prev.lamps[id]));

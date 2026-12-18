@@ -29,6 +29,9 @@ const NOT_VOICED = [
   'radio.steamDone',
   'radio.freshCrew',
   'radio.crewChange',
+  // Milestone 8's crew on-air and sour-well briefing: wait for the next voice batch.
+  'radio.h2sOnAir',
+  'radio.h2sBriefing',
   // Built from the incident list, never said: sour gas work doesn't roll for a near miss.
   'radio.nearMiss.gasExposure',
 ];

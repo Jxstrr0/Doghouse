@@ -449,6 +449,90 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* The player's own working on the kill sheet (Senior driller and up). A
+   wrong line gets words first; the amber edge is extra. */
+.kill-form {
+  margin: 0 0 10px;
+}
+
+.kill-form__title {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.kill-form__line {
+  margin: 0 0 8px;
+}
+
+.kill-form__label {
+  display: block;
+  margin: 0 0 2px;
+  color: var(--text-dim);
+}
+
+.kill-form__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kill-form__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  background: var(--cab-0);
+  color: var(--text);
+  font: inherit;
+  /* 16px or more stops a phone zooming the page when the box is tapped. */
+  font-size: max(1rem, 16px);
+  font-variant-numeric: tabular-nums;
+}
+
+.kill-form__input[readonly] {
+  border-style: dashed;
+}
+
+.kill-form__line[data-mark='wrong'] .kill-form__input {
+  border-color: var(--warn);
+  border-width: 2px;
+}
+
+.kill-form__unit {
+  /* Wide enough for "strokes", so the four boxes line up. */
+  flex: 0 0 4.2em;
+  color: var(--text-dim);
+}
+
+.kill-form__mark {
+  margin: 2px 0 0;
+}
+
+.kill-form__line[data-mark='wrong'] .kill-form__mark {
+  color: var(--warn);
+}
+
+.kill-form__check {
+  min-height: var(--tap);
+  width: 100%;
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+  background: var(--cab-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+
+.kill-form__result {
+  margin: 6px 0 0;
+}
+
+.kill-form__result:empty {
+  display: none;
+}
+
 .kill-sheet__close {
   min-height: 44px;
   width: 100%;

@@ -50,6 +50,8 @@ export interface Formatter {
   volume: Measure;
   /** A pit gain or loss, with a sign. */
   gain: Measure;
+  /** A pump's output a stroke: small, so it keeps more decimals than a volume. */
+  pumpOutput: Measure;
   flow: Measure;
   weight: Measure;
   temperature: Measure;
@@ -58,6 +60,25 @@ export interface Formatter {
   moneyPerDepth: (dollarsPerFt: number) => string;
   /** Value and unit together, for helper and radio lines. */
   full: (m: Measure, x: number) => string;
+  /**
+   * What the player typed, read back into oilfield units for the sim
+   * (their kill sheet). Null when it isn't a number.
+   */
+  read: { density: (text: string) => number | null; pressure: (text: string) => number | null };
+}
+
+/**
+ * A number the player typed, or null. Spaces and en-CA thousands commas
+ * are dropped ("1,250" is 1250); a lone comma before one or two digits is
+ * read as a decimal point ("11,3" is 11.3), as a phone keypad may type it.
+ */
+export function readNumber(text: string): number | null {
+  let s = text.trim().replace(/\s/g, '');
+  if (/^-?\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.');
+  else s = s.replace(/,/g, '');
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
 }
 
 function money(dollars: number): string {
@@ -86,6 +107,9 @@ export function formatter(units: Units): Formatter {
     gain: metric
       ? { value: (bbl) => signed(bbl * M3_PER_BBL, 2), unit: 'm³' }
       : { value: (bbl) => signed(bbl, 1), unit: 'bbl' },
+    pumpOutput: metric
+      ? { value: (bbl) => num(bbl * M3_PER_BBL, 4), unit: 'm³' }
+      : { value: (bbl) => num(bbl, 3), unit: 'bbl' },
     flow: metric
       ? { value: (gpm) => num(gpm * LMIN_PER_GPM), unit: 'L/min' }
       : { value: (gpm) => num(gpm), unit: 'gpm' },
@@ -98,6 +122,16 @@ export function formatter(units: Units): Formatter {
     money,
     moneyPerDepth: (perFt) => (metric ? `${money(perFt / M_PER_FT)}/m` : `${money(perFt)}/ft`),
     full,
+    read: {
+      density: (text) => {
+        const n = readNumber(text);
+        return n === null ? null : metric ? n / KGM3_PER_PPG : n;
+      },
+      pressure: (text) => {
+        const n = readNumber(text);
+        return n === null ? null : metric ? n / KPA_PER_PSI : n;
+      },
+    },
   };
 }
 

@@ -121,6 +121,16 @@ bit to surface, and MAASP with the old and the kill mud. With gas in the
 hole, migration keeps the gauges climbing (about a mud column's weight per
 1,000 ft an hour), so the reading is taken once they only climb at that pace.
 
+From Senior driller (without the Kill coach assist) the driller works out
+four lines themselves: kill mud, ICP, FCP and strokes to the bit. The screen
+sends `sheetYours` with the inputs, so the toolpush hands the sheet over
+instead of reading out the kill mud, and `checkKillSheet` marks what the
+player typed against the toolpush's working (tolerances in `well.json`
+`kill.sheetCheck`); its only change to the tour is the toolpush's answer on
+the radio. Until the sheet checks out the session holds the pumps at zero,
+so the kill can't start on a sheet the player hasn't got right. What they
+typed isn't saved: after a reload they check it again.
+
 **Running a kill.** The driller does it with the faders: pumps at the kill
 rate, choke holding the drillpipe gauge on the schedule. The mud says which
 method it is when the pumps come on:

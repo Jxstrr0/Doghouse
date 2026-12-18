@@ -204,7 +204,9 @@ plan asks. The work, in the order it lands:
       found on the way: KICK stayed lit after a kill (pit totals now zero
       when the well opens up dead) and a red DRAG held the casing job on
       the played clock (DRAG and HOLE rest while running casing)
-- [ ] The kill sheet the player fills in, from Senior driller
+- [x] The kill sheet the player fills in, from Senior driller (kill mud,
+      ICP, FCP and strokes to the bit; the pumps wait until it checks out;
+      Kill coach fills it in again)
 - [x] H2S siren (synth) and the radio calls as text, plus the crew-on-air
       call and a sour-well briefing; Kelbo said yes to the voice quote and
       the Coldspring voice pack is recorded

@@ -60,8 +60,21 @@ Starting values in `src/data/tuning/music.json`; the rules are
   OK'd the host for this game on 18 Dec 2026, and the page policy already
   allows that folder). Files go in Jxstrr0/longlight-assets `files/flarestack/`,
   never deleted, a new name for any change, each with its credits row.
-- Loaded per region when a well in it is first opened, never all at start;
-  the service worker keeps the ones played (as the voice packs).
+- Streamed one at a time, only when a piece starts, never at load: one
+  `<audio>` element plays it through Web Audio (a fade, then the Music
+  slider's group), so a two-minute piece is never held decoded in memory.
+  The host's CORS lets the game's address read them. The service worker
+  only handles the game's own address, so the browser's cache keeps them and
+  offline play is simply quiet. The player is `src/audio/musicplayer.ts`; the
+  first tap that starts the sound also plays a tenth of a second of silence on
+  the element, which phones need before it may play later on its own.
+- Where the player is, for the rules: the career screen is the menu; the plan
+  screen and the report are the well's region; the rest (the blowout scene
+  included) is the cab. The stinger plays as the report opens: Lost after a
+  blowout, Promotion when that well earned one, otherwise Handed over. A
+  save that loads already finished gets none. The tutorial and lesson wells
+  start in the cab, so a new player hears no music for the first quarter
+  hour.
 - Each file gets a row in `credits/ledger.json` before it is used: ElevenLabs
   paid-plan music, with the licence basis (Eleven Music terms: commercial use
   allowed for an indie game earning under US$500,000 a year at a studio under

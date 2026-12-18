@@ -91,3 +91,90 @@ export function fadeStep(current: number, target: number, dtSeconds: number): nu
   if (current > target) return Math.max(target, current - dtSeconds / t.fadeOutSeconds);
   return Math.min(target, current + dtSeconds / t.fadeInSeconds);
 }
+
+// ------------------------------------------------------------- the director
+// One small state machine the player asks every frame: what to start, when a
+// piece is over, and how loud it should be. Still pure, so the rules above
+// can be tested without a browser.
+
+/** What the director remembers between frames. */
+export interface MusicDirector {
+  /** The file playing now (a track or a stinger), or null in the silence between. */
+  playing: string | null;
+  /** The fade's level, 0 to 1, before the slider. */
+  gain: number;
+  /** Seconds since the last piece ended (Infinity before the first). */
+  sinceEnd: number;
+  /** Seconds the well has been quiet in the cab (0 off the rig floor). */
+  calm: number;
+  /** The piece playing is fading out for good (a lamp lit, the scene changed). */
+  over: boolean;
+}
+
+export function newDirector(): MusicDirector {
+  return { playing: null, gain: 0, sinceEnd: Infinity, calm: 0, over: false };
+}
+
+/** One frame, as the player sees it. */
+export interface MusicFrame {
+  scene: MusicScene;
+  regionId: string | null;
+  /** wellIsQuiet() for the tour now (ignored off the rig floor). */
+  quiet: boolean;
+  /** Real seconds since the last frame (0 while the cab is paused). */
+  dt: number;
+  /** The piece that was playing reached its end (or couldn't load). */
+  ended: boolean;
+  /** A stinger to play now, over whatever is playing (the report has just opened). */
+  stinger: Stinger | null;
+}
+
+/** What the player should do this frame. */
+export interface MusicOrders {
+  /** A file to start from the top (replacing anything playing). */
+  start: string | null;
+  /** Stop what is playing. */
+  stop: boolean;
+  /** The fade's level now, 0 to 1, before the slider. */
+  gain: number;
+}
+
+/** Steps the director one frame and says what to play. Changes `d`. */
+export function directMusic(d: MusicDirector, f: MusicFrame): MusicOrders {
+  d.calm = f.scene === 'cab' ? calmAfter(d.calm, f.quiet, f.dt) : 0;
+  // A stinger cuts in at once, at full level, over whatever is playing.
+  if (f.stinger) {
+    d.playing = stingerFor(f.stinger);
+    d.gain = 1;
+    d.over = false;
+    return { start: d.playing, stop: false, gain: 1 };
+  }
+  let stop = false;
+  if (d.playing && f.ended) end(d);
+  if (d.playing) {
+    // In the cab the level drops to nothing the moment the well isn't calm,
+    // and a piece that drops out is over: it fades out and doesn't come back.
+    const target = musicGain(f.scene, d.calm, f.quiet);
+    if (target === 0) d.over = true;
+    d.gain = fadeStep(d.gain, d.over ? 0 : target, f.dt);
+    if (d.over && d.gain <= 0) {
+      end(d);
+      stop = true;
+    }
+    return { start: null, stop, gain: d.gain };
+  }
+  d.sinceEnd += f.dt;
+  if (mayStart(f.scene, d.sinceEnd, d.calm, f.quiet)) {
+    d.playing = trackFor(f.scene, f.regionId);
+    d.gain = 0; // fades in
+    return { start: d.playing, stop: false, gain: 0 };
+  }
+  return { start: null, stop: false, gain: 0 };
+}
+
+function end(d: MusicDirector): void {
+  d.playing = null;
+  d.gain = 0;
+  d.over = false;
+  d.sinceEnd = 0;
+}

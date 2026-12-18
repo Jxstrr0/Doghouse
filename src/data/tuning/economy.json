@@ -51,8 +51,8 @@
     "max": 100
   },
   "money": {
-    "about": "Plan v2's starting money and bank line. Below zero Sundog is on the bank line and pays interestPerDay of what it owes for each career day; past bankLineDollars only cheap daywork is offered until it is paid down. Rigs and upgrades are bought with money on hand, never on the bank line.",
-    "startingDollars": 250000,
+    "about": "Starting money (Kelbo, 18 Dec 2026: low enough that the first upgrade, the $40k pit sensors, is affordable after two or three wells; plan v2 had $250k) and the bank line. Below zero Sundog is on the bank line and pays interestPerDay of what it owes for each career day; past bankLineDollars only cheap daywork is offered until it is paid down. Rigs and upgrades are bought with money on hand, never on the bank line.",
+    "startingDollars": 15000,
     "bankLineDollars": -500000,
     "interestPerDay": 0.0005
   }

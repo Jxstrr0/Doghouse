@@ -85,7 +85,11 @@ export function report(runs: WellRun[], careers: Record<Driver, CareerStep[][]>,
     });
   const carefulSenior = seniorAt(carefulCareers);
   const beginnerSenior = seniorAt(beginnerCareers);
-  const firstBuy = carefulCareers.map((c) => firstWell(c, (s) => s.kit.length > 0));
+  // The first well after which money on hand covers the cheapest upgrade (or
+  // one is already bought). The careful boss keeps a cushion, so it buys a
+  // little later than the player could.
+  const cheapest = Math.min(...KIT.map((id) => KIT_DATA[id].price));
+  const firstBuy = carefulCareers.map((c) => firstWell(c, (s) => s.money >= cheapest || s.kit.length > 0));
   // Payback: an upgrade's price over the careful driver's median profit on a
   // well, across every template (the big kit is bought for the big wells).
   const medianProfit = quantile(careful.map((r) => r.settlement.profit), 0.5);
@@ -107,7 +111,7 @@ export function report(runs: WellRun[], careers: Record<Driver, CareerStep[][]>,
     ['Careful driver, every template', 'no blowout', `${careful.filter((r) => r.outcome === 'lost').length} lost of ${careful.length}`, careful.every((r) => r.outcome !== 'lost')],
     ['Beginner meets a warning sign', 'on every well', pct(beginner.filter((r) => r.sawSign).length, beginner.length), beginner.every((r) => r.sawSign)],
     ['Kicks, first sign to 10 bbl', '30 to 90 real seconds', `${pct(inBand, kickSecs.length)} of ${kickSecs.length} in the band, median ${fix(quantile(kickSecs, 0.5), 0)} s`, kickSecs.length > 0 && inBand / kickSecs.length >= 0.8],
-    ['First upgrade affordable', 'after 2 to 3 wells', `careful buys its first at well ${firstBuy.map((n) => n ?? '–').join(', ')}`, all(firstBuy, (n) => n >= 2 && n <= 3)],
+    ['First upgrade affordable', 'after 2 to 3 wells', `careful can buy its first after well ${firstBuy.map((n) => n ?? '–').join(', ')}`, all(firstBuy, (n) => n >= 2 && n <= 3)],
     ['Upgrade payback', '2 to 4 wells each', `${KIT.map((id, i) => `${id} ${fix(paybacks[i] as number)}`).join(', ')} wells of median careful profit (${money(medianProfit)})`, paybacks.every((p) => p >= 2 && p <= 4)],
     ['Driller (rank 2)', 'after 3 wells, no LTI', `careful promoted at well ${drillerAt.map((n) => n ?? '–').join(', ')}`, all(drillerAt, (n) => n <= 4)],
     ["Senior driller's bar, careful", 'by well 8', `met at ${carefulSenior.map((n) => fmtWell(n, sizes.careerWells)).join(', ')}`, all(carefulSenior, (n) => n <= 8)],

@@ -10,7 +10,8 @@ in the well model is in `src/sim/kit.ts`.
 
 One save slot holds one career: Sundog's money, reputation (0 to 100), the
 player's rank, the rig and its kit, the safety record and a log of every
-well. A new career has $250k, reputation 20, a relief driller and the
+well. A new career has $15k (enough for the first upgrade after two or three
+wells; Kelbo, 18 Dec 2026), reputation 20, a relief driller and the
 single rig (valued at $300k).
 
 ## After each well (`finishWell`)
@@ -63,7 +64,7 @@ A well from a single's template drilled on the double uses the double
 | Gas detector | $60k | travels | gas units live |
 | Iron roughneck | $120k | rig | connections take half the time, half the connection incidents |
 | Heated floor | $70k | rig | freeze-ups build half as fast, half the slips |
-| Extra mud pump | $250k | rig | pump range top ×1.5 |
+| Extra mud pump | $110k | rig | pump range top ×1.5 |
 | Better shakers | $80k | rig | mud creeps 0.03 ppg per 1,000 ft, not 0.08 |
 | Autodriller | $150k | rig | bit bounce chips half as fast |
 

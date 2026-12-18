@@ -12,6 +12,7 @@
 //   Q / A        rotary up / down          E / D   pumps up / down
 //   R / F        mud up / down             T / G   choke open / close
 //   C            Flow check                V       Casing
+//   H            Toolface (high side / low side, directional wells)
 //   X (hold)     Shut in, Open up          B (hold) Bit trip
 //   1 / 2 / 3    Rig, Hole, Kill view      P, Esc  Pause
 //
@@ -24,6 +25,7 @@
 //   triggers (RT / LT)      pumps up / down
 //   d-pad up / down         mud up / down      d-pad right / left  choke open / close
 //   A  Set brake    X  Flow check    B (hold)  Shut in    Y (hold)  Bit trip
+//   left stick press  Toolface (directional wells)
 //   View / Back  Casing             Menu / Start  Pause
 
 import type { FaderId, View } from '../game/session';
@@ -38,6 +40,8 @@ export type Command =
   /** A button that fires after a hold: down starts the hold, up lets go. */
   | { kind: 'hold'; action: 'shutIn' | 'bitTrip'; down: boolean }
   | { kind: 'setBrake' }
+  /** The Toolface switch on a directional well. */
+  | { kind: 'toolface' }
   | { kind: 'view'; view: View }
   | { kind: 'pause' }
   /** Turns the head in the doghouse, degrees (+ right, + up). */
@@ -78,6 +82,8 @@ export function keyCommand(code: string, down: boolean, repeat: boolean): Comman
       return { kind: 'press', action: 'flowCheck' };
     case 'KeyV':
       return { kind: 'press', action: 'casing' };
+    case 'KeyH':
+      return { kind: 'toolface' };
     case 'Digit1':
       return { kind: 'view', view: 'rig' };
     case 'Digit2':
@@ -106,7 +112,7 @@ export interface PadTuning {
 }
 
 /** The standard layout's button numbers. */
-const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, menu: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, menu: 9, ls: 10, up: 12, down: 13, left: 14, right: 15 } as const;
 
 /** A stick past its dead zone, rescaled to start from 0 there. */
 function stick(v: number | undefined, dead: number): number {
@@ -148,6 +154,7 @@ export function padCommands(pad: PadReading, before: PadReading | null, dt: numb
   if (pressed(B.x)) out.push({ kind: 'press', action: 'flowCheck' });
   if (pressed(B.view)) out.push({ kind: 'press', action: 'casing' });
   if (pressed(B.menu)) out.push({ kind: 'pause' });
+  if (pressed(B.ls)) out.push({ kind: 'toolface' });
   if (pressed(B.b)) out.push({ kind: 'hold', action: 'shutIn', down: true });
   if (released(B.b)) out.push({ kind: 'hold', action: 'shutIn', down: false });
   if (pressed(B.y)) out.push({ kind: 'hold', action: 'bitTrip', down: true });

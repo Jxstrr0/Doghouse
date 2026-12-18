@@ -35,6 +35,7 @@ describe('the keyboard', () => {
     expect(keyCommand('KeyC', true, true)).toBeNull();
     expect(keyCommand('Digit3', true, false)).toEqual({ kind: 'view', view: 'kill' });
     expect(keyCommand('Escape', true, false)).toEqual({ kind: 'pause' });
+    expect(keyCommand('KeyH', true, false)).toEqual({ kind: 'toolface' });
     expect(keyCommand('KeyZ', true, false)).toBeNull();
   });
 });
@@ -66,6 +67,7 @@ describe('the gamepad', () => {
     ]);
     expect(padCommands(down, down, 1 / 60, tuning)).toEqual([]); // still held: nothing new
     expect(padCommands(pad(), down, 1 / 60, tuning)).toEqual([{ kind: 'hold', action: 'shutIn', down: false }]);
+    expect(padCommands(pad([0, 0, 0, 0], { 10: 1 }), pad(), 1 / 60, tuning)).toEqual([{ kind: 'toolface' }]);
   });
 
   it('looks around with the right stick', () => {

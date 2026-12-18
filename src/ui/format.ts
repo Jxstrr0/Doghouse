@@ -113,6 +113,7 @@ export function radioValue(f: Formatter, name: string, value: number | string): 
     case 'topFt':
     case 'baseFt':
     case 'newFt':
+    case 'slideFt':
       return f.full(f.depth, value);
     case 'ppg':
     case 'kmw':

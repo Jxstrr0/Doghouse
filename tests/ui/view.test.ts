@@ -3,9 +3,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { createColumn } from '../../src/sim/column';
+import { forgetSavedWells, useSavedWell } from '../../src/sim/data';
+import { LATERAL } from '../sim/helpers/lateral';
 import { act, createTour, geometryOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import type { Units } from '../../src/ui/format';
 import { GAUGES, cabView, type CabView } from '../../src/ui/view';
+import { afterEach } from 'vitest';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
 
@@ -141,5 +144,36 @@ describe('the weight indicator and the brake handle', () => {
     const b = cabView(s, 'oilfield', { ...GOOD, brakeRelease: 0.5 }, 'ecd').brake;
     expect(b.disabled).toBe(true);
     expect(b.readout).toBe('Crew\u2019s got it');
+  });
+});
+
+describe('the section gauge', () => {
+  afterEach(() => forgetSavedWells());
+  const ROTATE: Inputs = { wobKlb: 30, rpm: 120, gpm: 600, mudTargetPpg: 11.2, chokeOpen: 0 };
+
+  it('shows only on a directional well', () => {
+    const vertical = createTour('practice', 'section-v');
+    expect(cabView(vertical, 'oilfield', GOOD, 'inc').directional).toBe(false);
+    // A section gauge left selected from an earlier lateral falls back to the pit.
+    expect(cabView(vertical, 'oilfield', GOOD, 'dd').helper).toBe(cabView(vertical, 'oilfield', GOOD, 'pit').helper);
+  });
+
+  it('reads the inclination, the zone, the toolface and the DD call, and flips the toolface', () => {
+    useSavedWell(LATERAL);
+    const s = createTour('lateral-test', 'section');
+    for (let i = 0; i < 600; i++) step(s, ROTATE, 1); // past the KOP: the DD has called a slide
+    const v = cabView(s, 'oilfield', ROTATE, 'dd');
+    expect(v.directional).toBe(true);
+    expect(v.gauges.tf.text).toBe('HI');
+    expect(v.gauges.dd.unit).toBe('ft HI');
+    expect(Number(v.gauges.dd.text)).toBeGreaterThan(0);
+    expect(v.helper).toContain('high side');
+    expect(v.zoneBand).toEqual({ from: -125, to: 125 });
+    expect(act(s, 'toolface')).toBe(true);
+    const flipped = cabView(s, 'oilfield', ROTATE, 'tf');
+    expect(flipped.gauges.tf.text).toBe('LO');
+    expect(flipped.gauges.tf.level).toBe('warn'); // the DD wants high side
+    expect(flipped.helper).toContain('low side');
+    for (const units of ['oilfield', 'metric'] as const) for (const g of GAUGES) checkWords(cabView(s, units, ROTATE, g), `section ${units} ${g}`);
   });
 });

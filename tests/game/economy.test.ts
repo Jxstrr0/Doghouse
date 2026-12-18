@@ -7,6 +7,7 @@ import economy from '../../src/data/tuning/economy.json';
 import { settle } from '../../src/game/economy';
 import { WELLS } from '../../src/sim/data';
 import { defaultChoices, makePlan, parProfit, rigHourDollars, type ContractType } from '../../src/sim/plan';
+import { createPath } from '../../src/sim/path';
 import { createTour, type TourState } from '../../src/sim/tour';
 import { RIGS } from '../../src/sim/data';
 import type { KickRecord } from '../../src/sim/kill';
@@ -121,6 +122,18 @@ describe('reputation', () => {
     const s = settle(tour);
     expect(s.reputation.reasons.map((x) => x.id)).toEqual(['kickKilledCleanly', 'bigKick']);
     expect(s.reputation.change).toBe(r.kickKilledCleanly + r.bigKick);
+  });
+
+  it('adds +2 for a lateral kept 90% in zone and takes 3 under 70% (Fireweed)', () => {
+    const tour = atPar('daywork');
+    tour.path = { ...createPath(0), lateralFt: 1000, inZoneFt: 950 };
+    expect(settle(tour).reputation.reasons.map((x) => x.id)).toEqual(['cleanWell', 'underPar', 'inZone']);
+    tour.path.inZoneFt = 800; // between the bars: nothing either way
+    expect(settle(tour).reputation.reasons.map((x) => x.id)).toEqual(['cleanWell', 'underPar']);
+    tour.path.inZoneFt = 600;
+    const s = settle(tour);
+    expect(s.reputation.reasons.map((x) => x.id)).toEqual(['cleanWell', 'underPar', 'outOfZone']);
+    expect(s.reputation.change).toBe(r.cleanWell + r.underPar + r.outOfZone);
   });
 
   it('takes 30 for a lost well', () => {

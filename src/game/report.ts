@@ -8,7 +8,7 @@
 import { wallClock } from '../sim/clock';
 import type { Incident } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
-import { getWell, kickReport, spent, type LostReason, type TourState } from '../sim/tour';
+import { getWell, inZonePct, kickReport, spent, type LostReason, type TourState } from '../sim/tour';
 import { parFor } from '../sim/plan';
 import type { Settlement } from './economy';
 
@@ -53,6 +53,8 @@ export interface WellReport {
   shutIns: number;
   /** Drilled with an assist on (milestone 6): a small mark on the report. */
   assisted: boolean;
+  /** A horizontal well: the share of its lateral drilled in the target zone, % (null otherwise; left out on reports made before it). */
+  inZonePct?: number | null;
   /** The crew's incidents this tour, in order (milestone 6, src/sim/crew.ts). */
   incidents: Incident[];
   /**
@@ -102,6 +104,7 @@ export function buildReport(tour: TourState, settlement: Settlement): WellReport
     maxCasingPsi: tour.stats.maxCasingPsi,
     shutIns: tour.stats.shutIns,
     assisted: tour.assistedEver,
+    inZonePct: inZonePct(tour),
     incidents: tour.crew.incidents.map((i) => ({ ...i })),
     log,
     par: { hours: parCurve.map((p) => p.hours), depthFt: parCurve.map((p) => p.depthFt) },

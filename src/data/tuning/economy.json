@@ -37,7 +37,7 @@
     "stepFt": 10
   },
   "reputation": {
-    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100, kept between 0 and 100). A clean well reaches TD with no kick written up. Each recordable and lost-time incident on the well counts once (milestone 6). An H2S exposure (Coldspring Foothills) is a recordable that costs h2sExposure instead of recordable (plan v2: -10).",
+    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100, kept between 0 and 100). A clean well reaches TD with no kick written up. Each recordable and lost-time incident on the well counts once (milestone 6). An H2S exposure (Coldspring Foothills) is a recordable that costs h2sExposure instead of recordable (plan v2: -10). A horizontal well handed over with inZoneAtPct or more of its lateral in the target zone adds inZone; under outOfZoneUnderPct it costs outOfZone (Fireweed Basin, docs/rules/FIREWEED.md section 3).",
     "start": 20,
     "cleanWell": 4,
     "underPar": 2,
@@ -48,6 +48,10 @@
     "recordable": -3,
     "lostTime": -15,
     "h2sExposure": -10,
+    "inZone": 2,
+    "inZoneAtPct": 90,
+    "outOfZone": -3,
+    "outOfZoneUnderPct": 70,
     "min": 0,
     "max": 100
   },

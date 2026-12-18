@@ -8,7 +8,7 @@
 import tuning from '../data/tuning/drilling.json';
 
 /** Who is talking. Each has a voice and a colour on the radio strip. */
-export type Speaker = 'toolpush' | 'mudLogger' | 'derrickhand' | 'floorhand';
+export type Speaker = 'toolpush' | 'mudLogger' | 'derrickhand' | 'floorhand' | 'directional';
 
 /** How urgent a call is: white, amber or red on the strip. */
 export type Urgency = 'info' | 'warn' | 'danger';

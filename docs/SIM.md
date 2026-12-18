@@ -245,6 +245,30 @@ It drops fast in the curve and flattens along the lateral; the kill sheet
 has a row at the start, the KOP and the landing (where they are above the
 bit) and the bit, and the pressure target runs straight between rows.
 
+**The directional driller** (`directionalDriller` in `tour.ts`, sums in
+`path.ts`, numbers under `dd` in `path.json`) speaks on the radio as "DD"
+from the kickoff point:
+
+- In the curve, once a stand, he calls the slide that lands the hole flat on
+  the zone's centre line: `BUR needed = 5,729.6 x (1 - sin inc) / TVD to go`,
+  `slide ft = stand ft x BUR needed / 10`, rounded to 5 ft. Behind the build,
+  the whole stand; on the line, rotate.
+- At 88 degrees he calls the landing, in the zone or not.
+- In the lateral he reads the gamma 50 ft behind the bit, carries the hole on
+  at its angle 100 ft past the bit, and when that leaves the middle half of
+  the zone calls a slide (10 to 60 ft) that turns it back toward the centre
+  over 200 ft: `wanted inc = 90 - dip + atan(offset / 200)`. He waits 60 ft
+  after a slide before the next call.
+- Slid feet on the called toolface count off the call ("That's the slide");
+  10 ft on the wrong toolface, or 15 ft with no slide called, gets a word, and
+  so does a slide where under 30% of the set weight reaches the bit.
+
+The **Toolface** switch is an action (`act(state, 'toolface')`, the TF gauge
+on the section page, H on a keyboard, the left stick press on a gamepad) or
+`inputs.toolface` for bots. The **DD slides for you** assist takes each called
+slide for the player: rotary to zero and the called toolface until the call's
+feet are done, then the player's rotary again.
+
 ## Known simplifications
 
 - Directional wells bend in one plane (no azimuth or turn), and the curve

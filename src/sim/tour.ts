@@ -134,6 +134,9 @@ import {
   bitLayerTvd,
   bitRpm,
   createPath,
+  curveSlideFt,
+  lateralCall,
+  sensorOffsetFt,
   landingMdFt,
   drillPath,
   frictionKlb,
@@ -150,6 +153,8 @@ import {
   wobLossKlb,
   type PathState,
   type Profile,
+  type Toolface,
+  type Zone,
 } from './path';
 import { drawTruth, trueLayerAt, withShoe, type TrueLayer, type Truth } from './truth';
 import {
@@ -215,6 +220,11 @@ export interface Inputs {
    * fills it in, as at Relief driller and Driller.
    */
   sheetYours?: boolean;
+  /**
+   * The Toolface switch on a directional well: which way a slide steers
+   * (high side builds angle, low side drops it). Left out, it stays as it was.
+   */
+  toolface?: Toolface;
 }
 
 /** The deepest casing shoe. */
@@ -234,7 +244,7 @@ export interface Shoe {
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -608,6 +618,14 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   let wob = clamp(inputs.wobKlb, rig.wobKlb[0], rig.wobKlb[1]);
   let rpm = clamp(inputs.rpm, rig.rpm[0], rig.rpm[1]);
   let gpm = clamp(inputs.gpm, rig.gpm[0], rig.gpm[1]);
+  if (state.path && inputs.toolface) state.path.toolface = inputs.toolface;
+  // "DD slides for you": the crew takes the slide the DD called (the rotary
+  // to zero, the toolface he wants) and hands the rotary back after it.
+  const ddCall = state.path?.call;
+  if (state.assists.ddSlides && state.path && ddCall && ddCall.leftFt > 0 && state.mode === 'drilling') {
+    rpm = 0;
+    state.path.toolface = ddCall.toolface;
+  }
   const shut = state.mode === 'shutIn';
   if (shut) {
     // Off bottom, not turning; the pumps may still circulate through the choke.
@@ -761,6 +779,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     rop = ropAt(wob);
     if (rop > 0) drillAhead(state, well, rop, { wob: bitWob, rpm: turning, gpm, founder, sliding }, dt);
   }
+  directionalDriller(state, well, { sliding, setKlb: wob, bitKlb: bitWob });
   // Torque while rotating; past the top drive's limit it stalls, and starts
   // again once the torque at the rotary's setting is back under the limit.
   const torque = rpm > 0 || state.stalled ? torqueKftLb({ frictionKlb: weights.frictionKlb, pipeOdIn: rig.pipeOdIn, wobKlb: bitWob, bitIn: holeNow(state).holeIn }) : 0;
@@ -909,6 +928,12 @@ export function act(state: TourState, action: Action): boolean {
   const well = getWell(state.wellId);
   const t = state.seconds;
   switch (action) {
+    case 'toolface':
+      // The Toolface switch on a directional well: high side builds, low side drops.
+      if (!state.path) return false;
+      state.path.toolface = state.path.toolface === 'high' ? 'low' : 'high';
+      return true;
+
     case 'flowCheck':
       if (state.mode !== 'drilling') return false;
       state.mode = 'flowCheck';
@@ -1219,6 +1244,7 @@ function drillAhead(
   // A directional well's path moves on with the bit (inclination, TVD, surveys).
   if (state.path) {
     countLateral(state, well, ft);
+    slideProgress(state, ft);
     drillPath(state.path, state.holeDepthFt, ft);
   }
   state.holeDepthFt += ft;
@@ -1925,6 +1951,125 @@ function updateStall(state: TourState, torque: number, wantsRotary: boolean, rig
   } else if (state.stalled && torque <= pathTuning.friction.unstallShare * limit) {
     state.stalled = false;
   }
+}
+
+/** What the section gauge shows on a directional well (docs/rules/FIREWEED.md, section 3). */
+export interface SectionReading {
+  incDeg: number;
+  /** The gamma's height above the zone's centre line, ft (- below it); it reads gammaLagFt behind the bit. */
+  aboveCentreFt: number;
+  /** Half the zone's thickness, ft: past it the gamma reads out of zone. */
+  halfFt: number;
+  toolface: Toolface;
+  call: PathState['call'];
+  landed: boolean;
+  kopFt: number;
+}
+
+/** The section gauge's readings, or null on a vertical well. */
+export function sectionReading(state: TourState): SectionReading | null {
+  const path = state.path;
+  const well = getWell(state.wellId);
+  const zone = targetZone(well);
+  if (!path || !well.path || !zone) return null;
+  return {
+    incDeg: path.incDeg,
+    aboveCentreFt: -sensorOffsetFt(path, zone),
+    halfFt: (zone.baseFt - zone.topFt) / 2,
+    toolface: path.toolface,
+    call: path.call,
+    landed: path.landed === true,
+    kopFt: well.path.kopFt,
+  };
+}
+
+/** The well's target zone (the layer marked `target`), or null on a well without one. */
+function targetZone(well: WellSpec): Zone | null {
+  const layer = well.layers.find((l) => l.target);
+  return layer ? { topFt: layer.topFt, baseFt: layer.baseFt } : null;
+}
+
+/**
+ * The slide under way against the DD's call: feet on the called toolface
+ * count off the call; feet on the wrong toolface, or slid with no slide
+ * called, get a word from him (docs/rules/FIREWEED.md, section 3).
+ */
+function slideProgress(state: TourState, ft: number): void {
+  const path = state.path;
+  if (!path?.slide) return;
+  const dd = pathTuning.dd;
+  const call = path.call;
+  const slidSoFar = path.slide.ft + ft;
+  if (call && call.leftFt > 0) {
+    if (path.toolface === call.toolface) {
+      call.leftFt = Math.max(0, call.leftFt - ft);
+      if (call.leftFt === 0) say(state.radio, state.seconds, 'directional', 'radio.ddDone', 'info', {}, 0);
+    } else if (slidSoFar > dd.wrongSideFt) {
+      const key = call.toolface === 'high' ? 'radio.ddWantHigh' : 'radio.ddWantLow';
+      say(state.radio, state.seconds, 'directional', key, 'warn', {}, dd.nagQuietSeconds);
+    }
+  } else if (slidSoFar > dd.overSlideFt) {
+    say(state.radio, state.seconds, 'directional', 'radio.ddStopSlide', 'warn', {}, dd.nagQuietSeconds);
+  }
+}
+
+/**
+ * The directional driller (docs/rules/FIREWEED.md, section 3): from the
+ * kickoff point he calls the slide for each stand of the curve, calls the
+ * landing, then calls corrections in the lateral from the gamma, and says
+ * when the bit is out of the zone or the slide is hanging up.
+ */
+function directionalDriller(state: TourState, well: WellSpec, now: { sliding: boolean; setKlb: number; bitKlb: number }): void {
+  const path = state.path;
+  const plan = well.path;
+  const zone = targetZone(well);
+  if (!path || !plan || !zone || state.mode !== 'drilling') return;
+  const dd = pathTuning.dd;
+  const md = state.holeDepthFt;
+  if (now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb) {
+    say(state.radio, state.seconds, 'directional', 'radio.ddWontSlide', 'info', {}, dd.outQuietSeconds);
+  }
+  if (md < plan.kopFt) return;
+  const at = state.seconds;
+  if (!path.landed && path.incDeg >= dd.landMinDeg) {
+    path.landed = true;
+    path.call = null;
+    const inZone = layerAt(well, bitLayerTvd(path, md)).target === true;
+    say(state.radio, at, 'directional', inZone ? 'radio.ddLanded' : 'radio.ddLandedOut', inZone ? 'info' : 'warn', { inc: Math.round(path.incDeg) }, 0);
+    return;
+  }
+  const call = path.call;
+  if (!path.landed) {
+    // The curve: one call a stand, the slide for the rest of it.
+    if (call && md < call.untilMd) return;
+    // At the end of a stand the call waits for the connection.
+    const standLeft = Math.round(state.nextConnectionFt - md);
+    if (standLeft < 1) return;
+    const ft = curveSlideFt(path, plan, zone, standLeft);
+    const leftFt = Math.min(ft, state.nextConnectionFt - md); // a whole stand is done at the connection
+    path.call = { kind: ft > 0 ? 'slide' : 'rotate', ft, leftFt, toolface: 'high', atSeconds: at, untilMd: state.nextConnectionFt };
+    const key = ft <= 0 ? 'radio.ddCurveRotate' : ft >= standLeft ? 'radio.ddCurveAll' : 'radio.ddCurve';
+    say(state.radio, at, 'directional', key, 'info', { slideFt: ft }, 0);
+    return;
+  }
+  // The lateral: corrections from the gamma, and a word when it reads out of zone.
+  const off = sensorOffsetFt(path, zone);
+  const half = (zone.baseFt - zone.topFt) / 2;
+  if (Math.abs(off) > half) {
+    say(state.radio, at, 'directional', off > 0 ? 'radio.ddOutBelow' : 'radio.ddOutAbove', 'warn', {}, dd.outQuietSeconds);
+  }
+  if (call && (call.leftFt > 0 || md < call.untilMd)) return;
+  const fix = lateralCall(path, zone);
+  if (!fix) return;
+  path.call = { kind: 'slide', ft: fix.ft, leftFt: fix.ft, toolface: fix.toolface, atSeconds: at, untilMd: md + fix.ft + dd.settleFt };
+  say(state.radio, at, 'directional', fix.toolface === 'high' ? 'radio.ddHigh' : 'radio.ddLow', 'info', { slideFt: fix.ft }, 0);
+}
+
+/** The share of the lateral drilled inside the target zone, % (null with no lateral drilled). */
+export function inZonePct(state: TourState): number | null {
+  const path = state.path;
+  if (!path || path.lateralFt <= 0) return null;
+  return (100 * path.inZoneFt) / path.lateralFt;
 }
 
 /** Lateral footage, and how much of it is inside the target zone (Fireweed's in-zone %). */

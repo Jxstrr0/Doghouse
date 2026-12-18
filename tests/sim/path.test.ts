@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/path.json';
 import { annulusHydrostaticPsi, annulusLayout, createColumn, stringHydrostaticPsi, type Geometry } from '../../src/sim/column';
+import { NO_ASSISTS, setAssists } from '../../src/sim/assists';
 import { forgetSavedWells, useSavedWell } from '../../src/sim/data';
 import { horizontalSchedule, scheduleTargetPsi, type Kill } from '../../src/sim/kill';
 import {
@@ -13,10 +14,12 @@ import {
   createPath,
   curveFt,
   curveRadiusFt,
+  curveSlideFt,
   drillPath,
   frictionKlb,
   incAt,
   landingTvdFt,
+  lateralCall,
   mdAtTvd,
   minAnnularVelocity,
   openFtBetween,
@@ -24,6 +27,7 @@ import {
   plannedTdFt,
   plannedTvdAt,
   profileOf,
+  sensorOffsetFt,
   setSliding,
   stringLoads,
   torqueKftLb,
@@ -311,5 +315,87 @@ describe('a tour on a lateral', () => {
     play(t, { wobKlb: 30, rpm: 150, gpm: 800, mudTargetPpg: 9.5, chokeOpen: 0 }, 600);
     expect(bitTvd(t)).toBe(t.holeDepthFt);
     expect(t.live.frictionKlb).toBe(0);
+  });
+});
+
+describe('the directional driller', () => {
+  const ZONE = { topFt: 7760, baseFt: 8010 };
+  const CURVE: PathPlan = { kopFt: 7264, burPer100Ft: 8, lateralFt: 3000 };
+  const ROTATE: Inputs = { wobKlb: 30, rpm: 120, gpm: 600, mudTargetPpg: 11.2, chokeOpen: 0 };
+  const play = (t: TourState, inputs: Inputs, seconds: number): void => {
+    for (let i = 0; i < seconds; i++) step(t, inputs, 1);
+  };
+  const ddKeys = (t: TourState): string[] => t.radio.calls.filter((c) => c.speaker === 'directional').map((c) => c.key);
+
+  it('calls the slide that lands the curve on the zone centre line', () => {
+    // At the KOP: 621 ft to the centre (7,885 ft) and flat still a quarter
+    // circle away, so BUR needed = 5,729.6 x 1 / 621 = 9.2 degrees per 100 ft,
+    // and 93 ft x 9.2 / 10 = 85.8, called as 85 ft.
+    const path = createPath(7264);
+    expect(curveSlideFt(path, CURVE, ZONE, 93)).toBe(85);
+    // Already as deep as the centre: slide the whole stand.
+    const deep = { ...createPath(7900), incDeg: 40 };
+    expect(curveSlideFt(deep, CURVE, ZONE, 93)).toBe(93);
+    // Flat already: nothing left to build.
+    expect(curveSlideFt({ ...path, incDeg: 90 }, CURVE, ZONE, 93)).toBe(0);
+  });
+
+  it('reads the gamma behind the bit and corrects only outside the middle half', () => {
+    const thin = { topFt: 7900, baseFt: 7940 };
+    const flat = { ...createPath(9000), incDeg: 90, tvdFt: 7920, departFt: 2000 };
+    expect(sensorOffsetFt(flat, thin)).toBeCloseTo(0, 6);
+    expect(lateralCall(flat, thin)).toBeNull();
+    // 15 ft low in a 40 ft zone: outside the middle 20 ft, so turn up. Wanted
+    // inc = 90 + atan(15 / 200) = 94.3 degrees; 4.3 / 10 x 100 = 43, called as 45 ft high side.
+    expect(lateralCall({ ...flat, tvdFt: 7935 }, thin)).toEqual({ toolface: 'high', ft: 45 });
+    expect(lateralCall({ ...flat, tvdFt: 7905 }, thin)?.toolface).toBe('low');
+    // Already pointing back toward the centre: let it come.
+    expect(lateralCall({ ...flat, tvdFt: 7935, incDeg: 94.3 }, thin)).toBeNull();
+    // A dipping zone: at the sensor, 1,950 ft out, the layers sit 1,950 x tan(0.5) = 17.0 ft deeper.
+    expect(sensorOffsetFt({ ...flat, dipDeg: 0.5 }, thin)).toBeCloseTo(-17.02, 1);
+  });
+
+  it('with "DD slides for you", lands in the zone and stays in it along the lateral', () => {
+    const thin = {
+      ...LATERAL,
+      layers: LATERAL.layers.map((l) =>
+        l.target ? { ...l, topFt: 7860, baseFt: 7900 } : l.topFt === 7000 ? { ...l, baseFt: 7860 } : l.topFt === 8010 ? { ...l, topFt: 7900 } : l,
+      ),
+    };
+    for (const dip of [0.6, -0.6]) {
+      useSavedWell(thin);
+      const t = createTour('lateral-test', `dd-${dip}`);
+      t.path!.dipDeg = dip;
+      setAssists(t, { ...NO_ASSISTS, ddSlides: true });
+      let heard: string[] = [];
+      for (let i = 0; i < 40 * 3600 && t.holeDepthFt < 7264 + 1125 + 1500; i++) {
+        step(t, ROTATE, 1);
+        heard = [...new Set([...heard, ...ddKeys(t)])];
+      }
+      expect(t.path!.landed).toBe(true);
+      expect(heard).toContain('radio.ddLanded');
+      expect(t.path!.lateralFt).toBeGreaterThan(1000);
+      expect(t.path!.inZoneFt / t.path!.lateralFt).toBeGreaterThan(0.9);
+      expect(heard.some((k) => k === 'radio.ddHigh' || k === 'radio.ddLow')).toBe(true);
+    }
+  });
+
+  it('says so when a slide runs with none called, or on the wrong toolface, and when it is done', () => {
+    useSavedWell({ ...LATERAL, path: { ...LATERAL.path!, kopFt: 7400 } });
+    const t = createTour('lateral-test', 'dd-wrong');
+    // Above the KOP nothing is called: sliding there gets a word.
+    play(t, { ...ROTATE, rpm: 0 }, 900);
+    expect(t.holeDepthFt).toBeLessThan(7400);
+    expect(ddKeys(t)).toContain('radio.ddStopSlide');
+    while (t.holeDepthFt < 7405) play(t, ROTATE, 60);
+    const call = t.path!.call!;
+    expect(call.kind).toBe('slide');
+    expect(call.toolface).toBe('high');
+    play(t, { ...ROTATE, rpm: 0, toolface: 'low' }, 300);
+    expect(t.path!.toolface).toBe('low');
+    expect(ddKeys(t)).toContain('radio.ddWantHigh');
+    for (let i = 0; i < 120 && !ddKeys(t).includes('radio.ddDone'); i++) play(t, { ...ROTATE, rpm: 0, toolface: 'high' }, 30);
+    expect(t.path!.call!.leftFt).toBe(0);
+    expect(ddKeys(t)).toContain('radio.ddDone');
   });
 });

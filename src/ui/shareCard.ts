@@ -120,6 +120,7 @@ export function drawShareCard(view: ReportView, supporter = false): HTMLCanvasEl
     chipX += w + 14;
   };
   chip(view.safety.chip, view.safety.level);
+  if (view.inZone) chip(view.inZone.chip, view.inZone.level);
   if (view.assisted) chip(view.assisted, 'ok');
   if (supporter) {
     // The Supporter badge: Longlight purple with ivory words, the studio's colours.

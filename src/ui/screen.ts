@@ -50,7 +50,7 @@ import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
-import { cabView, casingAction, GAUGE_PAGES, GAUGES, type GaugeId } from './view';
+import { cabView, casingAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -282,6 +282,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     hole: [0, 100],
     bit: [0, 100],
     h2s: [0, 100],
+    inc: [0, 100],
+    zone: [-60, 60, 0],
+    tf: [0, 1],
+    dd: [0, 100],
   };
   const gauges = new Map<GaugeId, Gauge>();
   for (const id of GAUGES) {
@@ -296,6 +300,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         ...(origin !== undefined ? { origin } : {}),
         onSelect: (g) => {
           getSession().settings.gauge = g as GaugeId;
+          // The toolface gauge is the Toolface switch: a tap flips it.
+          if (g === 'tf') act(getSession().tour, 'toolface');
           hooks.onSettings();
         },
       }),
@@ -328,6 +334,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     },
     { passive: true },
   );
+  // Whether the section page is showing (null until the first update).
+  let sectionShown: boolean | null = null;
   const helper = el('p', { class: 'helper' });
   const gaugesBox = el('section', { class: 'gauges' }, [pager, el('div', { class: 'dots' }, dots), helper]);
 
@@ -709,6 +717,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             session.brake = 0;
           }
           return;
+        case 'toolface':
+          if (act(session.tour, 'toolface')) hooks.onSettings();
+          return;
         case 'press': {
           const button = actions[c.action];
           if (!button.disabled) button.click();
@@ -851,6 +862,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       (gauges.get('ecd') as Gauge).band(view.ecdBand.pore, view.ecdBand.frac);
       // During a kill the SPP gauge marks where drillpipe pressure should be.
       (gauges.get('spp') as Gauge).band(view.sppBand.from, view.sppBand.to);
+      (gauges.get('zone') as Gauge).band(view.zoneBand.from, view.zoneBand.to);
+      // The section gauge page only on a directional well.
+      if (view.directional !== sectionShown) {
+        sectionShown = view.directional;
+        (pages[SECTION_PAGE] as HTMLElement).hidden = !sectionShown;
+        (dots[SECTION_PAGE] as HTMLElement).hidden = !sectionShown;
+        const shown = sectionShown ? pages.length : pages.length - 1;
+        dots.forEach((d, i) => setAttr(d, 'aria-label', t('gauge.pages', { page: i + 1, pages: shown })));
+      }
       setText(helper, view.helper);
 
       for (const spec of FADERS) {

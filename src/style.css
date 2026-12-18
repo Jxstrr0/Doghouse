@@ -48,6 +48,7 @@
   --speaker-mudLogger: #8fd3ff;
   --speaker-derrickhand: #c9b6ff;
   --speaker-floorhand: #ffc7a1;
+  --speaker-directional: #9fe8dc;
 
   --font: 'Sofia Sans Condensed Variable', 'Sofia Sans Condensed', system-ui, sans-serif;
   --font-digits: 'DSEG7', var(--font);
@@ -818,6 +819,11 @@ button {
 .radio[data-speaker='floorhand'] .radio__speaker,
 .radio__speaker[data-speaker='floorhand'] {
   color: var(--speaker-floorhand);
+}
+
+.radio[data-speaker='directional'] .radio__speaker,
+.radio__speaker[data-speaker='directional'] {
+  color: var(--speaker-directional);
 }
 
 /* Guided tour: the toolpush's card takes the place of the lamps and the

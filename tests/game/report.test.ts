@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { settle } from '../../src/game/economy';
 import { buildReport, shareFileName } from '../../src/game/report';
 import type { KickRecord } from '../../src/sim/kill';
+import { createPath } from '../../src/sim/path';
 import { act, createTour, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { formatter } from '../../src/ui/format';
 import { reportView, type ReportView } from '../../src/ui/report';
@@ -106,6 +107,20 @@ describe('the well report', () => {
     s.assistedEver = true;
     expect(report(s).assisted).toBe(true);
     expect(reportView(report(s), formatter('oilfield')).assisted).toBe('Assisted');
+  });
+
+  it('shows a lateral\u2019s in-zone share, amber on the share card under 70%', () => {
+    const s = handedOver();
+    expect(report(s).inZonePct).toBeNull();
+    expect(reportView(report(s), formatter('oilfield')).inZone).toBeNull();
+    s.path = { ...createPath(0), lateralFt: 2000, inZoneFt: 1900 };
+    const v = reportView(report(s), formatter('metric'));
+    expect(v.inZone).toEqual({ chip: 'In zone 95%', level: 'ok' });
+    expect(v.rows).toContainEqual(['Lateral in zone', '95%']);
+    expect(v.reputation.reasons.join(' ')).toContain('Lateral kept in zone');
+    checkWords(v);
+    s.path.inZoneFt = 1000;
+    expect(reportView(report(s), formatter('oilfield')).inZone?.level).toBe('warn');
   });
 
   it('names the share card after the well and the local date, nothing personal', () => {

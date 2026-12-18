@@ -38,6 +38,20 @@ const NOT_VOICED = [
   // Milestone 10's directional calls: text with the radio crackle until the
   // Fireweed voice batch is quoted and Kelbo says yes.
   'radio.stall',
+  'radio.ddCurve',
+  'radio.ddCurveAll',
+  'radio.ddCurveRotate',
+  'radio.ddDone',
+  'radio.ddWantHigh',
+  'radio.ddWantLow',
+  'radio.ddStopSlide',
+  'radio.ddWontSlide',
+  'radio.ddLanded',
+  'radio.ddLandedOut',
+  'radio.ddHigh',
+  'radio.ddLow',
+  'radio.ddOutAbove',
+  'radio.ddOutBelow',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */

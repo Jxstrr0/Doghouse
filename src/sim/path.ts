@@ -44,11 +44,15 @@ export type Toolface = 'high' | 'low';
 
 /** What the directional driller last asked for (the radio and the section gauge). */
 export interface DdCall {
-  kind: 'slide' | 'rotate' | 'land';
-  /** Feet to slide (slide calls). */
+  kind: 'slide' | 'rotate';
+  /** Feet to slide, as called (0 for a rotate call). */
   ft: number;
+  /** Feet of the called slide still to go, on the called toolface. */
+  leftFt: number;
   toolface: Toolface;
   atSeconds: number;
+  /** The DD makes his next call once the bit is past this MD (the next stand in the curve). */
+  untilMd: number;
 }
 
 /** The path the bit has drilled, saved with the tour (save version 12). */
@@ -71,6 +75,8 @@ export interface PathState {
   inZoneFt: number;
   /** The directional driller's last call. */
   call: DdCall | null;
+  /** The DD has called the landing: the curve is done and the lateral calls begin. */
+  landed?: boolean;
   /**
    * How the rock really dips along the lateral, degrees (+ the layers get
    * deeper away from the pad), drawn once from the truth (Fireweed section 4).
@@ -85,6 +91,73 @@ export interface Profile {
   bitMd: number;
   bitTvd: number;
   bitInc: number;
+}
+
+/** The target zone in flat layer depths (before the dip), ft. */
+export interface Zone {
+  topFt: number;
+  baseFt: number;
+}
+
+const dd = tuning.dd;
+
+/** Rounds to the DD's slide footage step. */
+function roundSlide(ft: number): number {
+  return Math.round(ft / dd.roundFt) * dd.roundFt;
+}
+
+/**
+ * The slide the DD calls for the rest of a stand in the curve, ft, high side:
+ * the build that lands the hole flat at the zone's centre line.
+ *   TVD to go = zone centre (at the landing's departure, with the dip) - TVD
+ *   BUR needed = 5,729.6 x (1 - sin inc) / TVD to go   (a circle from here to flat)
+ *   slide ft  = stand ft x BUR needed / slide yield, rounded to 5 ft
+ * The whole stand if the hole is already as deep as the zone.
+ */
+export function curveSlideFt(path: PathState, plan: PathPlan, zone: Zone, standLeftFt: number): number {
+  const inc = path.incDeg * DEG;
+  const room = 1 - Math.sin(inc);
+  if (room <= 1e-9 || standLeftFt <= 0) return 0;
+  // The planned curve still has R x cos(inc) to go sideways before it lands.
+  const landDepart = path.departFt + curveRadiusFt(plan.burPer100Ft) * Math.cos(inc);
+  const centre = (zone.topFt + zone.baseFt) / 2 + landDepart * Math.tan(path.dipDeg * DEG);
+  const toGo = centre - path.tvdFt;
+  if (toGo <= 0) return standLeftFt;
+  const need = (18000 / Math.PI) * (room / toGo);
+  const ft = roundSlide((standLeftFt * need) / tuning.slideYieldPer100Ft);
+  return ft >= standLeftFt - dd.roundFt / 2 ? standLeftFt : Math.max(0, ft);
+}
+
+/**
+ * How far the gamma sensor (gammaLagFt behind the bit) sits from the zone's
+ * centre line, ft TVD in the zone's own frame: + below it, - above it.
+ */
+export function sensorOffsetFt(path: PathState, zone: Zone): number {
+  const inc = path.incDeg * DEG;
+  const tvd = path.tvdFt - dd.gammaLagFt * Math.cos(inc);
+  const depart = path.departFt - dd.gammaLagFt * Math.sin(inc);
+  return tvd - depart * Math.tan(path.dipDeg * DEG) - (zone.topFt + zone.baseFt) / 2;
+}
+
+/**
+ * The DD's correction in the lateral, or null while his projection (the hole
+ * carried on at its angle to projectFt past the bit) stays in the middle half
+ * of the zone. The hole follows the zone at 90 - dip degrees; the call turns
+ * it back toward the centre over backToCentreFt:
+ *   wanted inc = 90 - dip + atan(projected offset / backToCentreFt)
+ *   slide ft   = |wanted - inc| / slide yield x 100, rounded, 10 to 60 ft
+ */
+export function lateralCall(path: PathState, zone: Zone): { toolface: Toolface; ft: number } | null {
+  const inc = path.incDeg * DEG;
+  const tanDip = Math.tan(path.dipDeg * DEG);
+  const ahead = dd.gammaLagFt + dd.projectFt;
+  const projected = sensorOffsetFt(path, zone) + ahead * (Math.cos(inc) - Math.sin(inc) * tanDip);
+  if (Math.abs(projected) <= (zone.baseFt - zone.topFt) / 4) return null;
+  const wanted = 90 - path.dipDeg + Math.atan(projected / dd.backToCentreFt) / DEG;
+  const turn = wanted - path.incDeg;
+  const raw = (Math.abs(turn) / tuning.slideYieldPer100Ft) * 100;
+  if (raw < dd.minSlideFt / 2) return null; // already turning back: let it come
+  return { toolface: turn > 0 ? 'high' : 'low', ft: Math.min(dd.maxSlideFt, Math.max(dd.minSlideFt, roundSlide(raw))) };
 }
 
 /** The radius of a curve built at `burPer100Ft`, ft: R = 5,729.6 / BUR. */

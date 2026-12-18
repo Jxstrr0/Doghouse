@@ -14,10 +14,10 @@ describe('a new career', () => {
     expect(newCareer()).not.toBe(c);
   });
 
-  it('names five ranks, the Esker upgrades, five assists and the incident unions', () => {
+  it('names five ranks, the Esker upgrades, six assists and the incident unions', () => {
     expect(RANKS).toHaveLength(5);
     expect(UPGRADES).toContain('heatedFloor');
-    expect(ASSISTS).toHaveLength(5);
+    expect(ASSISTS).toHaveLength(6);
     expect(anyAssist(NO_ASSISTS)).toBe(false);
     expect(anyAssist({ ...NO_ASSISTS, killCoach: true })).toBe(true);
     expect(INCIDENT_KINDS).toEqual(['nearMiss', 'recordable', 'lostTime']);

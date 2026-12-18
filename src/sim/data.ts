@@ -14,8 +14,8 @@ import type { ContractType } from './plan';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
-export type RigId = 'single' | 'double';
-export const RIG_IDS: readonly RigId[] = ['single', 'double'];
+export type RigId = 'single' | 'double' | 'triple';
+export const RIG_IDS: readonly RigId[] = ['single', 'double', 'triple'];
 
 /** The operators that hire Sundog's rigs (docs/NAMES.md). */
 export const OPERATORS = ['gullwing', 'redCoulee', 'copperline', 'skarholt', 'ossara'] as const;
@@ -56,11 +56,19 @@ export interface RigSpec {
   connectionMinutes: number;
   /** Surface hole diameter, in. */
   surfaceHoleIn: number;
-  /** Main hole diameter (below the surface casing), in. */
+  /**
+   * The middle hole size, in, on a rig that drills three: from the surface
+   * shoe down to the first casing point (the triple's 12.25 in). Rigs without
+   * it drill the main hole all the way from the surface shoe.
+   */
+  intermediateHoleIn?: number;
+  /** Main hole diameter (below the surface casing, or the intermediate casing on a triple), in. */
   holeIn: number;
   /** Drill pipe outside and inside diameters, in. */
   pipeOdIn: number;
   pipeIdIn: number;
+  /** Upgrades built into this rig (the triple's autodriller): Sundog gets them new when it moves to it. */
+  comesWith?: string[];
 }
 
 export const RIGS = rigsJson as unknown as Record<RigId, RigSpec>;

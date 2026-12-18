@@ -129,15 +129,31 @@ export function plannedMudPpg(well: WellSpec, topFt: number, baseFt: number): nu
   return Math.round(Math.max(well.startMudPpg, need) * 10) / 10;
 }
 
+/**
+ * The size of the hole the bit is in, in. A rig that drills three sizes (the
+ * triple: docs/rules/COLDSPRING.md, section 2) drills its intermediate hole
+ * from the surface shoe until the first planned casing is set, then the main
+ * hole. The annulus is worked out at that one size all the way up: each
+ * casing's inside is close to the next hole size down (13 3/8 in casing is
+ * about 12.4 in inside, 9 5/8 in about 8.8), so the open hole and the cased
+ * hole above it hold about the same per foot.
+ */
+export function holeInFor(rig: RigSpec, casingSet: number, casingPoints: readonly number[]): number {
+  return rig.intermediateHoleIn !== undefined && casingSet === 0 && casingPoints.length > 0 ? rig.intermediateHoleIn : rig.holeIn;
+}
+
 /** The open-hole sections for a set of casing points: surface shoe to the first point, and so on to TD. */
 export function sectionsOf(well: WellSpec, casingPoints: readonly number[]): Section[] {
-  const shoes = [well.shoeFt, ...tidyCasingPoints(well, casingPoints)];
+  const points = tidyCasingPoints(well, casingPoints);
+  const shoes = [well.shoeFt, ...points];
+  const rig = RIGS[well.rig];
   return shoes.map((shoeFt, i) => {
     const baseFt = shoes[i + 1] ?? well.tdFt;
     const mudPpg = plannedMudPpg(well, shoeFt, baseFt);
     const shoeFracPpg = layerAt(well, shoeFt).fracPpg;
     const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseFt).map((l) => l.fracPpg));
-    const kickBbl = kickToleranceBbl(well, RIGS[well.rig], { shoeFt, baseFt, mudPpg, shoeFracPpg });
+    const holeIn = holeInFor(rig, i, points);
+    const kickBbl = kickToleranceBbl(well, rig, { shoeFt, baseFt, mudPpg, shoeFracPpg, holeIn });
     const level = kickBbl <= 0 ? 'danger' : kickBbl < economy.kickTolerance.warnBbl ? 'warn' : 'ok';
     return { shoeFt, baseFt, mudPpg, shoeFracPpg, kickBbl, level, mudOverFrac: mudPpg >= weakest };
   });
@@ -158,12 +174,12 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[]): Sec
  * pore pressure (forecast plus the region's offset) over the planned mud, or
  * the tuning's minimum if the mud already covers it. Only permeable rock can
  * kick; a section without any has no limit (Infinity). The annulus is the
- * sim's: drill pipe in the main hole.
+ * sim's: drill pipe in the section's hole (holeInFor).
  */
 export function kickToleranceBbl(
   well: WellSpec,
   rig: RigSpec,
-  s: { shoeFt: number; baseFt: number; mudPpg: number; shoeFracPpg: number },
+  s: { shoeFt: number; baseFt: number; mudPpg: number; shoeFracPpg: number; holeIn?: number },
 ): number {
   const offset = REGIONS[well.region]?.offsetPpg ?? 0;
   const kickers = layersIn(well, s.shoeFt, s.baseFt).filter(permeable);
@@ -187,7 +203,7 @@ export function kickToleranceBbl(
   if (heightFt <= 0) return 0;
   const kickPsi = hydrostaticPsi(s.mudPpg + intensity, depthFt);
   const shoeFracPsi = hydrostaticPsi(s.shoeFracPpg, s.shoeFt);
-  return heightFt * annulusCapacityBblPerFt(rig.holeIn, rig.pipeOdIn) * Math.min(1, shoeFracPsi / kickPsi);
+  return heightFt * annulusCapacityBblPerFt(s.holeIn ?? rig.holeIn, rig.pipeOdIn) * Math.min(1, shoeFracPsi / kickPsi);
 }
 
 /**

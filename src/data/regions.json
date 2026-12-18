@@ -1,5 +1,5 @@
 {
-  "about": "Regions. Only Esker Plains exists so far. tempGradientPer100Ft is the temperature rise in °F per 100 ft below a 50 °F surface (plan v2: Esker Plains 0.8, Kick's figure). offsetPpg is how far each layer's true pore and fracture pressure may sit from the forecast, ± ppg (plan v2: Esker Plains 0.2). transitionChance is the chance that a well flagged with a possible transition zone really has one. depthFt is the range of well depths the region's templates may reach (plan v2, Regions). climate is the air the sim feels (docs/rules/ESKER.md, section 1): a monthly mean, a day-to-day spread drawn once a calendar day from the sim's weather stream, and a daily swing, warmest at 3 pm. shallowWater sets how a template's shallow water sands behave (section 3).",
+  "about": "Regions: Esker Plains (milestone 6, docs/rules/ESKER.md) and Coldspring Foothills (milestone 8, docs/rules/COLDSPRING.md). tempGradientPer100Ft is the temperature rise in °F per 100 ft below a 50 °F surface (plan v2: Esker Plains 0.8, Kick's figure; Coldspring 1.0). offsetPpg is how far each layer's true pore and fracture pressure may sit from the forecast, ± ppg (plan v2: Esker Plains 0.2, Coldspring 0.5). transitionChance is the chance that a well flagged with a possible transition zone really has one. depthFt is the range of well depths the region's templates may reach (plan v2, Regions). climate is the air the sim feels (docs/rules/ESKER.md, section 1): a monthly mean, a day-to-day spread drawn once a calendar day from the sim's weather stream, and a daily swing, warmest at 3 pm. shallowWater sets how a template's shallow water sands behave (Esker section 3). Coldspring's numbers and why are in its rules page, section 1: overthrust country, so a flagged transition zone is real more often; foothills winters with chinook swings; tight shallow sands.",
   "esker": {
     "tempGradientPer100Ft": 0.8,
     "offsetPpg": 0.2,
@@ -29,6 +29,45 @@
     },
     "shallowWater": {
       "chance": 0.35,
+      "ppg": [
+        0.3,
+        0.8
+      ],
+      "waterPpg": 8.6,
+      "washoutFt": 600,
+      "washoutPpgPerBbl": 0.02,
+      "washoutMaxPpg": 0.6
+    }
+  },
+  "coldspring": {
+    "tempGradientPer100Ft": 1.0,
+    "offsetPpg": 0.5,
+    "transitionChance": 0.4,
+    "depthFt": [
+      10000,
+      16000
+    ],
+    "climate": {
+      "monthMeanF": [
+        9,
+        12,
+        21,
+        34,
+        45,
+        53,
+        59,
+        57,
+        48,
+        36,
+        22,
+        12
+      ],
+      "daySpreadF": 13,
+      "swingF": 10,
+      "warmestHour": 15
+    },
+    "shallowWater": {
+      "chance": 0.1,
       "ppg": [
         0.3,
         0.8

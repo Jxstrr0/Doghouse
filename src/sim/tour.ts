@@ -69,6 +69,7 @@ import {
   isBitBouncing,
   ropFtPerHr,
   temperatureF,
+  type HoleGeometry,
 } from './drilling';
 import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
@@ -104,7 +105,7 @@ import {
   type KickRecord,
   type SlowRate,
 } from './kill';
-import { defaultChoices, makePlan, rigHourDollars, type TourPlan } from './plan';
+import { defaultChoices, holeInFor, makePlan, rigHourDollars, type TourPlan } from './plan';
 import { createRadio, say, type RadioLog } from './radio';
 import {
   blockKlb,
@@ -476,7 +477,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     shoe,
     string: { offBottomFt: 0, wobKlb: 0 },
     casing: { next: 0, paid: false },
-    column: createColumn(geometry(rig, well.startDepthFt), well.startMudPpg),
+    column: createColumn(geometry(rig, well.startDepthFt, holeInFor(rig, 0, planned.casingPoints)), well.startMudPpg),
     surfacePsi: 0,
     dpPsi: 0,
     pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0, kickBaseBbl: 0 },
@@ -564,7 +565,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 3. The pumps push pit mud down the string; the same comes out of the bit.
   const depth = state.holeDepthFt;
-  const geo = geometry(rig, depth);
+  const geo = geometryNow(state, rig);
   const col = state.column;
   const pumpedBbl = (gpm / 42) * minutes;
   pump(col, pumpedBbl, state.mud.ppg);
@@ -618,7 +619,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     // when it gets there; with the pumps off it rides up as its own slug.
     const total = byFluid.gas + byFluid.oil + byFluid.water;
     if (gpm > 0 && byFluid.water > 0 && total > 0) {
-      state.water.parcels.push({ bbl: (influxBbl * byFluid.water) / total, outAtBbl: state.circulatedBbl + annulusBbl(depth, rig) });
+      state.water.parcels.push({ bbl: (influxBbl * byFluid.water) / total, outAtBbl: state.circulatedBbl + annulusBbl(depth, holeNow(state)) });
     }
     washOut(state, well, region, hole.layers, kickScale * minutes);
   }
@@ -894,7 +895,7 @@ export function pitGain(state: TourState): number {
 
 /** The hole's shape at the bit's depth, from the rig's pipe and hole sizes. */
 export function geometryOf(state: TourState): Geometry {
-  return geometry(RIGS[getWell(state.wellId).rig], state.holeDepthFt);
+  return geometryNow(state);
 }
 
 /** Hole condition, 0 to 100. */
@@ -1082,7 +1083,7 @@ function drillAhead(
   const rock = layerAt(well, state.holeDepthFt).rock;
   state.holeDepthFt += ft;
   // The new hole and the new pipe fill with mud (the mud hand tops up the pits).
-  deepen(state.column, geometry(RIGS[well.rig], state.holeDepthFt), ft, state.mud.ppg);
+  deepen(state.column, geometryNow(state, RIGS[well.rig]), ft, state.mud.ppg);
   state.bit.ftDrilled += ft;
   state.bit.lifePct = Math.max(
     0,
@@ -1093,7 +1094,7 @@ function drillAhead(
   // Drilled solids creep the mud weight up (less with better shakers).
   state.mud.ppg += (mudDriftPpgPer1000Ft(state.kit, drill.mud.driftPpgPer1000Ft) * ft) / 1000;
   // Too little flow leaves a cuttings bed behind.
-  if (annularVelocityFtMin(c.gpm, RIGS[well.rig]) < drill.hole.minAnnularVelocityFtMin) {
+  if (annularVelocityFtMin(c.gpm, holeNow(state)) < drill.hole.minAnnularVelocityFtMin) {
     state.hole.cuttingsPct += (drill.hole.cuttingsDragPctPer100Ft * ft) / 100;
   }
 
@@ -1190,7 +1191,7 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
   );
   if (shaleOpen && state.mode !== 'done') state.hole.swellPct += (h.shaleSwellPctPerHour * minutes) / 60;
   // Circulating fast enough, with the pipe turning, lifts the cuttings bed out.
-  if (gpm > 0 && rpm > 0 && annularVelocityFtMin(gpm, RIGS[getWell(state.wellId).rig]) >= h.minAnnularVelocityFtMin) {
+  if (gpm > 0 && rpm > 0 && annularVelocityFtMin(gpm, holeNow(state)) >= h.minAnnularVelocityFtMin) {
     state.hole.cuttingsPct = Math.max(0, state.hole.cuttingsPct - (h.cleanPctPerHour * minutes) / 60);
   }
 }
@@ -1251,7 +1252,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
       if (margin < g.connectionGasMarginPpg) {
         const thin = 1 - clamp(margin / g.connectionGasMarginPpg, 0, 1);
         const units = g.connectionMin + (g.connectionMax - g.connectionMin) * thin * streams.gas.range(0.7, 1);
-        state.gas.parcels.push({ units, outAtBbl: state.circulatedBbl + annulusBbl(state.holeDepthFt, rigOf(state)) });
+        state.gas.parcels.push({ units, outAtBbl: state.circulatedBbl + annulusBbl(state.holeDepthFt, holeNow(state)) });
       }
       break;
     }
@@ -1620,8 +1621,15 @@ function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
     poorCement: poor,
     broken: false,
   };
+  const rig = RIGS[well.rig];
+  const holeBefore = holeInFor(rig, state.casing.next, state.plan.casingPoints);
   state.casing = { next: state.casing.next + 1, paid: false };
   state.hole = { cuttingsPct: 0, swellPct: 0 };
+  // Into a smaller hole (the triple, after its intermediate casing): the
+  // casing job circulated the hole, so it starts again full of the pit mud.
+  if (holeInFor(rig, state.casing.next, state.plan.casingPoints) !== holeBefore) {
+    state.column = createColumn(geometryNow(state, rig), state.mud.ppg);
+  }
 }
 
 /** Mud forced into the rock under the shoe: it breaks down, holds less from now on, and the crew knows it. */
@@ -1654,12 +1662,23 @@ function forecastWindow(well: WellSpec, shoe: Shoe, depthFt: number): { windowPo
   }
   return { windowPorePpg: pore, windowFracPpg: frac };
 }
-function geometry(rig: RigSpec, depthFt: number): Geometry {
+function geometry(rig: RigSpec, depthFt: number, holeIn = rig.holeIn): Geometry {
   return {
     depthFt,
     stringBblPerFt: pipeCapacityBblPerFt(rig.pipeIdIn),
-    annulusBblPerFt: annulusCapacityBblPerFt(rig.holeIn, rig.pipeOdIn),
+    annulusBblPerFt: annulusCapacityBblPerFt(holeIn, rig.pipeOdIn),
   };
+}
+
+/** The hole and pipe sizes at the bit now, for annular velocity and bottoms-up. */
+export function holeNow(state: TourState): HoleGeometry {
+  const rig = RIGS[getWell(state.wellId).rig];
+  return { holeIn: holeInFor(rig, state.casing.next, state.plan.casingPoints), pipeOdIn: rig.pipeOdIn };
+}
+
+/** The hole's shape for the tour now: the bit's depth and the size of hole it is in. */
+function geometryNow(state: TourState, rig: RigSpec = RIGS[getWell(state.wellId).rig]): Geometry {
+  return geometry(rig, state.holeDepthFt, holeInFor(rig, state.casing.next, state.plan.casingPoints));
 }
 
 function layerIndexAt(well: WellSpec, depthFt: number): number {

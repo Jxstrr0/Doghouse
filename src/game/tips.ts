@@ -16,8 +16,8 @@
 // learned carries over to a new career.
 
 import { annularVelocityFtMin } from '../sim/drilling';
-import { RIGS, type Lesson } from '../sim/data';
-import { dragPct, getWell, type TourState } from '../sim/tour';
+import type { Lesson } from '../sim/data';
+import { dragPct, getWell, holeNow, type TourState } from '../sim/tour';
 import alarms from '../data/tuning/alarms.json';
 import drilling from '../data/tuning/drilling.json';
 import tuning from '../data/tuning/tutorial.json';
@@ -75,8 +75,7 @@ export function createTips(tour: TourState): TipState | null {
 
 /** The pump rate that lifts cuttings in this hole (annular velocity at the minimum). */
 function cleaningGpm(tour: TourState): number {
-  const rig = RIGS[getWell(tour.wellId).rig];
-  return drilling.hole.minAnnularVelocityFtMin / annularVelocityFtMin(1, rig);
+  return drilling.hole.minAnnularVelocityFtMin / annularVelocityFtMin(1, holeNow(tour));
 }
 
 const drillingNow = (tour: TourState): boolean => tour.mode === 'drilling';

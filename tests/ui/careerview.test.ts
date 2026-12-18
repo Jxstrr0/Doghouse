@@ -62,8 +62,12 @@ describe('the career screen', () => {
     expect(v.change).toBe('Last well: +$45,210, reputation +7. You\u2019re promoted to Driller.');
     expect(v.promoted).toBe(true);
     expect(v.title).toBe('Driller at Sundog Drilling');
-    // Senior driller isn't played yet.
-    expect(v.promotion).toBe('Senior driller opens with Coldspring Foothills, later in the game.');
+    // Next up is Senior driller, from Coldspring Foothills (milestone 8).
+    expect(v.promotion).toBe('To Senior driller: 0 of 5 wells handed over, reputation 40.');
+    // Toolpush isn't played yet.
+    expect(careerView({ ...after, rank: 'senior' }, formatter('oilfield')).promotion).toBe(
+      'Toolpush opens with Fireweed Basin and Ossara Dunes, later in the game.',
+    );
     // A driller may also drill on footage where the well offers it.
     expect(v.offers.some((card) => card.contracts === 'Daywork or footage')).toBe(true);
   });
@@ -110,13 +114,15 @@ describe('the career screen', () => {
 
   it('offers the double from Driller, less the single as a trade-in', () => {
     const relief = careerView(newCareer('test'), formatter('oilfield'));
-    expect(relief.shop.rigs).toHaveLength(1);
-    const [double] = relief.shop.rigs;
+    expect(relief.shop.rigs.map((r) => r.rig)).toEqual(['double', 'triple']);
+    const [double, triple] = relief.shop.rigs;
     expect(double?.rig).toBe('double');
     expect(double?.facts).toBe('$600,000, less $150,000 for the single: $450,000 to pay.');
     // A relief driller can't own the double yet, and the screen says when.
     expect(double?.buy).toBeNull();
     expect(double?.note).toBe('Opens at Driller.');
+    // The triple opens at Senior driller and brings its own autodriller.
+    expect(triple?.note).toBe('Opens at Senior driller. Comes with its own autodriller, new.');
 
     const driller = careerView({ ...newCareer('test'), rank: 'driller', money: 500000 }, formatter('oilfield'));
     expect(driller.shop.rigs[0]?.buy).toEqual({ label: 'Move to the double', price: 450000, affordable: true });

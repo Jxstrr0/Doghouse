@@ -2037,6 +2037,13 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
   say(state.radio, at, 'directional', fix.toolface === 'high' ? 'radio.ddHigh' : 'radio.ddLow', 'info', { slideFt: fix.ft }, 0);
 }
 
+/** The share of the lateral drilled inside the target zone, % (null with no lateral drilled). */
+export function inZonePct(state: TourState): number | null {
+  const path = state.path;
+  if (!path || path.lateralFt <= 0) return null;
+  return (100 * path.inZoneFt) / path.lateralFt;
+}
+
 /** Lateral footage, and how much of it is inside the target zone (Fireweed's in-zone %). */
 function countLateral(state: TourState, well: WellSpec, ft: number): void {
   const path = state.path;

@@ -9,10 +9,20 @@
 import economy from '../data/tuning/economy.json';
 import { kickGrade } from '../sim/kill';
 import type { ContractType } from '../sim/plan';
-import { getWell, rigOf, type TourState } from '../sim/tour';
+import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
 
 /** Why reputation moved, for the report to name each line. */
-export type ReputationReason = 'cleanWell' | 'underPar' | 'kickKilledCleanly' | 'bigKick' | 'blowout' | 'recordable' | 'lostTime' | 'h2sExposure';
+export type ReputationReason =
+  | 'cleanWell'
+  | 'underPar'
+  | 'kickKilledCleanly'
+  | 'bigKick'
+  | 'blowout'
+  | 'recordable'
+  | 'lostTime'
+  | 'h2sExposure'
+  | 'inZone'
+  | 'outOfZone';
 
 export interface Settlement {
   contract: ContractType;
@@ -100,6 +110,10 @@ function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlem
   if (outcome === 'handedOver') {
     if (!grades.includes('writeUp')) reasons.push({ id: 'cleanWell', change: r.cleanWell });
     if (tour.seconds / 3600 <= tour.plan.parHours) reasons.push({ id: 'underPar', change: r.underPar });
+    // A horizontal well: how much of the lateral stayed in the target zone.
+    const zone = inZonePct(tour);
+    if (zone !== null && zone >= r.inZoneAtPct) reasons.push({ id: 'inZone', change: r.inZone });
+    if (zone !== null && zone < r.outOfZoneUnderPct) reasons.push({ id: 'outOfZone', change: r.outOfZone });
   }
   for (const [i, kick] of tour.kicks.entries()) {
     if (grades[i] === 'good') reasons.push({ id: 'kickKilledCleanly', change: r.kickKilledCleanly });

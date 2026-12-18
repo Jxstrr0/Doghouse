@@ -6,6 +6,7 @@
 // share card (src/ui/shareCard.ts) draws from the same view.
 
 import { t, tDynamic } from '../data/strings';
+import economy from '../data/tuning/economy.json';
 import type { Settlement } from '../game/economy';
 import type { IncidentKind } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
@@ -28,6 +29,8 @@ export interface ReportView {
   level: ReportLevel;
   /** The small "Assisted" mark, or null for a well drilled with no assist. */
   assisted: string | null;
+  /** A horizontal well's in-zone share for the share card's chip (amber under the operator's bar), or null. */
+  inZone: { chip: string; level: ReportLevel } | null;
   /** How the well was lost, or null. */
   note: string | null;
   /** The big number: the profit (or loss) on the well. */
@@ -103,6 +106,10 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
     title: tDynamic(`report.title.${report.verdict}`),
     level: lost ? 'danger' : report.verdict === 'writeUp' ? 'warn' : 'ok',
     assisted: report.assisted ? t('report.assisted') : null,
+    inZone:
+      report.inZonePct === null || report.inZonePct === undefined
+        ? null
+        : { chip: t('report.inZoneChip', { pct: num(report.inZonePct) }), level: report.inZonePct < economy.reputation.outOfZoneUnderPct ? 'warn' : 'ok' },
     note: report.lostReason ? tDynamic(`done.lost.${report.lostReason}`) : null,
     hero: hero(report, f),
     heroNote: heroNote(report),
@@ -244,6 +251,7 @@ function rows(report: WellReport, f: Formatter): [string, string][] {
     [t('report.depth'), t('report.depthOf', { depth: f.depth.value(report.depthFt), td: f.depth.value(report.tdFt), unit: f.depth.unit })],
     [t('done.time'), t('done.hours', { hours: num(report.hours, 1) })],
   ];
+  if (report.inZonePct !== null && report.inZonePct !== undefined) out.push([t('report.inZone'), `${num(report.inZonePct)}%`]);
   out.push(
     [t('report.casingSet'), num(report.casingSet)],
     [t('done.bits'), num(report.bits)],

@@ -324,7 +324,7 @@ export const en = {
   'backup.fileHeading': 'Doghouse backup, {date}. Load it on the pause card, under Backups.',
   'backup.fileLine': 'Slot {n}: {code}',
   'studio.title': 'Longlight',
-  'studio.supporterThanks': 'You\u2019re a Longlight Supporter. Thank you: it keeps games like this one going.',
+  'studio.supporterThanks': 'You\u2019re a Longlight Supporter. Thank you: it keeps games like this one going. Your crew wears Longlight hard hats, a pennant flies from the crown, and your share card carries the Supporter badge.',
   'studio.passport': 'Add to Longlight Passport',
   'studio.passportNone': 'Your stamp comes with the first career well you hand over.',
   'studio.passportFailed': 'Couldn\u2019t open the Passport here. Try again with a signal.',
@@ -650,6 +650,7 @@ export const en = {
   'share.safety.none': 'No incidents',
   'share.footer': 'Doghouse · Longlight Interactive',
   'share.site': 'doghouse.longlight.games',
+  'share.supporter': 'Longlight Supporter',
   // Assists (milestone 6): src/ui/assists.ts, on the pause card.
   'assist.title': 'Assists',
   'assist.note': 'Turn any of these on or off at any time. A well drilled with an assist on is marked Assisted on its report. Assists never change the safety record.',

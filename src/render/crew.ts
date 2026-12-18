@@ -23,6 +23,8 @@ export interface Crew {
    * to the table); `blowout` is the crew's escape, if the well is lost.
    */
   update(dt: number, clock: number, working: boolean, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void;
+  /** Longlight-coloured hard hats for a Supporter (looks only), or the everyday ones. */
+  setSupporter(yes: boolean): void;
   dispose(): void;
 }
 
@@ -45,6 +47,9 @@ interface Figure {
   pos: THREE.Vector3;
   heading: number;
   phase: number;
+  /** The body geometry and where its hard hat's vertices start (the hat is painted last). */
+  bodyGeometry: THREE.BufferGeometry;
+  hatFrom: number;
 }
 
 export function createCrew(): Crew {
@@ -59,14 +64,17 @@ export function createCrew(): Crew {
     const hat = K.colours.hat[i % K.colours.hat.length]!;
     const stripe = K.colours.stripe;
     // Body: torso with waist and chest stripes, head, hard hat with a brim.
-    const bodyGeometry = mergeGeometries([
+    const bodyParts = [
       painted(0.44, 0.62, 0.26, 0, 1.2, 0, coveralls),
       painted(0.45, 0.05, 0.27, 0, 1.0, 0, stripe),
       painted(0.45, 0.05, 0.27, 0, 1.36, 0, stripe),
       painted(0.2, 0.22, 0.2, 0, 1.62, 0, K.colours.skin),
-      painted(0.24, 0.1, 0.26, 0, 1.77, 0, hat),
-      painted(0.3, 0.025, 0.32, 0, 1.73, 0.02, hat),
-    ]);
+    ];
+    const hatFrom = bodyParts.reduce((n, g) => n + g.getAttribute('position').count, 0);
+    // The hard hat and its brim go last, so a Supporter's hat colour can be
+    // painted over just these vertices (setSupporter) without a new mesh.
+    bodyParts.push(painted(0.24, 0.1, 0.26, 0, 1.77, 0, hat), painted(0.3, 0.025, 0.32, 0, 1.73, 0.02, hat));
+    const bodyGeometry = mergeGeometries(bodyParts);
     // A leg hangs from the hip (y 0.9) and an arm from the shoulder (y 1.46).
     const legGeometry = mergeGeometries([painted(0.17, 0.8, 0.2, 0, -0.4, 0, coveralls), painted(0.18, 0.1, 0.28, 0, -0.85, 0.04, K.colours.boots)]);
     const armGeometry = mergeGeometries([painted(0.12, 0.58, 0.14, 0, -0.29, 0, coveralls), painted(0.13, 0.05, 0.15, 0, -0.42, 0, stripe)]);
@@ -90,7 +98,7 @@ export function createCrew(): Crew {
     root.add(body, ...legs);
     group.add(root);
     const pos = new THREE.Vector3(...m.at);
-    return { root, legs, arms, body, pos, heading: Math.PI, phase: i * 1.7 };
+    return { root, legs, arms, body, pos, heading: Math.PI, phase: i * 1.7, bodyGeometry, hatFrom };
   });
 
   const target = new THREE.Vector3();
@@ -141,6 +149,16 @@ export function createCrew(): Crew {
         f.pos.addScaledVector(target.sub(f.pos).normalize(), step);
         f.phase += dt * 7;
         pose(f, Math.sin(f.phase) * 0.4, 0.04);
+      });
+    },
+    setSupporter(yes) {
+      const hats = yes ? K.colours.supporterHat : K.colours.hat;
+      const c = new THREE.Color();
+      figures.forEach((f, i) => {
+        c.set(hats[i % hats.length]!);
+        const colours = f.bodyGeometry.getAttribute('color') as THREE.BufferAttribute;
+        for (let v = f.hatFrom; v < colours.count; v++) colours.setXYZ(v, c.r, c.g, c.b);
+        colours.needsUpdate = true;
       });
     },
     dispose() {

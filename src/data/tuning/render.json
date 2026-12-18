@@ -133,7 +133,7 @@
       {"id": "floorhand2", "at": [1.2, 0, -0.9], "workAt": [0.75, 0, 0.45], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
       {"id": "motorhand", "at": [-3.2, 0, -2.5], "reactS": 1.1, "route": [[-1, 0, -4.4], [0, -0.2, -5.2], [0, -3.2, -16], [4, -4.2, -22]]}
     ],
-    "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "skin": "#b98a6a", "boots": "#2a241e"}
+    "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "supporterHat": ["#B48CE8", "#B48CE8", "#7B3FC4"], "skin": "#b98a6a", "boots": "#2a241e"}
   },
   "blowout": {
     "about": "The blowout scene (Kelbo, 17 Dec 2026): the spray, the crew clearing the floor, then the fire once everyone is out. Seconds after the alarm. The fire starts fireAfterAllOffS after the last hand is off the rig (worked out from their routes at runMPerS), never before; the end-of-tour card shows cardAfterS after the fire starts (or after the crew is off, when nothing burns). lookUp tilts the view that far from the table toward the top of the derrick (0 to 1), keeping the floor in sight.",
@@ -173,5 +173,18 @@
     "overcast": "#8d949c",
     "snowColour": "#eef3f8",
     "flakes": { "full": 1800, "lite": 700, "radius": 10, "fallMPerS": 1.1, "windMPerS": 2.2, "sizeM": 0.08 }
+  },
+  "supporter": {
+    "about": "The Longlight Supporter crew kit (Kelbo, 18 Dec 2026): looks only, shown when this phone knows the player is a Supporter (src/game/supporter.ts). The crew's hard hats take crew.colours.supporterHat (Longlight lilac, which reads under the sodium floods; the motorhand in purple), and a pennant flies from a short staff clamped to the derrick's front left leg, heightM up it where the driller sees it from the doghouse (the crown is out of sight overhead): staffM tall, flagM long and flagHighM high at the staff, purple (flag) with an ivory stripe (stripe). It is lit like the snow (the sky, plus the floods at night) times litGain. waveHz and waveM are its flutter, which holds still with reduced motion.",
+    "heightM": 3,
+    "staffM": 1.6,
+    "flagM": 1.8,
+    "flagHighM": 0.9,
+    "flag": "#7B3FC4",
+    "stripe": "#FAF9F5",
+    "staff": "#c9ced4",
+    "litGain": 1.4,
+    "waveHz": 0.9,
+    "waveM": 0.12
   }
 }

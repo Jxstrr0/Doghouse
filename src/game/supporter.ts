@@ -5,9 +5,10 @@
 // Asks Longlight's account service whether this player is a Longlight
 // Supporter. The service answers yes or no and nothing else: the game never
 // sees an email address or anything about the player. A player signs in once
-// on longlight.games. For now a yes only shows a thank-you line on the pause
-// card: perks are looks only, never anything free today, and Kelbo approves
-// the list game by game.
+// on longlight.games. A yes shows a thank-you line on the pause card and the
+// crew kit Kelbo chose (18 Dec 2026): Longlight-coloured hard hats, a pennant
+// on the derrick (src/render/rig.ts, crew.ts) and a Supporter badge on the
+// share card. Perks are looks only, never anything free today.
 //
 // The answer is kept on this phone under 'doghouse.supporter', so it still
 // shows offline. A yes is kept for 60 days while the player is signed out,

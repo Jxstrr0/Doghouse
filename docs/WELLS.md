@@ -22,6 +22,15 @@ Plan v2's well content pipeline: wells are data, checked like code.
    reach; operators from `docs/NAMES.md` only. Every hand-made well, every
    template and 50 wells from each template are checked in the PR check
    (`tests/wells/wells.test.ts`; `npm run wells` runs just that).
+   Coldspring adds two checks: a sour layer must be a permeable gas layer
+   (`sour` 0.1 to 5 ppm a gas unit), `hard` stays 1 to 2, and, because its
+   regions.json entry has `sectionCheck`, every casing section must survive
+   the worst seed: the shoe at its weakest (forecast less the ±0.5 ppg band
+   and the worst poor cement job, 1.0 ppg) and every open rock below it
+   must still hold mud for the worst true pore under it (forecast plus the
+   band, plus the biggest transition rise, 1.5 ppg, for rock below a flagged
+   band), with 0.3 ppg to spare for the kill. That is why each Coldspring
+   template sets its intermediate casing in a tight anhydrite.
 4. **Proof by bot** comes with the balance bot: the careful driver must
    finish every template over 50 seeds with no blowout.
 
@@ -37,6 +46,25 @@ Plan v2's well content pipeline: wells are data, checked like code.
 | esker-06 | Gullwing | double | 6,500 | deep oil: shallow water, hard rock, casing above deep gas |
 | esker-07 | Copperline | double | 6,600 | two casing strings, a transition zone, winter only |
 | esker-08 | Red Coulee | single | 3,000 | two shallow water sands under a shallow shoe, winter |
+
+## The Coldspring Foothills templates
+
+All on the triple, with the shared foothills column above 7,600 ft (a
+shallow water sand, coal, a sweet gas sand, the Mississippian limestone) and
+the intermediate casing in an anhydrite. `sour` and `hard` are drawn per
+seed from the ranges in each template (after everything else, so Esker
+seeds still make the same wells). Rules: `docs/rules/COLDSPRING.md`.
+
+| Id | Operator | TD (ft) | Needs rep | What it teaches |
+| --- | --- | --- | --- | --- |
+| coldspring-01 | Copperline | 10,800 | 40 | a mildly sour limestone, normal pressure: the H2S lamp and Treat mud |
+| coldspring-02 | Red Coulee | 11,500 | 42 | a hard, sour dolomite: bit choice |
+| coldspring-03 | Gullwing | 12,200 | 48 | a flagged transition zone over sour dolomite gas |
+| coldspring-04 | Copperline | 12,800 | 52 | two sour zones, one each side of the casing: scavenger running out |
+| coldspring-05 | Red Coulee | 13,500 | 56 | a transition into 13.6 ppg sour gas: the 10k BOP |
+| coldspring-06 | Copperline | 14,200 | 60 | sweet but 14.5 ppg under the hardest rock: tricone, mud weight, kill sheet |
+| coldspring-07 | Gullwing | 14,800 | 64 | the sourest gas (2 to 4 ppm a unit): treat before the zone |
+| coldspring-08 | Copperline | 15,200 | 70 | two casing strings over a transition and deep 14.4 ppg gas, winter only |
 
 ## The Relief driller's lesson wells
 

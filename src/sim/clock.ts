@@ -59,7 +59,7 @@ export function timeScale(state: TourState, speed: Speed): number {
     case 'shutIn':
       // Circulating a kill at 30x; waiting on kill mud at 60x once the
       // pressures are read (back to 10x if the shoe is getting close).
-      if (state.live.gpm > 0) return time.killCirculation;
+      if (state.live.gpm > 0) return killCirculationScale(state);
       if (state.live.shutInSettled && lamps(state).shoe === 'off') return time.shutInWaiting;
       return time.shutIn;
     case 'flowCheck':
@@ -79,6 +79,19 @@ export function timeScale(state: TourState, speed: Speed): number {
       if (speed === 'fast' && !warningSign(state) && !recentCrewCall(state)) return time.fast;
       return time.played;
   }
+}
+
+/**
+ * A kill circulation runs at killCirculation (30x), but never takes more
+ * than killCirculationMaxRealMinutes of real time for one full circulation
+ * (the kill sheet's strokes at the slow rate): a deep well's kill speeds up
+ * so it plays about as long as a shallow one.
+ */
+export function killCirculationScale(state: TourState): number {
+  const sheet = state.killSheet;
+  if (!sheet) return time.killCirculation;
+  const circulationSeconds = ((sheet.strokesToBit + sheet.strokesBitToSurface) / sheet.scrSpm) * 60;
+  return Math.max(time.killCirculation, circulationSeconds / (time.killCirculationMaxRealMinutes * 60));
 }
 
 /** True while the crew is running the clock fast (for the screen to say so). */

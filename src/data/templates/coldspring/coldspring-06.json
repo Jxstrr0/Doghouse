@@ -1,0 +1,158 @@
+{
+  "about": "A sweet one: Copperline's deep dolomite has no H2S, but it sits at 14.5 ppg under the hardest rock in the foothills. A well about bits, mud weight and the kill sheet.",
+  "id": "coldspring-06",
+  "region": "coldspring",
+  "operator": "copperline",
+  "rig": "triple",
+  "bit": "tricone",
+  "tdFt": 14200,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    9
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 60
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1650,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1650,
+      "baseFt": 4200,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "coal",
+      "topFt": 4200,
+      "baseFt": 4260,
+      "porePpg": 9.1,
+      "fracPpg": 13.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 4260,
+      "baseFt": 4500,
+      "porePpg": 9.4,
+      "fracPpg": 13.4,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4500,
+      "baseFt": 7000,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 7000,
+      "baseFt": 7600,
+      "porePpg": 9.6,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 7600,
+      "baseFt": 10500,
+      "porePpg": 9.8,
+      "fracPpg": 15.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 10500,
+      "baseFt": 10800,
+      "porePpg": 10.0,
+      "fracPpg": 17.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 10800,
+      "baseFt": 11800,
+      "porePpg": 12.6,
+      "fracPpg": 16.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 11800,
+      "baseFt": 13000,
+      "porePpg": 13.8,
+      "fracPpg": 16.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 13000,
+      "baseFt": 13200,
+      "porePpg": 14.0,
+      "fracPpg": 17.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 13200,
+      "baseFt": 14000,
+      "porePpg": 14.5,
+      "fracPpg": 17.2,
+      "cPerm": 0.022,
+      "fluid": "gas",
+      "hard": [
+        1.5,
+        1.8
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 14000,
+      "baseFt": 15100,
+      "porePpg": 14.2,
+      "fracPpg": 17.4,
+      "cPerm": 0
+    }
+  ]
+}

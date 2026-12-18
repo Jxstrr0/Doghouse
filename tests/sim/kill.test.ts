@@ -203,6 +203,9 @@ describe('kills in the tour (by-the-book bot)', () => {
     const keys = s.radio.calls.map((c) => c.key);
     for (const key of ['radio.killStartWW', 'radio.killMudAtBit', 'radio.killMudAtSurface', 'radio.wellDead']) expect(keys).toContain(key);
     expect(act(s, 'openUp')).toBe(true);
+    // Opened up dead: the pit totals are zeroed, so KICK goes dark.
+    expect(s.pit.gainBbl).toBe(0);
+    expect(s.pit.shownBbl).toBe(0);
     const [report] = kickReport(s);
     expect(report?.kick.method).toBe('waitWeight');
     expect(report?.kick.deadAt).not.toBeNull();
@@ -242,7 +245,10 @@ describe('kills in the tour (by-the-book bot)', () => {
 
   it('records a kick opened up live as a write-up', () => {
     const { s } = kickAndShutIn('live');
+    const gain = s.pit.gainBbl;
     act(s, 'openUp');
+    // Opened up live, the gain still stands.
+    expect(s.pit.gainBbl).toBe(gain);
     const [report] = kickReport(s);
     expect(report?.kick.openedLive).toBe(true);
     expect(report?.grade).toBe('writeUp');
@@ -254,6 +260,9 @@ describe('kills in the tour (by-the-book bot)', () => {
     expect(timeScale(s, 'normal')).toBe(60);
     step(s, { ...still, gpm: slowRateGpm(), chokeOpen: 0.45 }, 1);
     expect(timeScale(s, 'normal')).toBe(30);
+    // A deep well's 300-minute circulation still plays in 6 real minutes: 50x.
+    s.killSheet = { ...s.killSheet!, strokesToBit: 3000, strokesBitToSurface: 6000 };
+    expect(timeScale(s, 'normal')).toBeCloseTo(50, 9);
   });
 });
 

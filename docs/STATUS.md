@@ -199,7 +199,11 @@ plan asks. The work, in the order it lands:
       playable
 - [x] Sour gas (H2S) in the sim: the H2S lamp, masks, the 50 ppm stop,
       scavenger, exposure incidents (save version 11)
-- [ ] Eight Coldspring well templates, through the template checker
+- [x] Eight Coldspring well templates, through the template checker (with
+      a worst-seed casing section check), sour and hard rock drawn per seed;
+      found on the way: KICK stayed lit after a kill (pit totals now zero
+      when the well opens up dead) and a red DRAG held the casing job on
+      the played clock (DRAG and HOLE rest while running casing)
 - [ ] The kill sheet the player fills in, from Senior driller
 - [ ] H2S siren (synth) and the radio calls as text; recorded voices only
       after a quote and Kelbo's yes

@@ -1,0 +1,169 @@
+{
+  "about": "Red Coulee's deep pressure well: a flagged transition from 10,200 to 11,000 ft into 13.6 ppg sour gas, more if the transition is real. The 10,000 psi BOP is what lets a shut-in hold here.",
+  "id": "coldspring-05",
+  "region": "coldspring",
+  "operator": "redCoulee",
+  "rig": "triple",
+  "bit": "pdc",
+  "tdFt": 13500,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    9
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 56
+  },
+  "possibleTransition": {
+    "topFt": 10200,
+    "baseFt": 11000
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3,
+      7,
+      8,
+      9,
+      12
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1650,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1650,
+      "baseFt": 4200,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "coal",
+      "topFt": 4200,
+      "baseFt": 4260,
+      "porePpg": 9.1,
+      "fracPpg": 13.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 4260,
+      "baseFt": 4500,
+      "porePpg": 9.4,
+      "fracPpg": 13.4,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4500,
+      "baseFt": 7000,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 7000,
+      "baseFt": 7600,
+      "porePpg": 9.6,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 7600,
+      "baseFt": 9900,
+      "porePpg": 9.8,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 9900,
+      "baseFt": 10200,
+      "porePpg": 10.0,
+      "fracPpg": 17.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 10200,
+      "baseFt": 11000,
+      "porePpg": 12.0,
+      "fracPpg": 16.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 11000,
+      "baseFt": 12400,
+      "porePpg": 13.0,
+      "fracPpg": 16.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 12400,
+      "baseFt": 12550,
+      "porePpg": 13.2,
+      "fracPpg": 16.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 12550,
+      "baseFt": 13250,
+      "porePpg": 13.6,
+      "fracPpg": 16.8,
+      "cPerm": 0.02,
+      "fluid": "gas",
+      "sour": [
+        0.8,
+        1.6
+      ],
+      "hard": [
+        1.3,
+        1.5
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 13250,
+      "baseFt": 14400,
+      "porePpg": 13.4,
+      "fracPpg": 17.0,
+      "cPerm": 0
+    }
+  ]
+}

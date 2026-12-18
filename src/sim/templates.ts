@@ -9,7 +9,8 @@
 //     shape: shoe, layers, TD and the flagged transition zone together;
 //   - each inner layer boundary moves a little more (± boundaryFt);
 //   - each layer's forecast pore and fracture pressure (± ppg);
-//   - the month (from `months`), the day, and the lease location.
+//   - the month (from `months`), the day, and the lease location;
+//   - a sour or hard layer's value, from its (low, high) range.
 // Casing points are written as "above layer n" and land casingClearFt
 // above that layer's top, wherever the seed put it.
 //
@@ -25,10 +26,28 @@ import esker05 from '../data/templates/esker/esker-05.json';
 import esker06 from '../data/templates/esker/esker-06.json';
 import esker07 from '../data/templates/esker/esker-07.json';
 import esker08 from '../data/templates/esker/esker-08.json';
+import coldspring01 from '../data/templates/coldspring/coldspring-01.json';
+import coldspring02 from '../data/templates/coldspring/coldspring-02.json';
+import coldspring03 from '../data/templates/coldspring/coldspring-03.json';
+import coldspring04 from '../data/templates/coldspring/coldspring-04.json';
+import coldspring05 from '../data/templates/coldspring/coldspring-05.json';
+import coldspring06 from '../data/templates/coldspring/coldspring-06.json';
+import coldspring07 from '../data/templates/coldspring/coldspring-07.json';
+import coldspring08 from '../data/templates/coldspring/coldspring-08.json';
 import type { WellLayer, WellSpec } from './data';
 import { Rng } from './rng';
 
-export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 'template' | 'lease'> {
+/**
+ * A template's layer: a well layer, except that a sour or hard layer gives
+ * a range (low, high) that each seed draws its value from.
+ */
+export interface TemplateLayer extends Omit<WellLayer, 'sour' | 'hard'> {
+  sour?: [number, number];
+  hard?: [number, number];
+}
+
+export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 'template' | 'lease' | 'layers'> {
+  layers: TemplateLayer[];
   /** What the well is like and why, for whoever tunes it. */
   about: string;
   /** Casing goes casingClearFt above the top of each of these layers (indices into `layers`). */
@@ -51,6 +70,16 @@ export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 
 /** Every template, by region. */
 export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
   esker: [esker01, esker02, esker03, esker04, esker05, esker06, esker07, esker08] as WellTemplate[],
+  coldspring: [
+    coldspring01,
+    coldspring02,
+    coldspring03,
+    coldspring04,
+    coldspring05,
+    coldspring06,
+    coldspring07,
+    coldspring08,
+  ] as WellTemplate[],
 };
 
 /** One template by id. */
@@ -77,16 +106,17 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
   const src = template.layers;
   const tops: number[] = [0];
   for (let i = 1; i < src.length; i++) {
-    const nudged = at((src[i] as WellLayer).topFt) + round(rng.range(-v.boundaryFt, v.boundaryFt), t.depthStepFt);
-    const nextScaled = i + 1 < src.length ? at((src[i + 1] as WellLayer).topFt) : at((src[i] as WellLayer).baseFt);
+    const nudged = at((src[i] as TemplateLayer).topFt) + round(rng.range(-v.boundaryFt, v.boundaryFt), t.depthStepFt);
+    const nextScaled = i + 1 < src.length ? at((src[i + 1] as TemplateLayer).topFt) : at((src[i] as TemplateLayer).baseFt);
     const lo = (tops[i - 1] as number) + t.minLayerFt;
     const hi = nextScaled - t.minLayerFt;
     tops.push(Math.min(hi, Math.max(lo, nudged)));
   }
-  const lastBase = at((src[src.length - 1] as WellLayer).baseFt);
+  const lastBase = at((src[src.length - 1] as TemplateLayer).baseFt);
   const layers: WellLayer[] = src.map((layer, i) => {
+    const { sour: _sour, hard: _hard, ...plain } = layer;
     const out: WellLayer = {
-      ...layer,
+      ...plain,
       topFt: tops[i] as number,
       baseFt: i + 1 < src.length ? (tops[i + 1] as number) : lastBase,
       porePpg: round(layer.porePpg + rng.range(-v.ppg, v.ppg), 0.01),
@@ -98,6 +128,13 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
   const month = rng.pick(v.months);
   const day = rng.int(1, 28);
   const lease = `${pad2(rng.int(1, 16))}-${pad2(rng.int(1, 36))}`;
+  // Sour and hard layers (Coldspring): drawn last, so templates without them
+  // keep the wells they always made.
+  src.forEach((layer, i) => {
+    const out = layers[i] as WellLayer;
+    if (layer.sour) out.sour = round(rng.range(layer.sour[0], layer.sour[1]), 0.05);
+    if (layer.hard) out.hard = round(rng.range(layer.hard[0], layer.hard[1]), 0.05);
+  });
   const shoeFt = at(template.shoeFt);
   const casingPoints = template.casingAboveLayer.map((i) =>
     round((layers[i] as WellLayer).topFt - t.casingClearFt, t.depthStepFt),

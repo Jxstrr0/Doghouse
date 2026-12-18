@@ -1,0 +1,135 @@
+{
+  "about": "Coldspring's first well for a new Senior driller: one intermediate string over a mildly sour limestone gas zone at 10,000 ft. Normal pressure, no flagged transition: it teaches the H2S lamp and Treat mud before anything else goes wrong.",
+  "id": "coldspring-01",
+  "region": "coldspring",
+  "operator": "copperline",
+  "rig": "triple",
+  "bit": "pdc",
+  "tdFt": 10800,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    8
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 40
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1650,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1650,
+      "baseFt": 4200,
+      "porePpg": 9.0,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "coal",
+      "topFt": 4200,
+      "baseFt": 4260,
+      "porePpg": 9.1,
+      "fracPpg": 13.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 4260,
+      "baseFt": 4500,
+      "porePpg": 9.4,
+      "fracPpg": 13.4,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4500,
+      "baseFt": 7000,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 7000,
+      "baseFt": 7600,
+      "porePpg": 9.6,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 7600,
+      "baseFt": 9400,
+      "porePpg": 9.6,
+      "fracPpg": 14.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 9400,
+      "baseFt": 9550,
+      "porePpg": 9.8,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 9550,
+      "baseFt": 10300,
+      "porePpg": 10.6,
+      "fracPpg": 15.0,
+      "cPerm": 0.018,
+      "fluid": "gas",
+      "sour": [
+        0.5,
+        0.9
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 10300,
+      "baseFt": 11600,
+      "porePpg": 10.4,
+      "fracPpg": 15.4,
+      "cPerm": 0
+    }
+  ]
+}

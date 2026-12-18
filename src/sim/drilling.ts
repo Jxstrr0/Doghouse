@@ -10,7 +10,7 @@ import { annulusCapacityBblPerFt } from './well';
  * Drilling rate in ft/hr (the plan's simplified model, tuned so Kick's
  * numbers come back):
  *   ROP = R_rock x (WOB/40)^1.0 x (RPM/180)^0.6 x f_bit x f_wear
- *         x e^(-0.0003 x overbalance psi) x f_clean
+ *         x e^(-0.0003 x overbalance psi) x f_clean / hard
  */
 export function ropFtPerHr(p: {
   rock: RockType;
@@ -23,6 +23,8 @@ export function ropFtPerHr(p: {
   overbalancePsi: number;
   /** Hole condition, 0 to 100. */
   holePct: number;
+  /** The layer's hardness factor (Coldspring's deep dolomite), 1 if not hard. */
+  hard?: number | undefined;
 }): number {
   const t = tuning.rop;
   if (p.wobKlb <= 0 || p.rpm <= 0) return 0;
@@ -39,7 +41,8 @@ export function ropFtPerHr(p: {
     fBit *
     fWear *
     fOver *
-    fClean
+    fClean /
+    Math.max(1, p.hard ?? 1)
   );
 }
 
@@ -63,9 +66,15 @@ export function bitWearPct(p: {
   feet: number;
   /** Bounce damage scale: the autodriller holds the weight steady (src/sim/kit.ts). */
   bounceScale?: number;
+  /** The layer's hardness factor, 1 if not hard. */
+  hard?: number | undefined;
 }): number {
   const b = tuning.bit;
-  let wear = (ROCKS[p.rock].wearPer100Ft * p.feet) / 100;
+  // Hard rock wears a PDC `hard` times as fast; a tricone's rolling cones
+  // take it better, feeling only hardTriconeWearShare of the extra wear.
+  const hard = Math.max(1, p.hard ?? 1);
+  const hardWear = p.bit === 'tricone' ? 1 + (hard - 1) * b.hardTriconeWearShare : hard;
+  let wear = (ROCKS[p.rock].wearPer100Ft * p.feet * hardWear) / 100;
   if (p.bit === 'pdc' && p.rock === b.bounceRock && p.rpm > b.bounceRpm && p.wobKlb < b.bounceWobKlb) {
     wear += ((p.bounceScale ?? 1) * b.bouncePctPer10Ft * p.feet) / 10;
   }

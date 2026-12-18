@@ -5,7 +5,9 @@
 // are in src/data/tuning/h2s.json, the lamp's in alarms.json.
 //
 // The H2S at the shakers:
-//   raw   = gas units at the shakers × the sourest open layer's ppm per unit
+//   raw   = background gas units × the drilled gas's ppm per unit (the
+//           sourest open layer's, ramping up over its first rampFt)
+//         + gas arriving from a kick × the sourest open layer's ppm per unit
 //           (× throughChokeShare while the well is shut in: the gas goes to
 //           the flare through the choke and the gas buster)
 //   shown = raw × (1 − scavengerEfficiency) while the mud holds scavenger,
@@ -66,6 +68,23 @@ export function openSourness(well: WellSpec, shoeFt: number, depthFt: number): n
   return ppmPerUnit;
 }
 
+/**
+ * How sour the drilled gas at the shakers is, ppm per gas unit. The
+ * background gas comes from all the open hole, so a sour layer only turns it
+ * sour as the bit opens more of it: full strength once rampFt of the layer
+ * is open below the shoe, in proportion before that. Gas from a kick comes
+ * straight out of the layer, so it takes openSourness() at once.
+ */
+export function drilledSourness(well: WellSpec, shoeFt: number, depthFt: number): number {
+  let ppmPerUnit = 0;
+  for (const l of well.layers) {
+    if (!l.sour) continue;
+    const openFt = Math.min(depthFt, l.baseFt) - Math.max(shoeFt, l.topFt);
+    if (openFt > 0) ppmPerUnit = Math.max(ppmPerUnit, l.sour * Math.min(1, openFt / tuning.rampFt));
+  }
+  return ppmPerUnit;
+}
+
 /** True when any layer of the well is sour (the H2S gauge and lamp have something to watch). */
 export function sourWell(well: WellSpec): boolean {
   return well.layers.some((l) => (l.sour ?? 0) > 0);
@@ -102,7 +121,7 @@ export function startTreating(state: TourState, well: WellSpec, holeBbl: number,
 }
 
 /** The H2S each step: the reading, the scavenger, the crew's air, the stop and any exposure. */
-export function updateH2s(state: TourState, well: WellSpec, p: { gasUnits: number; gpm: number; dt: number }): void {
+export function updateH2s(state: TourState, well: WellSpec, p: { gpm: number; dt: number }): void {
   const h = state.h2s;
   const t = state.seconds;
   const a = alarms.h2s;
@@ -118,7 +137,13 @@ export function updateH2s(state: TourState, well: WellSpec, p: { gasUnits: numbe
 
   // The reading.
   const share = state.mode === 'shutIn' ? tuning.throughChokeShare : 1;
-  h.rawPpm = p.gasUnits * openSourness(well, state.shoe.ft, state.holeDepthFt) * share;
+  const g = state.gas;
+  // The background gas only reaches the shakers in the returns: with the
+  // pumps off (running casing, waiting on weight) there are none.
+  const returns = p.gpm > 0 ? 1 : 0;
+  const drilled = returns * (g.backgroundUnits + g.creepUnits) * drilledSourness(well, state.shoe.ft, state.holeDepthFt);
+  const kicked = g.arrivedUnits * openSourness(well, state.shoe.ft, state.holeDepthFt);
+  h.rawPpm = (drilled + kicked) * share;
   const caught = h.scavenger > 0 ? tuning.scavengerEfficiency : 0;
   h.ppm = h.rawPpm * (1 - caught);
   if (p.gpm > 0 && h.scavenger > 0) h.scavenger = Math.max(0, h.scavenger - (h.rawPpm * p.dt) / 3600);

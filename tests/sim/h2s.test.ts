@@ -2,12 +2,12 @@
 // shakers' reading, breathing air, the 50 ppm stop, scavenger and exposures.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import h2sTuning from '../../src/data/tuning/h2s.json';
 import economy from '../../src/data/tuning/economy.json';
 import { lamps } from '../../src/sim/alarms';
 import { createColumn } from '../../src/sim/column';
 import { forgetSavedWells, layerAt, useSavedWell, WELLS, type WellSpec } from '../../src/sim/data';
-import { openSourness, sourWell, treatDue } from '../../src/sim/h2s';
+import { drilledSourness, openSourness, sourWell, treatDue } from '../../src/sim/h2s';
+import h2sTuning from '../../src/data/tuning/h2s.json';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 import { act, createTour, geometryOf, getWell, spent, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { settle } from '../../src/game/economy';
@@ -60,6 +60,29 @@ describe('the H2S reading', () => {
     expect(openSourness(sour, 2950, 4400)).toBe(2);
     // Casing over the sour zone shuts it off.
     expect(openSourness(sour, 4650, 4700)).toBe(0);
+  });
+
+  it('climbs as the bit drills into the sour layer, but a kick’s gas is sour at once', () => {
+    const top = sour.layers[9]!.topFt;
+    const ramp = h2sTuning.rampFt;
+    expect(drilledSourness(sour, 2950, top)).toBe(0);
+    expect(drilledSourness(sour, 2950, top + ramp / 4)).toBeCloseTo(0.5, 9);
+    expect(drilledSourness(sour, 2950, top + ramp)).toBeCloseTo(2, 9);
+    expect(openSourness(sour, 2950, top + ramp / 4)).toBe(2);
+    // On the tour: background gas reads a quarter strength, kick gas full.
+    const s = sourTour(top + ramp / 4);
+    holdGas(s, 20);
+    const circulate = { ...GOOD, wobKlb: 0, rpm: 0 };
+    step(s, circulate, 1);
+    expect(s.h2s.rawPpm).toBeCloseTo(20 * 0.5, 6);
+    // Pumps off: no returns, so the background gas doesn't reach the sensor.
+    step(s, { ...circulate, gpm: 0 }, 1);
+    expect(s.h2s.rawPpm).toBe(0);
+    s.gas.backgroundUnits = 0;
+    s.gas.arrivedUnits = 20;
+    s.gas.nextWanderAt = Infinity;
+    step(s, circulate, 1);
+    expect(s.h2s.rawPpm).toBeGreaterThan(20 * 2 * 0.99);
   });
 
   it('reads gas units times the layer’s ppm, lights the lamp amber at 10 and red at 15', () => {

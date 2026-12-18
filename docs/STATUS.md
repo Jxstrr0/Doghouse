@@ -300,6 +300,18 @@ lands after those.
       rarely in the cab (docs/MUSIC.md)
 - [ ] Release 0.10.0.0
 
+## Between milestones: 0.9.1.0 (18 Dec 2026)
+
+Kelbo's calls on the two missed Coldspring targets, and stuck pipe brought
+forward from the backlog (Kelbo, 18 Dec 2026).
+
+- [x] Coldspring pace: a 13,000 ft well now has a median of 26 real
+      minutes (was 41). The greedy driver's 0.9 H2S exposures were accepted.
+      See `docs/BALANCE-COLDSPRING.md`
+- [x] Stuck pipe: differential, pack-off and tight salt; jar it, fish it or
+      sidetrack (save version 16, `docs/SIM.md`)
+- [x] Release 0.9.1.0
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,

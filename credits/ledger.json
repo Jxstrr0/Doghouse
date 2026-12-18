@@ -1309,6 +1309,160 @@
       "changes": "first 0.65 s with a fade out, mono 32 kHz 64 kbps",
       "fetched": "2026-12-17",
       "used_in": "connections: the stand stabbed into the box"
+    },
+    {
+      "id": "voice-109",
+      "file": "packs/voice-coldspring/dog_mudlogger_dog-mud-0021.mp3",
+      "title": "DOG-MUD-0021, the mud logger Noor Haddad: “H2S at the shakers. It's climbing.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Veronika; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation 96BKJjz9aMsOziuSMW27; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sWarn"
+    },
+    {
+      "id": "voice-110",
+      "file": "packs/voice-coldspring/dog_mudlogger_dog-mud-0022.mp3",
+      "title": "DOG-MUD-0022, the mud logger Noor Haddad: “I'm reading H2S on the shaker sensor. Sour gas is coming up.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Veronika; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation 8SoWUqpBMRedGFoqUiK9; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sWarn"
+    },
+    {
+      "id": "voice-111",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0060.mp3",
+      "title": "DOG-PUSH-0060, the toolpush Gord Brandvold: “H2S! Everybody on air, now!”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation sYp6wF1m7tlTRi4Eijdc; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sMasks"
+    },
+    {
+      "id": "voice-112",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0061.mp3",
+      "title": "DOG-PUSH-0061, the toolpush Gord Brandvold: “That's sour gas. Masks on. Everybody on breathing air.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation 9DcpSx2AzhcgLUpTkP1e; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sMasks"
+    },
+    {
+      "id": "voice-113",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0062.mp3",
+      "title": "DOG-PUSH-0062, the toolpush Gord Brandvold: “Too much H2S to drill. Pick up and keep circulating until there's scavenger in the mud.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation T7R3y1tOdk0GJwAXMiWh; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sStop"
+    },
+    {
+      "id": "voice-114",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0063.mp3",
+      "title": "DOG-PUSH-0063, the toolpush Gord Brandvold: “That's enough. No more hole till the mud's treated. Keep the pumps going.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation oBCWBlzuSL9CteHoJitf; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sStop"
+    },
+    {
+      "id": "voice-115",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0064.mp3",
+      "title": "DOG-PUSH-0064, the toolpush Gord Brandvold: “Scavenger's holding it. Go ahead and drill.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation SIdf8uxAQ6zTsLUItJXU; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sGo"
+    },
+    {
+      "id": "voice-116",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0065.mp3",
+      "title": "DOG-PUSH-0065, the toolpush Gord Brandvold: “H2S has stayed down. Crew can come off air.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation CsyHx3HtJFe359g2bk7h; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sClear"
+    },
+    {
+      "id": "voice-117",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0066.mp3",
+      "title": "DOG-PUSH-0066, the toolpush Gord Brandvold: “A hand at the shakers breathed H2S before they got their air on. Medic's checking them over. They're off the floor for the tour.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation sYBlpChRDTMTXC2zwCrT; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sExposure"
+    },
+    {
+      "id": "voice-118",
+      "file": "packs/voice-coldspring/dog_toolpush_dog-push-0073.mp3",
+      "title": "DOG-PUSH-0073, the toolpush Gord Brandvold: “That water's washing out the cement at the shoe. It'll hold less now.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Vane; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation JVZgnhLAEd48dOiS1CIi; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.washout"
+    },
+    {
+      "id": "voice-119",
+      "file": "packs/voice-coldspring/dog_derrickhand_dog-derr-0005.mp3",
+      "title": "DOG-DERR-0005, the derrickhand Shay Lindqvist: “Mixing scavenger into the pits. Give us a bit.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Noah; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation QJdi3o12QOS3jxslhjZX; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sTreat"
+    },
+    {
+      "id": "voice-120",
+      "file": "packs/voice-coldspring/dog_derrickhand_dog-derr-0006.mp3",
+      "title": "DOG-DERR-0006, the derrickhand Shay Lindqvist: “Scavenger's in the mud.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Noah; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation XbrZ4XgbDyUP66HU33kL; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.h2sTreated"
+    },
+    {
+      "id": "voice-121",
+      "file": "packs/voice-coldspring/dog_floorhand_dog-floor-0018.mp3",
+      "title": "DOG-FLOOR-0018, the floorhand Mitch Kowalczyk: “Easy on the brake! That's more weight than the bit's good for.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Cole; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation FKo52BQYOu581GdBccpw; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.overload"
+    },
+    {
+      "id": "voice-122",
+      "file": "packs/voice-coldspring/dog_floorhand_dog-floor-0019.mp3",
+      "title": "DOG-FLOOR-0019, the floorhand Mitch Kowalczyk: “Too much weight! More won't drill faster, it just chews the bit.”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Cole; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation ouwNcDObc2YsiJJSViok; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-18",
+      "used_in": "crew radio: radio.overload"
     }
   ]
 }

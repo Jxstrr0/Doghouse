@@ -86,3 +86,42 @@ the line id, change the text or tags on the flow's node, quote that one line,
 generate once on a yes, re-encode it as above under the same file name with
 `_t2` added, point `esker.json` and the ledger row at the new file, and keep
 the old file until the new one has shipped.
+
+## The Coldspring Foothills pack (milestone 8)
+
+22 lines, one take each, same cast and voices as Esker: toolpush 14, floorhand
+4, mud logger 2, derrickhand 2. Script sheet: `audio/script-coldspring.csv`
+(line ids carry on from the Esker pack). Agreed with the milestone 8 build
+thread on 18 Dec 2026 so the voice matches the radio text:
+
+- the eight sour gas calls (`radio.h2sWarn`, `h2sMasks`, `h2sStop`, `h2sGo`,
+  `h2sClear`, `h2sExposure`, `h2sTreat`, `h2sTreated`), the warn, masks and
+  stop calls with two variants each;
+- `radio.h2sOnAir` (floorhand, the crew is on breathing air) and
+  `radio.h2sBriefing` (toolpush, tour start on a sour well; the strip gives
+  the depth, the voice doesn't);
+- the Senior driller's kill sheet: `radio.killSheetYours`,
+  `radio.killSheetWrong` (two variants; the strip names the line) and
+  `radio.killSheetRight`;
+- two leftovers: `radio.overload` (milestone 9's brake, two variants) and
+  `radio.washout`.
+
+Left out on purpose: no company man or dispatch lines (no Coldspring events
+for them in milestone 8), no flare or hard dolomite call (nothing in the sim
+says one).
+
+- **Quote** (18 Dec 2026, the connector's free estimate on the exact nodes):
+  780 credits at one take. Kelbo said yes to one take.
+- **Recorded** (18 Dec 2026) from the ElevenLabs flow "Flare Stack — Coldspring
+  voice pack v1": **780 credits**, the same as the quote, no failures, no
+  retries (the service queued a few for a concurrency limit and finished them
+  itself, at no extra cost). Every row of the sheet is `generated` with its
+  generation id. The account had 53,049 credits left that month.
+- **Masters** (128 kbps mp3) in the project's files,
+  `doghouse-voice/coldspring-v1/`, with a takes list.
+- **In the game:** `public/packs/voice-coldspring/`, encoded like Esker's (mono,
+  24 kHz, 48 kbps). `src/data/voice/coldspring.json` has the same shape as
+  `esker.json`; `src/audio/voice.ts` reads both packs (`VOICE_PACKS`), and a
+  call is voiced in one pack only. The 14 lines whose calls the game already
+  makes are wired; the briefing, on-air and kill sheet lines join the pack
+  (and get their ledger rows) once the build adds those calls.

@@ -7,18 +7,33 @@
 //
 // Pure: no Web Audio, no fetch. src/audio/synth.ts loads and plays the file.
 
-import pack from '../data/voice/esker.json';
+import esker from '../data/voice/esker.json';
+import coldspring from '../data/voice/coldspring.json';
 import type { RadioCall } from '../sim/radio';
 
-export type VoiceLineId = keyof typeof pack.lines;
-export type VoiceEvent = keyof typeof pack.events;
+/** One recorded pack: its folder, its lines and which calls and events say them. */
+export interface VoicePack {
+  pack: string;
+  lines: Record<string, { file: string; speaker: string }>;
+  radio: Record<string, string[]>;
+  events: Record<string, string[]>;
+}
 
-const radio: Record<string, string[]> = pack.radio;
-const events: Record<string, string[]> = pack.events;
-const lines: Record<string, { file: string; speaker: string }> = pack.lines;
+/**
+ * Every recorded pack, in the order they were made: Esker Plains (milestone 7),
+ * then Coldspring Foothills (milestone 8). A call is voiced in one pack only.
+ */
+export const VOICE_PACKS: readonly VoicePack[] = [esker, coldspring];
 
-/** Where the pack's files are served from, relative to the page. */
-export const VOICE_PACK = pack.pack;
+export type VoiceLineId = keyof typeof esker.lines | keyof typeof coldspring.lines;
+export type VoiceEvent = keyof typeof esker.events | keyof typeof coldspring.events;
+
+// The packs merged into one lookup. Each line remembers its pack's folder.
+const radio: Record<string, string[]> = Object.assign({}, ...VOICE_PACKS.map((p) => p.radio));
+const events: Record<string, string[]> = Object.assign({}, ...VOICE_PACKS.map((p) => p.events));
+const lines: Record<string, { path: string; speaker: string }> = Object.fromEntries(
+  VOICE_PACKS.flatMap((p) => Object.entries(p.lines).map(([id, l]) => [id, { path: `${p.pack}${l.file}`, speaker: l.speaker }])),
+);
 
 /** The pool key for a call: its string key, plus the rock for "into the ..." calls. */
 export function voiceKey(call: Pick<RadioCall, 'key' | 'params'>): string {
@@ -42,7 +57,7 @@ export function voiceLineForEvent(event: VoiceEvent, n = 0): string | null {
   return fromPool(events[event], n);
 }
 
-/** The file a line is in, under VOICE_PACK. */
+/** Where a line's file is served from, relative to the page (its pack's folder and file name). */
 export function voiceFile(line: string): string | null {
-  return lines[line]?.file ?? null;
+  return lines[line]?.path ?? null;
 }

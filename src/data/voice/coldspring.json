@@ -1,0 +1,99 @@
+{
+  "about": "The Coldspring Foothills voice pack (plan v2, milestone 8): crew lines recorded with ElevenLabs eleven_v4, one take each (Kelbo's yes, 18 Dec 2026), from audio/script-coldspring.csv, same cast and voices as Esker. Files in public/packs/voice-coldspring/, made small for the radio like Esker's and fetched the first time each line plays. Same shape as esker.json; src/audio/voice.ts reads both. Lines carry no numbers: the radio strip shows them. The sour-well briefing, crew-on-air and kill sheet lines are recorded but join this pack when the game makes those calls.",
+  "pack": "packs/voice-coldspring/",
+  "lines": {
+    "DOG-MUD-0021": {
+      "file": "dog_mudlogger_dog-mud-0021.mp3",
+      "speaker": "mudLogger"
+    },
+    "DOG-MUD-0022": {
+      "file": "dog_mudlogger_dog-mud-0022.mp3",
+      "speaker": "mudLogger"
+    },
+    "DOG-PUSH-0060": {
+      "file": "dog_toolpush_dog-push-0060.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-PUSH-0061": {
+      "file": "dog_toolpush_dog-push-0061.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-PUSH-0062": {
+      "file": "dog_toolpush_dog-push-0062.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-PUSH-0063": {
+      "file": "dog_toolpush_dog-push-0063.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-PUSH-0064": {
+      "file": "dog_toolpush_dog-push-0064.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-PUSH-0065": {
+      "file": "dog_toolpush_dog-push-0065.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-PUSH-0066": {
+      "file": "dog_toolpush_dog-push-0066.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-PUSH-0073": {
+      "file": "dog_toolpush_dog-push-0073.mp3",
+      "speaker": "toolpush"
+    },
+    "DOG-DERR-0005": {
+      "file": "dog_derrickhand_dog-derr-0005.mp3",
+      "speaker": "derrickhand"
+    },
+    "DOG-DERR-0006": {
+      "file": "dog_derrickhand_dog-derr-0006.mp3",
+      "speaker": "derrickhand"
+    },
+    "DOG-FLOOR-0018": {
+      "file": "dog_floorhand_dog-floor-0018.mp3",
+      "speaker": "floorhand"
+    },
+    "DOG-FLOOR-0019": {
+      "file": "dog_floorhand_dog-floor-0019.mp3",
+      "speaker": "floorhand"
+    }
+  },
+  "radio": {
+    "radio.h2sWarn": [
+      "DOG-MUD-0021",
+      "DOG-MUD-0022"
+    ],
+    "radio.h2sMasks": [
+      "DOG-PUSH-0060",
+      "DOG-PUSH-0061"
+    ],
+    "radio.h2sStop": [
+      "DOG-PUSH-0062",
+      "DOG-PUSH-0063"
+    ],
+    "radio.h2sGo": [
+      "DOG-PUSH-0064"
+    ],
+    "radio.h2sClear": [
+      "DOG-PUSH-0065"
+    ],
+    "radio.h2sExposure": [
+      "DOG-PUSH-0066"
+    ],
+    "radio.washout": [
+      "DOG-PUSH-0073"
+    ],
+    "radio.h2sTreat": [
+      "DOG-DERR-0005"
+    ],
+    "radio.h2sTreated": [
+      "DOG-DERR-0006"
+    ],
+    "radio.overload": [
+      "DOG-FLOOR-0018",
+      "DOG-FLOOR-0019"
+    ]
+  },
+  "events": {}
+}

@@ -1,0 +1,15 @@
+{
+  "about": "Sour gas (H2S) on Coldspring Foothills (docs/rules/COLDSPRING.md, section 3), read by src/sim/h2s.ts. The lamp's amber and red are alarms.json h2s.warnPpm (10) and dangerPpm (15). A sour layer's `sour` is ppm of H2S at the shakers for each gas unit; once the bit has opened it below the last casing shoe, every gas unit at the shakers carries the sourest open layer's H2S. At dangerPpm the crew goes on breathing air, which takes maskUpMinutes; on air, connections take maskConnectionFactor as long and every crew task's incident chance is maskIncidentFactor higher. They come off once the reading has stayed under warnPpm for maskClearMinutes. Past exposurePpm before they are on air is an H2S exposure (a recordable, reputation economy.json h2sExposure). At stopPpm drilling stops until the mud holds scavenger. Treating the mud takes treatMinutes and costs scavengerDollarsPerBbl for every bbl in the pits (pitsBbl) and the hole; it leaves scavengerPpmHours of scavenger in the mud, used up by the raw H2S while the pumps run, catching scavengerEfficiency of it while any is left. Gas circulated out of a shut-in well goes through the choke and the gas buster to the flare: the shakers see throughChokeShare of it.",
+  "stopPpm": 50,
+  "exposurePpm": 100,
+  "maskUpMinutes": 2,
+  "maskClearMinutes": 15,
+  "maskConnectionFactor": 1.5,
+  "maskIncidentFactor": 1.5,
+  "treatMinutes": 20,
+  "scavengerDollarsPerBbl": 6,
+  "pitsBbl": 400,
+  "scavengerPpmHours": 4000,
+  "scavengerEfficiency": 0.9,
+  "throughChokeShare": 0.2
+}

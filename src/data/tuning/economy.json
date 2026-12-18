@@ -37,7 +37,7 @@
     "stepFt": 10
   },
   "reputation": {
-    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100, kept between 0 and 100). A clean well reaches TD with no kick written up. Each recordable and lost-time incident on the well counts once (milestone 6); spills and H2S come with the regions that have them.",
+    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100, kept between 0 and 100). A clean well reaches TD with no kick written up. Each recordable and lost-time incident on the well counts once (milestone 6). An H2S exposure (Coldspring Foothills) is a recordable that costs h2sExposure instead of recordable (plan v2: -10).",
     "start": 20,
     "cleanWell": 4,
     "underPar": 2,
@@ -47,6 +47,7 @@
     "blowout": -30,
     "recordable": -3,
     "lostTime": -15,
+    "h2sExposure": -10,
     "min": 0,
     "max": 100
   },

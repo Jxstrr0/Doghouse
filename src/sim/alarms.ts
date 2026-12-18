@@ -51,7 +51,8 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
   return {
     kick,
     gas: high(gasOverBackground(state), t.gas.warnOverBackground, t.gas.dangerOverBackground),
-    h2s: 'off', // no sour zones in Esker Plains
+    // H2S at the shakers (Coldspring's sour gas): amber at 10 ppm, red at 15.
+    h2s: high(state.h2s.ppm, t.h2s.warnPpm, t.h2s.dangerPpm),
     loss: high(live.lossBblMin * 60, t.loss.warnBblPerHour, t.loss.dangerBblPerHour),
     shoe: high(shoeShare, t.shoe.warnShareOfMaasp, t.shoe.dangerShareOfMaasp),
     drag: high(dragPct(state), t.drag.warnPct, t.drag.dangerPct),

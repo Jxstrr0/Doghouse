@@ -26,12 +26,13 @@
     "kit": 0.5
   },
   "tasks": {
-    "about": "Each crew task: what can happen (drawn from the incident stream) and the kit it touches. casingJointFt is one joint of casing.",
+    "about": "Each crew task: what can happen (drawn from the incident stream) and the kit it touches. casingJointFt is one joint of casing. sourGas never rolls: an H2S exposure comes from the reading (src/sim/h2s.ts).",
     "connection": { "what": ["pinchedHand", "slipOnFloor"], "kit": "ironRoughneck" },
     "tripStand": { "what": ["struckByPipe", "slipOnFloor"], "kit": "ironRoughneck" },
     "casingJoint": { "what": ["backStrain", "slipOnFloor"], "kit": null },
     "mixMud": { "what": ["chemicalSplash", "backStrain"], "kit": null },
     "steamLines": { "what": ["slipOnFloor"], "kit": "heatedFloor" },
+    "sourGas": { "what": ["gasExposure"], "kit": null },
     "casingJointFt": 40,
     "mixAbovePpg": 0.1
   },

@@ -24,6 +24,9 @@
 //   v10.json       the first save with the string under the brake: the
 //                  practice well 25 minutes in, drilled on the brake handle,
 //                  on bottom with 15 klb on the bit
+//   v11.json       the first save with sour gas: the practice well with its
+//                  deep dolomite made sour (2 ppm a gas unit), 30 minutes
+//                  in, the crew on air and scavenger in the mud
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -248,6 +251,23 @@ describe('the depth log (version 7)', () => {
     for (let i = 0; i < 30; i++) step(session.tour, { ...GOOD, mudTargetPpg: save.tour.mud.targetPpg, brakeRelease: 0 }, 1);
     expect(session.tour.live.wobKlb).toBeLessThan(wob / 2);
     expect(session.tour.holeDepthFt).toBeGreaterThan(depth);
+  });
+
+  it('loads v10.json on a sweet well: no H2S, no scavenger, the crew off air', () => {
+    const save = migrate(JSON.parse(fixture('v10.json')));
+    expect(save.tour.h2s).toEqual({ rawPpm: 0, ppm: 0, scavenger: 0, treatLeft: 0, masks: 'off', maskAt: 0, clearSince: null, stopped: false, peakPpm: 0 });
+  });
+
+  it('loads v11.json with its sour well, the crew on air and scavenger holding the H2S down', () => {
+    const save = migrate(JSON.parse(fixture('v11.json')));
+    expect(save.well.layers.some((l) => (l.sour ?? 0) > 0)).toBe(true);
+    expect(save.tour.h2s.masks).toBe('on');
+    expect(save.tour.h2s.scavenger).toBeGreaterThan(0);
+    const session = sessionFromSave(save, settings());
+    for (let i = 0; i < 30; i++) step(session.tour, { ...GOOD, mudTargetPpg: save.tour.mud.targetPpg }, 1);
+    // Scavenger catches nine tenths of what the sour dolomite gives.
+    expect(session.tour.h2s.ppm).toBeCloseTo(session.tour.h2s.rawPpm * 0.1, 6);
+    expect(session.tour.h2s.rawPpm).toBeGreaterThan(0);
   });
 
   it('refuses a save with unknown kit or a bent career', () => {

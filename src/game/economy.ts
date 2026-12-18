@@ -12,7 +12,7 @@ import type { ContractType } from '../sim/plan';
 import { getWell, rigOf, type TourState } from '../sim/tour';
 
 /** Why reputation moved, for the report to name each line. */
-export type ReputationReason = 'cleanWell' | 'underPar' | 'kickKilledCleanly' | 'bigKick' | 'blowout' | 'recordable' | 'lostTime';
+export type ReputationReason = 'cleanWell' | 'underPar' | 'kickKilledCleanly' | 'bigKick' | 'blowout' | 'recordable' | 'lostTime' | 'h2sExposure';
 
 export interface Settlement {
   contract: ContractType;
@@ -107,7 +107,10 @@ function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlem
   }
   if (outcome === 'lost') reasons.push({ id: 'blowout', change: r.blowout });
   // Each recordable and lost-time incident on the well (plan v2.1).
-  for (let i = 0; i < incidentsOf(tour, 'recordable'); i++) reasons.push({ id: 'recordable', change: r.recordable });
+  // An H2S exposure is a recordable with its own, bigger cost (plan v2: -10).
+  for (const i of tour.crew.incidents) {
+    if (i.kind === 'recordable') reasons.push(i.what === 'gasExposure' ? { id: 'h2sExposure', change: r.h2sExposure } : { id: 'recordable', change: r.recordable });
+  }
   for (let i = 0; i < incidentsOf(tour, 'lostTime'); i++) reasons.push({ id: 'lostTime', change: r.lostTime });
   return { change: reasons.reduce((sum, x) => sum + x.change, 0), reasons };
 }

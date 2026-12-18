@@ -84,12 +84,16 @@ Pages on this public repo are free.
 
 ## Names, storage and versions
 
-- Storage: localStorage `doghouse.*`, IndexedDB `doghouse`, caches
-  `doghouse-` (free in the studio catalogue). Never touch anything outside
-  that prefix; never `localStorage.clear()`.
-- Save code `DOG1:` (Lombard's deflate, base64url and checksum format),
-  backup file `doghouse-backup-YYYY-MM-DD.txt`. Players' save codes are their
-  own data: decode locally, never send or commit them.
+- Storage: localStorage `flarestack.*`, IndexedDB `flarestack`, caches
+  `flarestack-` (Kelbo renamed the game from Doghouse on 18 Dec 2026). Never
+  touch anything outside that prefix; never `localStorage.clear()`. The one
+  exception is the game's own old names: `src/game/save/moved.ts` reads
+  `doghouse.*` and IndexedDB `doghouse` to bring Doghouse saves across
+  (`docs/SAVES.md`), and the service worker clears old `doghouse-` caches.
+- Save code `FLR1:` (Lombard's deflate, base64url and checksum format);
+  Doghouse's `DOG1:` codes still load. Backup file
+  `flarestack-backup-YYYY-MM-DD.txt`. Players' save codes are their own data:
+  decode locally, never send or commit them.
 - Game code for audio and line ids: `DOG` (for example `DOG-PUSH-0001`).
 - Version: four numbers in `VERSION` (Major.Minor.Patch.Build), starting
   `0.1.0.0`. `package.json` keeps a three-number version players never see.

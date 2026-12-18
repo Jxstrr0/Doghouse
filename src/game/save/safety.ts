@@ -1,6 +1,6 @@
 // Adapted from Lombard src/persist/safety.ts (17 Dec 2026)
 //
-// Save safety: ask the browser to keep Doghouse's storage, remember when the
+// Save safety: ask the browser to keep Flare Stack's storage, remember when the
 // player last made a backup, and write and read backup files.
 //
 // The browser can clear a site's storage when the phone runs low on space
@@ -13,11 +13,11 @@
 
 import { t } from '../../data/strings';
 import saveTuning from '../../data/tuning/save.json';
-import { SAVE_CODE_PREFIX } from './code';
+import { findCode } from './code';
 import { isSlotNo, type SlotNo } from './slots';
 
 /** When the player last copied a save code or saved a backup file, ms since 1970. */
-const LAST_BACKUP_KEY = 'doghouse.backup.v1';
+const LAST_BACKUP_KEY = 'flarestack.backup.v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // --- Asking the browser to keep our storage -------------------------------------------
@@ -112,14 +112,14 @@ function isoDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** `doghouse-backup-YYYY-MM-DD.txt`. */
+/** `flarestack-backup-YYYY-MM-DD.txt`. */
 export function backupFileName(date: Date): string {
-  return `doghouse-backup-${isoDate(date)}.txt`;
+  return `flarestack-backup-${isoDate(date)}.txt`;
 }
 
 /**
  * A backup file's text: a line saying what it is, then one line per slot,
- * "Slot 2: DOG1:..." (readBackupText reads the slot from the digit before the
+ * "Slot 2: FLR1:..." (older files say DOG1:, and still load) (readBackupText reads the slot from the digit before the
  * colon, so the word "Slot" may be translated). Plain text, so it can also be opened and a code copied
  * out by hand.
  */
@@ -136,7 +136,7 @@ export function backupText(codes: { slot: SlotNo; code: string }[], date: Date):
 export function readBackupText(text: string): { slot: SlotNo | null; code: string }[] {
   const found: { slot: SlotNo | null; code: string }[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const at = line.toUpperCase().indexOf(SAVE_CODE_PREFIX);
+    const at = findCode(line)?.at ?? -1;
     if (at < 0) continue;
     const label = /(\d)\s*:\s*$/.exec(line.slice(0, at));
     const slot = label ? Number(label[1]) : null;

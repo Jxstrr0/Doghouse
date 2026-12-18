@@ -49,11 +49,11 @@ describe('play counts', () => {
     expect(onItch('flarestack.longlight.games')).toBe(false);
   });
 
-  it('stores "off" only while switched off, under doghouse.analytics', () => {
+  it('stores "off" only while switched off, under flarestack.analytics', () => {
     const store = memoryStore();
     expect(countsWanted(store)).toBe(true);
     setCountsOn(false, store);
-    expect(store.data.get('doghouse.analytics')).toBe('off');
+    expect(store.data.get('flarestack.analytics')).toBe('off');
     expect(countsWanted(store)).toBe(false);
     setCountsOn(true, store);
     expect(store.data.size).toBe(0);

@@ -10,7 +10,7 @@
 // on the derrick (src/render/rig.ts, crew.ts) and a Supporter badge on the
 // share card. Perks are looks only, never anything free today.
 //
-// The answer is kept on this phone under 'doghouse.supporter', so it still
+// The answer is kept on this phone under 'flarestack.supporter', so it still
 // shows offline. A yes is kept for 60 days while the player is signed out,
 // because Safari may end the sign-in after about a week; a "no" from a
 // signed-in check (a cancelled monthly Supporter, say) clears it at once.
@@ -18,7 +18,7 @@
 
 const ME_URL = 'https://account.longlight.games/api/me';
 export const SUPPORT_URL = 'https://longlight.games/support.html';
-const KEY = 'doghouse.supporter';
+const KEY = 'flarestack.supporter';
 const KEEP_MS = 60 * 24 * 3600 * 1000; // how long a yes lasts while signed out
 const WAIT_MS = 6000; // give up on a slow check after this
 const AGAIN_MS = 30 * 1000; // re-check at most this often (on returning to the tab)

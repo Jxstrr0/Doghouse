@@ -208,13 +208,13 @@ describe("the toolpush tips", () => {
     saveTipMemory(storage, { bitWorn: { handled: 2 } });
     expect(loadTipMemory(storage)).toEqual({ bitWorn: { handled: 2 } });
     data.set(
-      "doghouse.tips.v1",
+      "flarestack.tips.v1",
       '{"bitWorn":{"handled":"lots"},"losses":{"handled":99},"nope":{}}',
     );
     expect(loadTipMemory(storage)).toEqual({
       losses: { handled: tuning.maxHandled },
     });
-    data.set("doghouse.tips.v1", "not json");
+    data.set("flarestack.tips.v1", "not json");
     expect(loadTipMemory(storage)).toEqual({});
     expect(loadTipMemory(null)).toEqual({});
   });

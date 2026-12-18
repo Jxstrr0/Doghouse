@@ -149,7 +149,7 @@ export async function loadBakedRig(renderer: THREE.WebGLRenderer, small: boolean
 \t\treflectedLight.indirectDiffuse += ( lmDay + lmNight ) * lightMapIntensity * RECIPROCAL_PI;`,
           );
       };
-      m.customProgramCacheKey = () => 'doghouse-baked';
+      m.customProgramCacheKey = () => 'flarestack-baked';
       return m;
     };
 

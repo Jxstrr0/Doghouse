@@ -37,8 +37,8 @@ function fakeStorage(): Storage {
 }
 
 describe('backup files', () => {
-  it('are named doghouse-backup-YYYY-MM-DD.txt in the local date', () => {
-    expect(backupFileName(new Date(2026, 11, 7))).toBe('doghouse-backup-2026-12-07.txt');
+  it('are named flarestack-backup-YYYY-MM-DD.txt in the local date', () => {
+    expect(backupFileName(new Date(2026, 11, 7))).toBe('flarestack-backup-2026-12-07.txt');
   });
 
   it('hold every slot and read back to the same tours', () => {
@@ -82,13 +82,13 @@ describe('the backup reminder', () => {
     expect(backupAgeText(now - DAY - 1000, now)).toBe('yesterday');
     expect(backupAgeText(now - 5 * DAY, now)).toBe('5 days ago');
   });
-  it('remembers the last backup under doghouse.* and survives no storage', () => {
+  it('remembers the last backup under flarestack.* and survives no storage', () => {
     const storage = fakeStorage();
     vi.stubGlobal('localStorage', storage);
     expect(lastBackupAt()).toBeNull();
     markBackedUp(12345);
     expect(lastBackupAt()).toBe(12345);
-    expect(storage.key(0)?.startsWith('doghouse.')).toBe(true);
+    expect(storage.key(0)?.startsWith('flarestack.')).toBe(true);
     vi.stubGlobal('localStorage', undefined);
     expect(lastBackupAt()).toBeNull();
     expect(() => markBackedUp(1)).not.toThrow();

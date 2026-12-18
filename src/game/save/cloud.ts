@@ -7,36 +7,37 @@
 // Server: Longlight's cloud saves Worker at saves.longlight.games (source and
 // tests in Jxstrr0/Kelbo.Website, .github/worker/saves.js).
 // PUT /v1/flarestack/<cloud code> with { savedAt, code }; GET the same address
-// brings it back. The Worker only checks the copy looks like a Doghouse code
-// (it starts DOG1: and uses safe letters): the game runs every slot in it
+// brings it back. The Worker only checks the copy looks like a Flare Stack code
+// (it starts FLR1:, or DOG1: from before the rename, and uses safe letters): the game runs every slot in it
 // through its own save checks (decodeSaveCode) before using it.
 //
 // The copy is the slots' save codes, each followed by its slot number, all
-// joined with "$" (cloudCopy): "DOG1:...$1$DOG1:...$3". The same tours a
+// joined with "$" (cloudCopy): "FLR1:...$1$FLR1:...$3". The same tours a
 // backup file holds, in letters the Worker accepts.
 //
 // The cloud code: 16 letters and numbers made on this phone (about 79 bits,
 // so nobody can guess one). It is the only key to the copy, so it lives in its
-// own storage key on this phone only (doghouse.cloud): never in a save, a
+// own storage key on this phone only (flarestack.cloud): never in a save, a
 // save code, a backup file or a request body (the Worker files copies under a
 // hash). Every storage call is wrapped: private windows and full storage
 // never stop the game.
 
 import { t } from '../../data/strings';
-import { SAVE_CODE_PREFIX } from './code';
+import { startsLikeCode } from './code';
 import { isSlotNo, type SlotNo } from './slots';
 
 /**
- * True once the saves Worker takes Doghouse's copies (Kelbo.Website's
- * saves.js lists `doghouse` and Kelbo has uploaded it to Cloudflare; done
- * 17 Dec 2026). False keeps the Cloud backup group off the pause card.
+ * True once the saves Worker takes this game's copies (Kelbo.Website's
+ * saves.js lists it and Kelbo has uploaded it to Cloudflare; done 17 Dec
+ * 2026 as `doghouse`, and as `flarestack`, filed under the same rows, on
+ * 18 Dec 2026). False keeps the Cloud backup group off the pause card.
  */
 export const CLOUD_LIVE = true;
 
-/** The Worker's address for Doghouse's copies (also in vite.config.ts's page policy). */
+/** The Worker's address for Flare Stack's copies, Doghouse's included (also in vite.config.ts's page policy). */
 export const CLOUD_URL = 'https://saves.longlight.games/v1/flarestack/';
 /** This phone's cloud settings. */
-export const CLOUD_KEY = 'doghouse.cloud';
+export const CLOUD_KEY = 'flarestack.cloud';
 
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0, 1, I, L or O to misread
 const KEEPALIVE_MAX = 60_000; // a keepalive request may carry about 64 KB at most
@@ -46,7 +47,7 @@ const RETRY_MS = 60_000;
 
 // ------------------------------------------------------------ the copy
 
-/** The slots' codes as one cloud copy: "DOG1:...$1$DOG1:...$2". */
+/** The slots' codes as one cloud copy: "FLR1:...$1$FLR1:...$2". */
 export function cloudCopy(codes: { slot: SlotNo; code: string }[]): string {
   return codes.map(({ slot, code }) => `${code}$${slot}`).join('$');
 }
@@ -58,7 +59,7 @@ export function readCloudCopy(text: string): { slot: SlotNo; code: string }[] {
   for (let i = 0; i + 1 < parts.length; i += 2) {
     const code = parts[i] as string;
     const slot = Number(parts[i + 1]);
-    if (code.startsWith(SAVE_CODE_PREFIX) && isSlotNo(slot) && !out.some((o) => o.slot === slot)) out.push({ slot, code });
+    if (startsLikeCode(code) && isSlotNo(slot) && !out.some((o) => o.slot === slot)) out.push({ slot, code });
   }
   return out;
 }

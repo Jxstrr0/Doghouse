@@ -1,8 +1,8 @@
 // Three save slots, each holding one tour, kept in IndexedDB (database
-// `doghouse`, store `slots`). Where IndexedDB can't open (some private
-// modes), the slots fall back to localStorage keys `doghouse.slot.<n>`.
+// `flarestack`, store `slots`). Where IndexedDB can't open (some private
+// modes), the slots fall back to localStorage keys `flarestack.slot.<n>`.
 //
-// The tour being played also lives in localStorage (`doghouse.tour.v1`,
+// The tour being played also lives in localStorage (`flarestack.tour.v1`,
 // session.ts), written straight away on every autosave and when the page is
 // hidden: localStorage finishes before the page closes, IndexedDB may not.
 // This file keeps the slot copy of each tour, written at the moments that
@@ -46,14 +46,14 @@ export function readRecord(raw: unknown, slot: SlotNo): SlotRecord | null {
   try {
     return { slot, savedAt: r.savedAt, save: migrate(r.save) };
   } catch (err) {
-    console.warn(`Doghouse: slot ${slot} can't be loaded`, err);
+    console.warn(`Flare Stack: slot ${slot} can't be loaded`, err);
     return null;
   }
 }
 
 // --- IndexedDB -------------------------------------------------------------------
 
-const DB_NAME = 'doghouse';
+const DB_NAME = 'flarestack';
 const DB_VERSION = 1;
 const STORE = 'slots';
 
@@ -97,7 +97,7 @@ function indexedDbStore(db: IDBDatabase): SlotStore {
         tx.onabort = () => reject(tx.error);
       });
     } catch (err) {
-      console.warn(`Doghouse: saving slot ${slot} failed`, err);
+      console.warn(`Flare Stack: saving slot ${slot} failed`, err);
       ok = false;
     }
     for (const resolve of job.resolve) resolve(ok);
@@ -107,7 +107,7 @@ function indexedDbStore(db: IDBDatabase): SlotStore {
     try {
       return readRecord(await done(db.transaction(STORE).objectStore(STORE).get(slot)), slot);
     } catch (err) {
-      console.warn(`Doghouse: reading slot ${slot} failed`, err);
+      console.warn(`Flare Stack: reading slot ${slot} failed`, err);
       return null;
     }
   }
@@ -137,7 +137,7 @@ function indexedDbStore(db: IDBDatabase): SlotStore {
 
 // --- localStorage fallback ---------------------------------------------------------
 
-const localKey = (slot: SlotNo): string => `doghouse.slot.${slot}`;
+const localKey = (slot: SlotNo): string => `flarestack.slot.${slot}`;
 
 export function localSlotStore(storage: Storage): SlotStore {
   const get = (slot: SlotNo): Promise<SlotRecord | null> => {
@@ -181,7 +181,7 @@ export async function openSlotStore(): Promise<SlotStore> {
   try {
     if (typeof indexedDB !== 'undefined') return indexedDbStore(await openDb(indexedDB));
   } catch (err) {
-    console.warn('Doghouse: IndexedDB would not open; slots use localStorage', err);
+    console.warn('Flare Stack: IndexedDB would not open; slots use localStorage', err);
   }
   try {
     if (typeof localStorage !== 'undefined' && localStorage) return localSlotStore(localStorage);

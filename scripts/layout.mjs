@@ -295,8 +295,8 @@ async function main() {
         // Each scene gets a new, empty browser profile, so a fresh tour loads.
         // Play counts off, and the chosen units.
         await page.addInitScript((settings) => {
-          localStorage.setItem('doghouse.analytics', 'off');
-          if (Object.keys(settings).length) localStorage.setItem('doghouse.settings.v1', JSON.stringify(settings));
+          localStorage.setItem('flarestack.analytics', 'off');
+          if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
         }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}) });
         await page.goto(URL + (scene.query ?? ''));
         await page.waitForSelector('.screen');

@@ -1,4 +1,4 @@
-// The well's pressure model: the heart of Doghouse.
+// The well's pressure model: the heart of Flare Stack.
 //
 // Bottomhole pressure is the mud's weight plus friction from pumping. Each rock
 // layer has a pore pressure (the fluid pushing out of the rock) and a fracture

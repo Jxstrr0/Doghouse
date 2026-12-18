@@ -75,6 +75,7 @@ import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
 import { bounceFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, type KitItem } from './kit';
+import { callFactor, connectionFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
   crewWork,
@@ -478,7 +479,11 @@ export const FREE_PLAY_KIT: readonly KitItem[] = Object.freeze([
 
 /** The tour's rig with its kit (connection time, pump range). */
 export function rigOf(state: TourState): RigSpec {
-  return rigWithKit(getWell(state.wellId).rig, state.kit);
+  const rig = rigWithKit(getWell(state.wellId).rig, state.kit);
+  const stars = state.crew.stars;
+  if (stars === 3) return rig;
+  // The crew's skill: quicker (or slower) connections, and its wages on the day rate.
+  return { ...rig, connectionMinutes: rig.connectionMinutes * connectionFactor(stars), dayRate: rig.dayRate + wageDollarsPerDay(stars) };
 }
 
 /**
@@ -1469,6 +1474,10 @@ function crewCalls(state: TourState): void {
   const shown = state.pit.shownBbl;
   const a = drill.calls;
   const at = callThresholds(state.assists);
+  // A better crew calls the warning signs sooner (docs/rules/OSSARA.md, section 7).
+  const sooner = callFactor(state.crew.stars);
+  at.pitGainBbl *= sooner;
+  at.gasUnits *= sooner;
   if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
   const gas = shownGasUnits(state);

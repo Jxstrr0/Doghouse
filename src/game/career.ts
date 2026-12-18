@@ -10,8 +10,10 @@
 // upgrades.json.
 
 import careerTuning from '../data/tuning/career.json';
+import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
 import { RIGS, type RigId, type WellSpec } from '../sim/data';
+import { wageDollarsPerDay } from '../sim/crewskill';
 import { KIT, KIT_DATA, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
 import type { ContractType } from '../sim/plan';
 import { Rng } from '../sim/rng';
@@ -203,6 +205,8 @@ export interface CareerChange {
   padBonus: number;
   /** The pad goes on: the rig walks to its next well. */
   walking: boolean;
+  /** The crew gained a star (+1), lost one at a lost-time incident (-1), or neither (0). Toolpush and up only. */
+  crewStar: number;
 }
 
 /**
@@ -262,6 +266,22 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     ],
     pad: nextPad,
   };
+  // A Toolpush's own crew learns: a star after clean wells together, one lost at a lost-time incident.
+  let crewStar = 0;
+  if (RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush')) {
+    const crew = career.crew;
+    if (result.lostTime > 0) {
+      crewStar = crew.stars > 1 ? -1 : 0;
+      next.crew = { stars: crew.stars + crewStar, cleanWells: 0 };
+    } else if (result.recordables > 0 || !handedOver) {
+      next.crew = { ...crew, cleanWells: 0 };
+    } else if (crew.cleanWells + 1 >= crewTuning.starAfterWells && crew.stars < 5) {
+      crewStar = 1;
+      next.crew = { stars: crew.stars + 1, cleanWells: 0 };
+    } else {
+      next.crew = { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) };
+    }
+  }
   const progress = promotionProgress(next);
   let promotedTo: RankId | null = null;
   if (progress && meets(progress)) {
@@ -269,7 +289,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking };
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar };
 }
 
 /** Whole days since the last lost-time incident, or null if there has never been one. */
@@ -425,6 +445,38 @@ export function wellForOffer(career: Career, offer: Offer): WellSpec {
   const template = templateById(offer.templateId);
   if (!template) throw new Error(`No well template ${offer.templateId}`);
   return { ...generateWell(template, offer.wellSeed), rig: career.rig, contracts: [...offer.contracts] };
+}
+
+// ------------------------------------------------------------ the crew
+
+/** A crew for hire on the Crew card. */
+export interface Hire {
+  stars: number;
+  /** What it adds to the day rate (negative: it costs less), dollars a day. */
+  wageDollarsPerDay: number;
+}
+
+/**
+ * The crews a Toolpush can hire between wells: `hires` crews of 1 to 5
+ * stars, drawn from the career's seed and well count (the same after a
+ * reload, new after each well). None before Toolpush.
+ */
+export function crewHires(career: Career): Hire[] {
+  if (RANKS.indexOf(career.rank) < RANKS.indexOf('toolpush')) return [];
+  const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:crew`);
+  return Array.from({ length: crewTuning.hires }, () => {
+    const stars = rng.int(1, 5);
+    return { stars, wageDollarsPerDay: wageDollarsPerDay(stars) };
+  });
+}
+
+/** Hires a crew off the card: it starts with no clean wells together, and the change takes the rig move day. */
+export function hireCrew(career: Career, hire: Hire): Career {
+  return {
+    ...career,
+    crew: { stars: hire.stars, cleanWells: 0 },
+    day: career.day + careerTuning.rigMoveDays,
+  };
 }
 
 // ------------------------------------------------------------ the shop

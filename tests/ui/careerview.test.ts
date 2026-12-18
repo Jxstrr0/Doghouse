@@ -56,7 +56,7 @@ describe('the career screen', () => {
       wellsDrilled: 3,
       log: [{ wellId: 'w', contract: 'daywork', outcome: 'handedOver', profit: 45210, reputationChange: 7, recordables: 0, lostTime: 0, assisted: false, day: 3 }],
     };
-    const change: CareerChange = { career: after, interest: 0, reputationChange: 7, promotedTo: 'driller', padBonus: 0, walking: false };
+    const change: CareerChange = { career: after, interest: 0, reputationChange: 7, promotedTo: 'driller', padBonus: 0, walking: false, crewStar: 0 };
     const v = careerView(after, formatter('oilfield'), change);
     checkWords(v);
     expect(v.change).toBe('Last well: +$45,210, reputation +7. You\u2019re promoted to Driller.');
